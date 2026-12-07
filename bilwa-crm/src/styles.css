@@ -198,8 +198,8 @@
 }
 
 .bilwa-thin-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
 }
 
 .bilwa-thin-scroll::-webkit-scrollbar-track {

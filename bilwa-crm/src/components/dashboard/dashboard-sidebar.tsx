@@ -68,8 +68,8 @@ export function DashboardSidebar({
     <TooltipProvider delayDuration={200}>
       <aside
         className={cn(
-          "sticky top-0 flex h-screen flex-col overflow-auto border-r border-[#e3e7e0] bg-white py-3.5 transition-[width,padding] duration-200",
-          collapsed ? "w-[72px] px-1.5" : "w-[200px] px-2",
+          "bilwa-thin-scroll sticky top-0 flex h-screen flex-col overflow-auto border-r border-[#e3e7e0] bg-white py-3.5 transition-[width,padding] duration-200",
+          collapsed ? "w-[72px] px-1.5" : "w-[268px] px-2",
           className,
         )}
       >

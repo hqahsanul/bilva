@@ -61,7 +61,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       <div
         className={cn(
           "grid min-h-screen grid-cols-1 transition-[grid-template-columns] duration-200",
-          sidebarCollapsed ? "lg:grid-cols-[72px_1fr]" : "lg:grid-cols-[200px_1fr]",
+          sidebarCollapsed ? "lg:grid-cols-[72px_1fr]" : "lg:grid-cols-[268px_1fr]",
         )}
       >
         <DashboardSidebar
@@ -81,7 +81,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       </div>
 
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-        <SheetContent side="left" className="w-[220px] p-0">
+        <SheetContent side="left" className="w-[268px] p-0">
           <DashboardSidebar className="h-full w-full border-0" showCollapseToggle={false} />
         </SheetContent>
       </Sheet>
