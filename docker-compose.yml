@@ -236,8 +236,8 @@ services:
       KAFKA_BROKERS: kafka:9092
       KAFKA_CLIENT_ID: bilwa-backend
 
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8001,http://127.0.0.1:8001,http://localhost:8000}
-      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8001}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8001,http://127.0.0.1:8001,http://localhost:8000},http://37.27.0.200:8000,http://37.27.0.200:8001
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://37.27.0.200:8001}
       RATE_LIMIT_DISABLED: ${RATE_LIMIT_DISABLED:-false}
       ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-false}
       SEND_OTP_EMAIL: ${SEND_OTP_EMAIL:-false}

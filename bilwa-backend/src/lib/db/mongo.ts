@@ -23,13 +23,25 @@ export const connectMongo = async (): Promise<typeof mongoose> => {
   mongoose.connection.on("connected", () => logger.info("mongo connected"));
 
   await connecting;
-  try {
-    await ensureTicketIndexes();
-  } catch (err) {
-    logger.error("ticket index migration failed", {
-      err: err instanceof Error ? err.message : String(err),
-    });
-    throw err;
+  // A dropped Mongo socket during first boot must not exit the process.
+  // Docker would mark the API unhealthy and leave the CRM unstarted.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      if (mongoose.connection.readyState !== 1) {
+        connecting = null;
+        await connectMongo();
+      }
+      await ensureTicketIndexes();
+      break;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (attempt === 3) {
+        logger.warn("ticket index migration skipped", { err: message });
+        break;
+      }
+      logger.warn("ticket index migration retrying", { attempt, err: message });
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
   }
   return mongoose;
 };
