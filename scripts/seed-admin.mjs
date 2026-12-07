@@ -2,10 +2,14 @@
 /**
  * Seed / upsert the CRM admin from the repo-root .env
  *
- * Required in repo-root .env:
+ * Required in repo-root .env (one or more):
  *   ADMIN_EMAIL=
- * Optional:
+ *   ADMIN_EMAIL_2=
+ * Optional names:
  *   ADMIN_NAME=Bilva Admin
+ *   ADMIN_NAME_2=Bilva Admin 2
+ *
+ * An email that already has an account is left unchanged. Only missing admins are created.
  *
  * Admins sign in with an email code and an authenticator app (set up on first login),
  * so no password is stored.
@@ -77,10 +81,30 @@ const env = inContainer
       SEED_MODE: process.env.SEED_MODE,
     };
 
-const email = (env.ADMIN_EMAIL || "").trim().toLowerCase();
-const name = (env.ADMIN_NAME || "Bilva Admin").trim() || "Bilva Admin";
+function collectAdmins(source) {
+  const admins = [];
+  const push = (email, name, fallbackName) => {
+    const normalized = String(email || "").trim().toLowerCase();
+    if (!normalized) return;
+    admins.push({
+      email: normalized,
+      name: String(name || fallbackName || "Bilva Admin").trim() || "Bilva Admin",
+    });
+  };
+  push(source.ADMIN_EMAIL, source.ADMIN_NAME, "Bilva Admin");
+  for (let i = 2; i <= 9; i++) {
+    push(source[`ADMIN_EMAIL_${i}`], source[`ADMIN_NAME_${i}`], `Bilva Admin ${i}`);
+  }
+  const seen = new Set();
+  return admins.filter((admin) => {
+    if (!admin.email.includes("@") || seen.has(admin.email)) return false;
+    seen.add(admin.email);
+    return true;
+  });
+}
 
-if (!email || !email.includes("@")) {
+const admins = collectAdmins(env);
+if (admins.length === 0) {
   console.error("Set ADMIN_EMAIL in the repo-root .env (e.g. admin@bilwa.com)");
   process.exit(1);
 }
@@ -96,36 +120,27 @@ const now = new Date();
 const mode = String(env.SEED_MODE || "seed").trim().toLowerCase();
 
 if (mode === "remove" || mode === "unseed") {
-  const result = await users.deleteOne({ email, role: "admin" });
-  await mongoose.connection.db.collection("emailverifications").deleteMany({ email });
+  for (const admin of admins) {
+    const result = await users.deleteOne({ email: admin.email, role: "admin" });
+    await mongoose.connection.db.collection("emailverifications").deleteMany({ email: admin.email });
+    if (result.deletedCount) console.log(`Removed admin: ${admin.email}`);
+    else console.log(`No admin found for ${admin.email}`);
+  }
   await mongoose.disconnect();
-  if (result.deletedCount) console.log(`Removed admin: ${email}`);
-  else console.log(`No admin found for ${email}`);
   process.exit(0);
 }
 
-const existing = await users.findOne({ email });
-if (existing) {
-  await users.updateOne(
-    { _id: existing._id },
-    {
-      $set: {
-        name,
-        role: "admin",
-        emailVerifiedAt: existing.emailVerifiedAt || now,
-        authProvider: "email",
-        origin: "platform",
-        updatedAt: now,
-      },
-    },
-  );
-  console.log(`Updated admin: ${email} (${existing.pub_id || existing._id})`);
-} else {
+for (const admin of admins) {
+  const existing = await users.findOne({ email: admin.email });
+  if (existing) {
+    console.log(`Left existing account: ${admin.email}`);
+    continue;
+  }
   const pub_id = newPubId("usr");
   await users.insertOne({
     pub_id,
-    email,
-    name,
+    email: admin.email,
+    name: admin.name,
     role: "admin",
     emailVerifiedAt: now,
     authProvider: "email",
@@ -134,10 +149,10 @@ if (existing) {
     createdAt: now,
     updatedAt: now,
   });
-  console.log(`Created admin: ${email} (${pub_id})`);
+  console.log(`Created admin: ${admin.email} (${pub_id})`);
 }
 
 await mongoose.disconnect();
 console.log(
-  `Done. Sign in at http://localhost:8001 with ${email}: enter the emailed code, then set up an authenticator app on first login.`,
+  `Done. Sign in at http://localhost:8001 with one of: ${admins.map((admin) => admin.email).join(", ")}. Enter the code, then set up an authenticator app on first login.`,
 );

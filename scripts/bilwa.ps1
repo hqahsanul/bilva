@@ -70,8 +70,8 @@ Bilva CLI
     bilwa logs --no-follow landing
 
   Seed:
-    bilwa seed admin           Create/update CRM admin from root .env
-    bilwa unseed admin         Remove that admin (ADMIN_EMAIL)
+    bilwa seed admin           Create missing CRM admins from root .env
+    bilwa unseed admin         Remove the admins listed in root .env
 
   MinIO photos:
     bilwa backup minio         Save the bucket to backups/minio/latest

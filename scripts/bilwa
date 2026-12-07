@@ -81,8 +81,8 @@ Bilva CLI
     bilwa logs --no-follow landing
 
   Seed:
-    bilwa seed admin           Create/update CRM admin from root .env
-    bilwa unseed admin         Remove that admin (ADMIN_EMAIL)
+    bilwa seed admin           Create missing CRM admins from root .env
+    bilwa unseed admin         Remove the admins listed in root .env
 
   MinIO photos:
     bilwa restore minio        Put backups/minio/latest back into the bucket
@@ -209,20 +209,32 @@ case "$ACTION" in
     running="$(docker inspect -f '{{.State.Running}}' bilwa-backend 2>/dev/null || true)"
     if [ "$running" = "true" ]; then
       email="$(read_env ADMIN_EMAIL)"
-      name="$(read_env ADMIN_NAME)"
-      [ -n "$name" ] || name="Bilva Admin"
       if [ -z "$email" ]; then
         echo "Set ADMIN_EMAIL in the repo-root .env (e.g. admin@bilwa.com)" >&2
         exit 1
       fi
+      admin_env=(-e SEED_IN_CONTAINER=1 -e "SEED_MODE=$seed_mode")
+      add_admin_env() {
+        local key="$1"
+        local val
+        val="$(read_env "$key")"
+        if [ -n "$val" ]; then
+          admin_env+=(-e "$key=$val")
+        fi
+      }
+      add_admin_env ADMIN_EMAIL
+      add_admin_env ADMIN_NAME
+      for n in 2 3 4 5 6 7 8 9; do
+        add_admin_env "ADMIN_EMAIL_$n"
+        add_admin_env "ADMIN_NAME_$n"
+      done
       if [ "$seed_mode" = "remove" ]; then
-        echo "Removing CRM admin inside the API container..."
+        echo "Removing listed CRM admins inside the API container..."
       else
-        echo "Seeding CRM admin inside the API container..."
+        echo "Seeding missing CRM admins inside the API container..."
       fi
       docker cp "$ROOT/scripts/seed-admin.mjs" bilwa-backend:/tmp/seed-admin.mjs
-      exec docker exec -u root -e SEED_IN_CONTAINER=1 -e "SEED_MODE=$seed_mode" \
-        -e "ADMIN_EMAIL=$email" -e "ADMIN_NAME=$name" \
+      exec docker exec -u root "${admin_env[@]}" \
         bilwa-backend node /tmp/seed-admin.mjs
     fi
     command -v node >/dev/null 2>&1 || {

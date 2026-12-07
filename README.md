@@ -134,7 +134,7 @@ Restarts existing containers. Does **not** rebuild images.
 ### Seed
 
 ```bash
-./bilwa seed admin             # create/update CRM admin from root .env
+./bilwa seed admin             # create missing CRM admins from root .env
 ```
 
 Equivalent without CLI:
