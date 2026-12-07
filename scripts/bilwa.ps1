@@ -75,7 +75,7 @@ Bilva CLI
 
   MinIO photos:
     bilwa backup minio         Save the bucket to backups/minio/latest
-    Double-click restore-minio.cmd in the project folder to put that backup back.
+    bilwa restore minio        Put backups/minio/latest back into the bucket
 
   Examples:
     bilwa start all
@@ -200,6 +200,14 @@ switch ($Action) {
             Write-Error "Unknown backup target '$what'. Use: bilwa backup minio"
         }
         & (Join-Path $PSScriptRoot "backup-minio.ps1")
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+    "restore" {
+        $what = if ($Targets.Count -gt 0) { $Targets[0].ToLowerInvariant() } else { "" }
+        if ($what -ne "minio") {
+            Write-Error "Unknown restore target '$what'. Use: bilwa restore minio"
+        }
+        & (Join-Path $PSScriptRoot "restore-minio.ps1")
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     "seed" {

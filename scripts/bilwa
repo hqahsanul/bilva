@@ -84,6 +84,9 @@ Bilva CLI
     bilwa seed admin           Create/update CRM admin from root .env
                                (ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME)
 
+  MinIO photos:
+    bilwa restore minio        Put backups/minio/latest back into the bucket
+
   Examples:
     bilwa start all
     bilwa start backend crm
@@ -188,6 +191,14 @@ case "$ACTION" in
     }
     echo "Seeding CRM admin from root .env..."
     exec node "$ROOT/scripts/seed-admin.mjs"
+    ;;
+  restore)
+    what="$(printf '%s' "${TARGETS[0]:-}" | tr '[:upper:]' '[:lower:]')"
+    if [ "$what" != "minio" ]; then
+      echo "Unknown restore target '$what'. Use: bilwa restore minio" >&2
+      exit 1
+    fi
+    exec bash "$ROOT/scripts/restore-minio.sh"
     ;;
   start)
     require_docker
