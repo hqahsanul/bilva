@@ -43,7 +43,7 @@ From the **repo root**, no install needed:
 ./bilwa seed admin
 ```
 
-Same on Linux / macOS / Git Bash: `./bilwa start all`.
+Same on Linux / macOS / Git Bash: `bash scripts/bilwa start all`. If `./bilwa` says "Permission denied", the script is not marked executable yet; `bash` still runs it.
 
 ### Optional: install globally
 
@@ -58,7 +58,7 @@ Adds `bilwa` to PATH so it works from any directory (not only `./bilwa`).
 **Linux / macOS:**
 
 ```bash
-./scripts/install-bilwa.sh
+bash scripts/install-bilwa.sh
 ```
 
 Then:

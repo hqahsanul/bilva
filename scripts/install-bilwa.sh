@@ -12,9 +12,14 @@ if [ ! -f "$SRC" ]; then
 fi
 
 chmod +x "$SRC"
+if [ -f "$SCRIPT_DIR/../bilwa" ]; then
+  chmod +x "$SCRIPT_DIR/../bilwa"
+fi
 
-# Prefer ~/bin (no sudo), then ~/.local/bin, then /usr/local/bin
-if [ -d "$HOME/bin" ] || mkdir -p "$HOME/bin" 2>/dev/null; then
+# Root's ~/bin is not on the default PATH. Install there only for a normal user.
+if [ "$(id -u)" -eq 0 ]; then
+  DEST_DIR="/usr/local/bin"
+elif [ -d "$HOME/bin" ] || mkdir -p "$HOME/bin" 2>/dev/null; then
   DEST_DIR="$HOME/bin"
 elif [ -d "$HOME/.local/bin" ] || mkdir -p "$HOME/.local/bin" 2>/dev/null; then
   DEST_DIR="$HOME/.local/bin"
