@@ -10,6 +10,7 @@ import {
 } from "./lib/index.js";
 import { buildApp } from "./app.js";
 import { ensureContentDefaults, importLandingMedia } from "./lib/crm/content-bootstrap.js";
+import { pollOpenDeliveries } from "./lib/crm/delivery-partner.js";
 
 const start = async () => {
   await connectMongo();
@@ -35,9 +36,13 @@ const start = async () => {
   const server = app.listen(env.PORT, () => {
     logger.info("bilwa-crm listening", { port: env.PORT, service: env.SERVICE_NAME });
   });
+  const deliveryPoll = setInterval(() => {
+    void pollOpenDeliveries();
+  }, 120_000);
 
   const shutdown = async (signal: string) => {
     logger.info("bilwa-crm shutting down", { signal });
+    clearInterval(deliveryPoll);
     server.close(() => undefined);
     await Promise.allSettled([disconnectMongo(), closeRedis(), closeRabbit()]);
     process.exit(0);

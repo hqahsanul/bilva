@@ -40,7 +40,7 @@ export default function OrderDetailRoute() {
       ) : error ? (
         <div className="p-8 text-sm text-[#d6282b]">{error}</div>
       ) : order ? (
-        <OrderDetailPage order={order} />
+        <OrderDetailPage order={order} onUpdated={setOrder} />
       ) : null}
     </DashboardShell>
   );

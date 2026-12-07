@@ -14,6 +14,7 @@ import {
 import { mediaCrmRouter } from "./media.routes.js";
 import { uploadsRouter } from "./uploads.routes.js";
 import { notificationsRouter } from "./notifications.routes.js";
+import { deliveryRouter } from "./delivery.routes.js";
 
 /** Bilva CRM API prefix — matches bilwa-crm `NEXT_PUBLIC_API_URL` (.../api/v1). */
 const PREFIX = "/api/v1";
@@ -32,4 +33,5 @@ export const mountRoutes = (app: Express) => {
   mount("/landing/content", landingContentPublicRouter);
   mount("/uploads", uploadsRouter);
   mount("/notifications", notificationsRouter);
+  mount("/delivery", deliveryRouter);
 };

@@ -413,9 +413,9 @@ export function ProductsPage() {
               setPage(1);
             }}
           >
-            <SelectTrigger className="h-9 w-full rounded-lg border-[#cfd6d0] bg-white px-3.5 text-[13.5px] font-semibold shadow-none sm:w-[180px]">
-              <span className="inline-flex items-center gap-2">
-                <Filter className="h-4 w-4" />
+            <SelectTrigger className="h-9 w-full gap-2 rounded-lg border-[#cfd6d0] bg-white px-3.5 text-[13.5px] font-semibold shadow-none sm:w-[190px] [&>span]:!flex [&>span]:min-w-0 [&>span]:flex-1 [&>span]:items-center [&>span]:gap-2 [&>span]:!overflow-visible [&>span]:!line-clamp-none">
+              <span>
+                <Filter className="h-4 w-4 shrink-0" />
                 <SelectValue placeholder="More filters" />
               </span>
             </SelectTrigger>

@@ -60,6 +60,14 @@ export type OrderDetail = {
     at: string;
   };
   internalActions: string[];
+  delivery?: {
+    byPartner: boolean;
+    partnerName: string;
+    trackingNumber: string;
+    status: string;
+    statusUrlConfigured: boolean;
+    updatedAt: string | null;
+  };
   courierName?: string | null;
   trackingNumber?: string | null;
   dispatchDate?: string | null;
@@ -146,6 +154,14 @@ export const DEMO_ORDER_DETAIL: OrderDetail = {
     "Order and payment details reviewed",
     "Product and packaging requirements confirmed",
   ],
+  delivery: {
+    byPartner: false,
+    partnerName: "",
+    trackingNumber: "",
+    status: "Ready to pack",
+    statusUrlConfigured: false,
+    updatedAt: null,
+  },
 };
 
 const ORDER_DETAILS: Record<string, OrderDetail> = {

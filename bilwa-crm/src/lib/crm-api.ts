@@ -118,6 +118,10 @@ export type CrmSettings = {
   name: string;
   currency: string;
   timezone: string;
+  deliveryByPartner: boolean;
+  deliveryPartnerName: string;
+  deliveryWebhookSecret: string;
+  deliveryStatusUrl: string;
 };
 
 function qs(params: Record<string, string | number | boolean | undefined | null>) {
@@ -204,6 +208,24 @@ export function updateFulfilment(
   return apiRequest<OrderDetail>(`/crm/orders/${encodeURIComponent(orderId)}/fulfilment`, {
     method: "PATCH",
     body: JSON.stringify(body),
+  });
+}
+
+export function updateOrderDelivery(
+  orderId: string,
+  body: { trackingNumber?: string; fulfilmentStatus: string; note?: string },
+) {
+  if (isCrmDemoMode()) return demo.demoUpdateDelivery(orderId, body);
+  return apiRequest<OrderDetail>(`/crm/orders/${encodeURIComponent(orderId)}/delivery`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export function refreshOrderDelivery(orderId: string) {
+  if (isCrmDemoMode()) return demo.demoRefreshDelivery(orderId);
+  return apiRequest<OrderDetail>(`/crm/orders/${encodeURIComponent(orderId)}/delivery/refresh`, {
+    method: "POST",
   });
 }
 

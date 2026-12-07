@@ -111,6 +111,10 @@ let settings: CrmSettings = {
   name: "Sri Bilva Jewels",
   currency: "INR",
   timezone: "Asia/Kolkata",
+  deliveryByPartner: false,
+  deliveryPartnerName: "",
+  deliveryWebhookSecret: "",
+  deliveryStatusUrl: "",
 };
 
 let filterGroups: CatalogFilterGroup[] = clone(DEMO_CATALOG_FILTERS);
@@ -605,6 +609,34 @@ export async function demoPatchEnquiry(id: string, body: Partial<{ status: strin
 
 export async function demoGetSettings() {
   return clone(settings);
+}
+
+export async function demoUpdateDelivery(
+  orderId: string,
+  body: { trackingNumber?: string; fulfilmentStatus: string },
+) {
+  const detail = await demoGetOrder(orderId);
+  return {
+    ...detail,
+    fulfilmentLabel: body.fulfilmentStatus,
+    trackingNumber: body.trackingNumber ?? detail.trackingNumber,
+    delivery: {
+      byPartner: settings.deliveryByPartner,
+      partnerName: settings.deliveryPartnerName,
+      trackingNumber: body.trackingNumber ?? detail.delivery?.trackingNumber ?? "",
+      status: body.fulfilmentStatus,
+      statusUrlConfigured: Boolean(settings.deliveryStatusUrl),
+      updatedAt: "Just now",
+    },
+  };
+}
+
+export async function demoRefreshDelivery(orderId: string) {
+  const detail = await demoGetOrder(orderId);
+  if (!settings.deliveryByPartner || !settings.deliveryStatusUrl) {
+    throw new Error("Turn on the delivery partner and add a status URL in Settings.");
+  }
+  return detail;
 }
 
 export async function demoUpdateSettings(body: CrmSettings) {

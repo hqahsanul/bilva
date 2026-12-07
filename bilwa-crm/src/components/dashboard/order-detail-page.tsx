@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import type { OrderDetail } from "@/components/dashboard/order-detail-data";
+import { OrderDeliveryCard } from "@/components/dashboard/order-delivery-card";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -112,7 +113,13 @@ async function copyText(value: string) {
   }
 }
 
-export function OrderDetailPage({ order }: { order: OrderDetail }) {
+export function OrderDetailPage({
+  order,
+  onUpdated,
+}: {
+  order: OrderDetail;
+  onUpdated?: (order: OrderDetail) => void;
+}) {
   return (
     <div className="flex min-w-0 flex-col px-4 pb-0 pt-4 sm:px-7">
       <p className="mb-5 text-[13px] font-medium text-[#5b645c]">
@@ -343,6 +350,8 @@ export function OrderDetailPage({ order }: { order: OrderDetail }) {
           </p>
         </Card>
       </div>
+
+      <OrderDeliveryCard order={order} onUpdated={onUpdated ?? (() => undefined)} />
 
       <Card className="mt-4 rounded-[10px] border-[#e1e6dd] p-[18px] shadow-[0_1px_2px_rgba(20,60,20,0.04)]">
         <SectionTitle icon={Shield}>Price and compliance</SectionTitle>

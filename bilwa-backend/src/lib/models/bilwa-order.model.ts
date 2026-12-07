@@ -51,6 +51,7 @@ const BilwaOrderSchema = new Schema(
     staffNote: { type: Schema.Types.Mixed },
     courierName: { type: String, trim: true },
     trackingNumber: { type: String, trim: true },
+    deliveryStatusUpdatedAt: { type: Date },
     dispatchDate: { type: String, trim: true },
     shippingService: { type: String, trim: true },
     customerNote: { type: String, trim: true },

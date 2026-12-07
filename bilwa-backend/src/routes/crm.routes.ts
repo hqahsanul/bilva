@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { Types } from "mongoose";
 import { z } from "zod";
@@ -19,6 +20,7 @@ import {
   BilwaSettingsModel,
   getOrCreateBilwaSettings,
   DEFAULT_BILWA_SETTINGS,
+  serializeBilwaSettings,
   BILWA_ORDER_CHANNELS,
   BILWA_PAYMENT_STATUSES,
   BILWA_FULFILMENT_STATUSES,
@@ -52,6 +54,7 @@ import {
   type ProductPricingBreakdown,
 } from "../lib/crm/product-pricing.js";
 import type { BilwaProduct } from "../lib/models/bilwa-product.model.js";
+import { applyDeliveryUpdate, pollOrderDelivery } from "../lib/crm/delivery-partner.js";
 
 export const crmRouter = Router();
 
@@ -81,6 +84,7 @@ type LeanOrder = {
   staffNote?: Record<string, unknown> | null;
   courierName?: string;
   trackingNumber?: string;
+  deliveryStatusUpdatedAt?: Date | null;
   dispatchDate?: string;
   shippingService?: string;
   customerNote?: string;
@@ -404,6 +408,17 @@ async function loadOrderDetail(orderId: string) {
     ],
     courierName: order.courierName ?? null,
     trackingNumber: order.trackingNumber ?? null,
+    delivery: await (async () => {
+      const settings = await getOrCreateBilwaSettings();
+      return {
+        byPartner: settings.deliveryByPartner === true,
+        partnerName: settings.deliveryPartnerName ?? "",
+        trackingNumber: order.trackingNumber ?? "",
+        status: order.fulfilmentStatus,
+        statusUrlConfigured: Boolean(settings.deliveryStatusUrl),
+        updatedAt: order.deliveryStatusUpdatedAt ? formatIstDateTime(order.deliveryStatusUpdatedAt) : null,
+      };
+    })(),
     dispatchDate: order.dispatchDate ?? null,
     shippingService: order.shippingService ?? null,
     customerNote: order.customerNote ?? null,
@@ -1123,6 +1138,42 @@ crmRouter.post(
     });
     const detail = await loadOrderDetail(order.orderId);
     res.json(detail);
+  }),
+);
+
+crmRouter.patch(
+  "/orders/:orderId/delivery",
+  validate({
+    body: z.object({
+      trackingNumber: z.string().trim().max(80).optional(),
+      fulfilmentStatus: z.enum(BILWA_FULFILMENT_STATUSES),
+      note: z.string().trim().max(500).optional(),
+    }),
+  }),
+  asyncHandler(async (req, res) => {
+    const order = await BilwaOrderModel.findOne({ orderId: String(req.params.orderId) });
+    if (!order) throw ApiError.notFound("Order not found");
+    const body = req.body as {
+      trackingNumber?: string;
+      fulfilmentStatus: (typeof BILWA_FULFILMENT_STATUSES)[number];
+      note?: string;
+    };
+    await applyDeliveryUpdate(order, {
+      trackingNumber: body.trackingNumber ?? order.trackingNumber ?? "",
+      fulfilmentStatus: body.fulfilmentStatus,
+      note: body.note,
+      source: "admin",
+      createdBy: req.user?.sub,
+    });
+    res.json(await loadOrderDetail(order.orderId));
+  }),
+);
+
+crmRouter.post(
+  "/orders/:orderId/delivery/refresh",
+  asyncHandler(async (req, res) => {
+    const order = await pollOrderDelivery(String(req.params.orderId));
+    res.json(await loadOrderDetail(order.orderId));
   }),
 );
 
@@ -2286,25 +2337,51 @@ crmRouter.get(
   "/settings",
   asyncHandler(async (_req, res) => {
     const settings = await getOrCreateBilwaSettings();
-    res.json({
-      name: settings.name ?? DEFAULT_BILWA_SETTINGS.name,
-      currency: settings.currency ?? DEFAULT_BILWA_SETTINGS.currency,
-      timezone: settings.timezone ?? DEFAULT_BILWA_SETTINGS.timezone,
-    });
+    res.json(serializeBilwaSettings(settings));
   }),
 );
 
+const settingsBody = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    currency: z.string().trim().min(1).max(12),
+    timezone: z.string().trim().min(1).max(64),
+    deliveryByPartner: z.boolean(),
+    deliveryPartnerName: z.string().trim().max(80).default(""),
+    deliveryWebhookSecret: z.string().trim().max(120).default(""),
+    deliveryStatusUrl: z.string().trim().max(300).default(""),
+  })
+  .superRefine((body, ctx) => {
+    if (body.deliveryByPartner && !body.deliveryPartnerName) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["deliveryPartnerName"],
+        message: "Enter the delivery partner name.",
+      });
+    }
+    if (body.deliveryStatusUrl) {
+      try {
+        const url = new URL(body.deliveryStatusUrl);
+        if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("bad protocol");
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["deliveryStatusUrl"],
+          message: "Status URL must start with http or https.",
+        });
+      }
+    }
+  });
+
 crmRouter.put(
   "/settings",
-  validate({
-    body: z.object({
-      name: z.string().trim().min(1).max(80),
-      currency: z.string().trim().min(1).max(12),
-      timezone: z.string().trim().min(1).max(64),
-    }),
-  }),
+  validate({ body: settingsBody }),
   asyncHandler(async (req, res) => {
-    const body = req.body as { name: string; currency: string; timezone: string };
+    const body = req.body as z.infer<typeof settingsBody>;
+    const deliveryWebhookSecret =
+      body.deliveryByPartner && !body.deliveryWebhookSecret
+        ? randomBytes(24).toString("hex")
+        : body.deliveryWebhookSecret;
     const settings = await BilwaSettingsModel.findOneAndUpdate(
       { key: "workspace" },
       {
@@ -2312,16 +2389,16 @@ crmRouter.put(
           name: body.name,
           currency: body.currency,
           timezone: body.timezone,
+          deliveryByPartner: body.deliveryByPartner,
+          deliveryPartnerName: body.deliveryPartnerName,
+          deliveryWebhookSecret,
+          deliveryStatusUrl: body.deliveryStatusUrl,
         },
         $setOnInsert: { key: "workspace" },
       },
       { upsert: true, new: true },
     ).lean();
-    res.json({
-      name: settings!.name,
-      currency: settings!.currency,
-      timezone: settings!.timezone,
-    });
+    res.json(serializeBilwaSettings(settings!));
   }),
 );
 
