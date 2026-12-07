@@ -12,7 +12,22 @@
 
 set -euo pipefail
 
-ROOT="$(CDPATH= cd "$(dirname "$0")/.." && pwd)"
+# $0 is the symlink in /usr/local/bin when installed. Follow it back to this repo.
+resolve_dir() {
+  local source="$1"
+  while [ -L "$source" ]; do
+    local dir
+    dir="$(CDPATH= cd "$(dirname "$source")" && pwd)"
+    source="$(readlink "$source")"
+    case "$source" in
+      /*) ;;
+      *) source="$dir/$source" ;;
+    esac
+  done
+  CDPATH= cd "$(dirname "$source")" && pwd
+}
+
+ROOT="$(CDPATH= cd "$(resolve_dir "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 VALID_SERVICES="mongo redis rabbitmq kafka kafka-ui backend crm landing"

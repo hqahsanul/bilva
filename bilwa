@@ -2,5 +2,14 @@
 # Repo-root CLI entrypoint.
 # Usage: ./bilwa start all
 set -euo pipefail
-ROOT="$(CDPATH= cd "$(dirname "$0")" && pwd)"
+source="$0"
+while [ -L "$source" ]; do
+  dir="$(CDPATH= cd "$(dirname "$source")" && pwd)"
+  source="$(readlink "$source")"
+  case "$source" in
+    /*) ;;
+    *) source="$dir/$source" ;;
+  esac
+done
+ROOT="$(CDPATH= cd "$(dirname "$source")" && pwd)"
 exec "$ROOT/scripts/bilwa" "$@"
