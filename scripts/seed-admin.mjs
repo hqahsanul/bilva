@@ -21,12 +21,14 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, "..");
-const BACKEND = path.join(ROOT, "bilwa-backend");
-
-const requireFromBackend = createRequire(path.join(BACKEND, "package.json"));
+const inContainer = process.env.SEED_IN_CONTAINER === "1";
+const requireFromBackend = inContainer
+  ? createRequire("/app/package.json")
+  : createRequire(
+      path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), "bilwa-backend", "package.json"),
+    );
 const mongoose = requireFromBackend("mongoose");
+const ROOT = inContainer ? "" : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return {};
@@ -67,10 +69,12 @@ function buildMongoUri(env) {
   return `mongodb://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@${host}:${port}/${db}?authSource=admin`;
 }
 
-const env = {
-  ...loadEnvFile(path.join(ROOT, ".env.example")),
-  ...loadEnvFile(path.join(ROOT, ".env")),
-};
+const env = inContainer
+  ? process.env
+  : {
+      ...loadEnvFile(path.join(ROOT, ".env.example")),
+      ...loadEnvFile(path.join(ROOT, ".env")),
+    };
 
 const email = (env.ADMIN_EMAIL || "").trim().toLowerCase();
 const name = (env.ADMIN_NAME || "Bilva Admin").trim() || "Bilva Admin";
