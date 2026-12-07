@@ -46,6 +46,33 @@ export async function ensureContentDefaults() {
     logger.info("content bootstrap: upgraded nav to full menu");
   }
 
+  // Point the Corporate Gifting menu item at the signature page.
+  const menu = navPayload["menu"] ?? (nav?.payload as Record<string, unknown> | undefined)?.["menu"];
+  if (nav && Array.isArray(menu)) {
+    let changed = false;
+    const retarget = (link: unknown) => {
+      if (!link || typeof link !== "object") return;
+      const row = link as { label?: unknown; href?: unknown };
+      const label = typeof row.label === "string" ? row.label.toLowerCase() : "";
+      if (label.includes("corporate") && row.href === "/corporate-gifting") {
+        row.href = "/corporate-gifting/signature";
+        changed = true;
+      }
+    };
+    for (const item of menu) {
+      retarget(item);
+      if (item && typeof item === "object" && Array.isArray((item as { bottomLinks?: unknown }).bottomLinks)) {
+        for (const link of (item as { bottomLinks: unknown[] }).bottomLinks) retarget(link);
+      }
+    }
+    if (changed) {
+      nav.payload = { ...(nav.payload as object), menu };
+      nav.markModified("payload");
+      await nav.save();
+      logger.info("content bootstrap: corporate gifting menu opens the signature page");
+    }
+  }
+
   let filters = 0;
   for (const def of CATALOG_FILTER_DEFAULTS) {
     const result = await BilwaCatalogFilterModel.updateOne(

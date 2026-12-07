@@ -1,6 +1,6 @@
 import {
-  CORPORATE_GIFTING_PATH,
   CORPORATE_ENQUIRY_PATH,
+  CORPORATE_SIGNATURE_PATH,
   FIVE_MUKHI_RUDRAKSHA_PATH,
   GEMSTONES_PATH,
   GIFTING_PATH,
@@ -251,10 +251,10 @@ export const NAV_MENU_DEFAULT: NavMenuItem[] = [
     },
     bottomLinks: [
       link("Gifting Guide", MAKE_IT_PERSONAL_PATH),
-      link("Corporate Gifting", CORPORATE_GIFTING_PATH),
+      link("Corporate Gifting", CORPORATE_SIGNATURE_PATH),
     ],
   },
-  { label: "Corporate Gifting", href: CORPORATE_GIFTING_PATH },
+  { label: "Corporate Gifting", href: CORPORATE_SIGNATURE_PATH },
   { label: "Our Story", href: OUR_STORY_PATH },
 ];
 
