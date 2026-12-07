@@ -79,12 +79,13 @@ let customers: CrmCustomer[] = [
 ];
 
 let categories: CrmCategory[] = [
-  { id: "cat_gold_coin", name: "Gold Coins", slug: "gold-coins", sortOrder: 1, enabled: true },
-  { id: "cat_gold_bar", name: "Gold Bars", slug: "gold-bars", sortOrder: 2, enabled: true },
-  { id: "cat_silver", name: "Silver", slug: "silver", sortOrder: 3, enabled: true },
-  { id: "cat_rudraksh", name: "Rudraksh", slug: "rudraksh", sortOrder: 4, enabled: true },
-  { id: "cat_gems", name: "Gemstones", slug: "gemstones", sortOrder: 5, enabled: true },
-  { id: "cat_gifting", name: "Gifting", slug: "gifting", sortOrder: 6, enabled: true },
+  { id: "cat_gold", name: "Gold", slug: "gold", parentId: null, sortOrder: 1, enabled: true },
+  { id: "cat_gold_coin", name: "Gold Coins", slug: "gold-coins", parentId: "cat_gold", sortOrder: 1, enabled: true },
+  { id: "cat_gold_bar", name: "Gold Bars", slug: "gold-bars", parentId: "cat_gold", sortOrder: 2, enabled: true },
+  { id: "cat_silver", name: "Silver", slug: "silver", parentId: null, sortOrder: 2, enabled: true },
+  { id: "cat_rudraksh", name: "Rudraksh", slug: "rudraksh", parentId: null, sortOrder: 3, enabled: true },
+  { id: "cat_gems", name: "Gemstones", slug: "gemstones", parentId: null, sortOrder: 4, enabled: true },
+  { id: "cat_gifting", name: "Gifting", slug: "gifting", parentId: null, sortOrder: 5, enabled: true },
 ];
 
 let certificates: CrmCertificate[] = [
@@ -565,6 +566,7 @@ export async function demoListCategories() {
 export async function demoCreateCategory(body: {
   name: string;
   slug?: string;
+  parentId?: string | null;
   sortOrder?: number;
   enabled?: boolean;
 }) {
@@ -572,6 +574,7 @@ export async function demoCreateCategory(body: {
     id: `cat_${Date.now()}`,
     name: body.name,
     slug: body.slug ?? body.name.toLowerCase().replace(/\s+/g, "-"),
+    parentId: body.parentId ?? null,
     sortOrder: body.sortOrder ?? categories.length + 1,
     enabled: body.enabled ?? true,
   };
@@ -581,7 +584,7 @@ export async function demoCreateCategory(body: {
 
 export async function demoPatchCategory(
   id: string,
-  body: Partial<{ name: string; slug: string; sortOrder: number; enabled: boolean }>,
+  body: Partial<{ name: string; slug: string; parentId: string | null; sortOrder: number; enabled: boolean }>,
 ) {
   categories = categories.map((c) => (c.id === id ? { ...c, ...body } : c));
   const found = categories.find((c) => c.id === id);

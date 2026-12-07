@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Award,
@@ -20,6 +21,8 @@ import {
   User,
 } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
+import { LOGIN_PATH } from "@/lib/bilva-collection-routes";
+import { useCustomerSession } from "@/lib/bilva-customer-session-context";
 import { MY_ACCOUNT_DATA } from "@/data/bilva/my-account";
 import styles from "./bilva-my-account-page.module.css";
 
@@ -88,7 +91,17 @@ export function BilvaMyAccountPage() {
   } = MY_ACCOUNT_DATA;
 
   const headingId = useId();
+  const router = useRouter();
+  const { user, logout } = useCustomerSession();
   const [activeTab, setActiveTab] = useState<string>("overview");
+  const [signingOut, setSigningOut] = useState(false);
+
+  const signOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    await logout();
+    router.push(LOGIN_PATH);
+  };
 
   return (
     <section id="overview" className={styles["page"]} aria-labelledby={headingId}>
@@ -118,9 +131,11 @@ export function BilvaMyAccountPage() {
             </nav>
 
             <h1 id={headingId} className={styles["heroTitle"]}>
-              {hero.title}
+              Welcome, {user?.name || "there"}
             </h1>
-            <p className={styles["heroSub"]}>{hero.subtitle}</p>
+            <p className={styles["heroSub"]}>
+              {user?.phone ? `Signed in as ${user.phone}.` : hero.subtitle}
+            </p>
             <Link href={hero.exploreHref} className={styles["exploreLink"]}>
               <span>{hero.exploreLabel}</span>
               <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
@@ -186,58 +201,7 @@ export function BilvaMyAccountPage() {
         <section className={styles["splitGrid"]} aria-label="Orders and documents">
           <div id="recent-orders" className={`${styles["box"]} ${styles["ordersCard"]}`}>
             <h2 className={styles["sectionTitle"]}>{recentOrders.title}</h2>
-
-            {recentOrders.items.map((item) => (
-              <div key={item.id} className={styles["orderRow"]}>
-                <div className={styles["orderThumb"]}>
-                  <Image
-                    src={item.imageSrc}
-                    alt={item.imageAlt}
-                    fill
-                    sizes="124px"
-                    className="object-cover"
-                  />
-                </div>
-
-                <div className={styles["orderMid"]}>
-                  <div>
-                    <strong className={styles["orderName"]}>{item.title}</strong>
-                    <small className={styles["orderSub"]}>{item.subtitle}</small>
-                  </div>
-                  <span
-                    className={`${styles["pill"]} ${
-                      item.statusTone === "transit"
-                        ? styles["pillTransit"]
-                        : styles["pillConfirmed"]
-                    }`}
-                  >
-                    {item.statusLabel}
-                  </span>
-                </div>
-
-                <div className={styles["orderActions"]}>
-                  <Link
-                    href={item.primaryActionHref}
-                    className={`${styles["btn"]} ${
-                      item.primaryActionStyle === "fill"
-                        ? styles["btnFill"]
-                        : styles["btnLine"]
-                    }`}
-                  >
-                    <span>{item.primaryActionLabel}</span>
-                    <ArrowRight size={12} strokeWidth={2} aria-hidden="true" />
-                  </Link>
-                  <Link
-                    href={item.secondaryActionHref}
-                    className={`${styles["btn"]} ${styles["btnLine"]}`}
-                  >
-                    {item.secondaryActionLabel}
-                  </Link>
-                </div>
-              </div>
-            ))}
-
-            <p className={styles["orderNote"]}>{recentOrders.note}</p>
+            <p className={styles["orderNote"]}>You have no orders yet. Purchases appear here after you buy.</p>
           </div>
 
           <div
@@ -278,29 +242,7 @@ export function BilvaMyAccountPage() {
           aria-label={savedPieces.title}
         >
           <h2 className={styles["sectionTitle"]}>{savedPieces.title}</h2>
-          <div className={styles["savedGrid"]}>
-            {savedPieces.items.map((piece) => (
-              <div key={piece.id} className={styles["pieceCard"]}>
-                <div className={styles["pieceThumb"]}>
-                  <Image
-                    src={piece.imageSrc}
-                    alt={piece.imageAlt}
-                    fill
-                    sizes="120px"
-                    className="object-cover"
-                  />
-                </div>
-                <div>
-                  <strong className={styles["pieceName"]}>{piece.title}</strong>
-                  <small className={styles["pieceSub"]}>{piece.subtitle}</small>
-                  <Link href={piece.href} className={styles["goLink"]}>
-                    <span>{piece.actionLabel}</span>
-                    <ArrowRight size={13} strokeWidth={2} aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
+          <p className={styles["orderNote"]}>You have not saved any pieces yet.</p>
         </section>
 
         {/* Help */}
@@ -350,10 +292,22 @@ export function BilvaMyAccountPage() {
                   {idx > 0 ? (
                     <span className={styles["prefsSep"]} aria-hidden="true" />
                   ) : null}
-                  <Link href={item.href} className={styles["prefsLinkItem"]}>
-                    <PreferenceIcon id={item.id} />
-                    <span>{item.label}</span>
-                  </Link>
+                  {item.id === "sign-out" ? (
+                    <button
+                      type="button"
+                      className={`${styles["prefsLinkItem"]} cursor-pointer border-0 bg-transparent p-0 font-[inherit]`}
+                      onClick={() => void signOut()}
+                      disabled={signingOut}
+                    >
+                      <PreferenceIcon id={item.id} />
+                      <span>{signingOut ? "Signing out…" : item.label}</span>
+                    </button>
+                  ) : (
+                    <Link href={item.href} className={styles["prefsLinkItem"]}>
+                      <PreferenceIcon id={item.id} />
+                      <span>{item.label}</span>
+                    </Link>
+                  )}
                 </span>
               ))}
             </div>

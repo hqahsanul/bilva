@@ -12,7 +12,7 @@ import {
 import { WizardSelect } from "@/components/dashboard/add-product/wizard-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { suggestNextSku } from "@/lib/crm-api";
+import { listCategories, suggestNextSku, type CrmCategory } from "@/lib/crm-api";
 import { cn } from "@/lib/utils";
 
 export type BasicsForm = {
@@ -56,7 +56,8 @@ export function StepBasics({
   /** True once the draft exists — SKU cannot change on the server. */
   skuLocked?: boolean;
 }) {
-  const types = PRODUCT_TYPES[form.metal];
+  const [catalog, setCatalog] = useState<CrmCategory[]>([]);
+  const [catalogReady, setCatalogReady] = useState(false);
   const [skuManual, setSkuManual] = useState(false);
   const [skuBusy, setSkuBusy] = useState(false);
   const requestId = useRef(0);
@@ -82,7 +83,36 @@ export function StepBasics({
   }
 
   useEffect(() => {
+    void listCategories()
+      .then((res) => setCatalog(res.items.filter((item) => item.enabled)))
+      .catch(() => setCatalog([]))
+      .finally(() => setCatalogReady(true));
+  }, []);
+
+  const parents = catalog.filter((item) => !item.parentId);
+  const useCatalog = catalogReady && parents.length > 0;
+  const matchedChild = catalog.find((item) => item.parentId && item.name === form.productType);
+  const matchedParent =
+    (matchedChild ? parents.find((item) => item.id === matchedChild.parentId) : undefined) ||
+    parents.find((item) => item.name === form.productType);
+  const children = matchedParent ? catalog.filter((item) => item.parentId === matchedParent.id) : [];
+  const types = useCatalog
+    ? children.length
+      ? children.map((item) => item.name)
+      : matchedParent
+        ? [matchedParent.name]
+        : []
+    : PRODUCT_TYPES[form.metal];
+
+  useEffect(() => {
+    if (!useCatalog || skuLocked) return;
+    const names = new Set(catalog.map((item) => item.name));
+    if (form.productType && !names.has(form.productType)) onChange({ productType: "" });
+  }, [useCatalog, skuLocked, catalog, form.productType, onChange]);
+
+  useEffect(() => {
     if (skuLocked) return;
+    if (!form.productType) return;
     void fillSku(form.productType);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when type/metal changes
   }, [form.productType, form.metal, skuLocked]);
@@ -116,10 +146,11 @@ export function StepBasics({
               type="button"
               onClick={() => {
                 setSkuManual(false);
-                onChange({
-                  metal: m,
-                  productType: PRODUCT_TYPES[m][0]!,
-                });
+                onChange(
+                  useCatalog
+                    ? { metal: m }
+                    : { metal: m, productType: PRODUCT_TYPES[m][0]! },
+                );
               }}
               className={cn(
                 "inline-flex h-[42px] min-w-[120px] items-center justify-center gap-2 rounded-[6px] border px-5 text-[15px] font-bold shadow-sm",
@@ -167,17 +198,35 @@ export function StepBasics({
               ) : null}
             </div>
           </Field>
-          <Field label="Product type" required>
-            <WizardSelect
-              value={form.productType}
-              onValueChange={(productType) => {
-                setSkuManual(false);
-                onChange({ productType });
-              }}
-              options={types}
-              placeholder="Select product type"
-            />
-          </Field>
+          {useCatalog ? (
+            <Field label="Category" required>
+              <WizardSelect
+                value={matchedParent?.name ?? ""}
+                onValueChange={(name) => {
+                  const parent = parents.find((item) => item.name === name);
+                  const kids = catalog.filter((item) => item.parentId === parent?.id);
+                  const productType = kids[0]?.name ?? name;
+                  setSkuManual(false);
+                  onChange({ productType });
+                }}
+                options={parents.map((item) => item.name)}
+                placeholder="Select category"
+              />
+            </Field>
+          ) : null}
+          {!useCatalog || children.length > 0 ? (
+            <Field label={useCatalog ? "Subcategory" : "Product type"} required>
+              <WizardSelect
+                value={types.includes(form.productType) ? form.productType : ""}
+                onValueChange={(productType) => {
+                  setSkuManual(false);
+                  onChange({ productType });
+                }}
+                options={types}
+                placeholder={useCatalog ? "Select subcategory" : "Select product type"}
+              />
+            </Field>
+          ) : null}
           <Field label="Collection">
             <WizardSelect
               value={form.collection}

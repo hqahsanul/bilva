@@ -69,6 +69,7 @@ export type CrmCategory = {
   id: string;
   name: string;
   slug: string;
+  parentId: string | null;
   sortOrder: number;
   enabled: boolean;
 };
@@ -420,14 +421,15 @@ export function patchCertificate(
   });
 }
 
-export function listCategories() {
+export function listCategories(params: { parentId?: string } = {}) {
   if (isCrmDemoMode()) return demo.demoListCategories();
-  return apiRequest<{ items: CrmCategory[] }>("/crm/categories");
+  return apiRequest<{ items: CrmCategory[] }>(`/crm/categories${qs({ parentId: params.parentId })}`);
 }
 
 export function createCategory(body: {
   name: string;
   slug?: string;
+  parentId?: string | null;
   sortOrder?: number;
   enabled?: boolean;
 }) {
@@ -440,7 +442,7 @@ export function createCategory(body: {
 
 export function patchCategory(
   id: string,
-  body: Partial<{ name: string; slug: string; sortOrder: number; enabled: boolean }>,
+  body: Partial<{ name: string; slug: string; parentId: string | null; sortOrder: number; enabled: boolean }>,
 ) {
   if (isCrmDemoMode()) return demo.demoPatchCategory(id, body);
   return apiRequest<CrmCategory>(`/crm/categories/${encodeURIComponent(id)}`, {

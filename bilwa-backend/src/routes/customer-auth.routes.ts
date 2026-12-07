@@ -16,11 +16,13 @@ import {
 } from "../lib/index.js";
 
 /**
- * Customer (shopper) sign-in on the landing site: mobile number + one-time code.
+ * Customer (shopper) sign-in and sign-up on the landing site: mobile number + one-time code.
  *
- * The code is currently a static value from `CUSTOMER_STATIC_OTP` so the flow can be built and
- * tested end to end. Replace `verifyCustomerCode` with a real OTP provider later; nothing else
- * in the flow changes.
+ * A session is issued only after the code matches. Sign-in never creates an account.
+ * Sign-up creates the shopper, then issues the session.
+ *
+ * The code is currently a static value from `CUSTOMER_STATIC_OTP`. Replace the comparison
+ * with a real OTP provider later; the session rules stay the same.
  *
  * Logout reuses `POST /auth/logout`, which revokes the refresh token for any signed-in user.
  */
@@ -50,6 +52,24 @@ const codesMatch = (given: string, expected: string) => {
 
 const phoneBody = z.object({ phone: z.string().min(10).max(20) });
 
+const issueShopperSession = async (user: { _id: unknown; pub_id: string; name: string; phone?: string | null; role: string }) => {
+  const accessToken = signAccess({ sub: user.pub_id, role: "shopper" });
+  const refreshTokenId = newId("rti");
+  const refreshToken = signRefresh({ sub: user.pub_id, jti: refreshTokenId });
+  await UserModel.updateOne(
+    { _id: user._id },
+    { $push: { refreshTokenIds: refreshTokenId }, $set: { lastLoginAt: new Date() } },
+  );
+  return {
+    access_token: accessToken,
+    accessToken,
+    refresh_token: refreshToken,
+    refreshToken,
+    expires_in: env.JWT_ACCESS_TTL,
+    user: { id: user.pub_id, name: user.name, phone: user.phone ?? null, role: "shopper" },
+  };
+};
+
 customerAuthRouter.post(
   "/start",
   rateLimit({ bucket: "customer-otp-start", windowSeconds: 60, max: 10 }),
@@ -58,7 +78,13 @@ customerAuthRouter.post(
     requireOtpConfigured();
     const phone = toE164((req.body as z.infer<typeof phoneBody>).phone);
     if (!phone) throw ApiError.badRequest("Enter a valid 10-digit mobile number.");
-    res.json({ ok: true, step: "otp", maskedPhone: `${IN_COUNTRY_CODE} •••••• ${phone.slice(-4)}` });
+    const existing = await UserModel.findOne({ phone }).select("role").lean();
+    res.json({
+      ok: true,
+      step: "otp",
+      exists: existing?.role === "shopper",
+      maskedPhone: `${IN_COUNTRY_CODE} •••••• ${phone.slice(-4)}`,
+    });
   }),
 );
 
@@ -78,39 +104,54 @@ customerAuthRouter.post(
     if (!phone) throw ApiError.badRequest("Enter a valid 10-digit mobile number.");
     if (!codesMatch(code, expected)) throw ApiError.unauthorized("That code is not correct. Please try again.");
 
-    let user = await UserModel.findOne({ phone });
+    const user = await UserModel.findOne({ phone });
     if (!user) {
-      const digits = phone.slice(1);
-      user = await UserModel.create({
-        // Email is required by the schema; customers have no email yet, so use an internal placeholder.
-        email: `phone-${digits}@customers.bilwa.local`,
-        phone,
-        name: "Customer",
-        role: "shopper",
-        authProvider: "phone",
-        emailVerifiedAt: new Date(),
-      });
+      throw ApiError.notFound("No account for this number. Create an account to continue.");
     }
     if (user.role !== "shopper") {
       throw ApiError.forbidden("This number cannot be used for customer sign-in.");
     }
 
-    const accessToken = signAccess({ sub: user.pub_id, role: "shopper" });
-    const refreshTokenId = newId("rti");
-    const refreshToken = signRefresh({ sub: user.pub_id, jti: refreshTokenId });
-    await UserModel.updateOne(
-      { _id: user._id },
-      { $push: { refreshTokenIds: refreshTokenId }, $set: { lastLoginAt: new Date() } },
-    );
+    res.json(await issueShopperSession(user));
+  }),
+);
 
-    res.json({
-      access_token: accessToken,
-      accessToken,
-      refresh_token: refreshToken,
-      refreshToken,
-      expires_in: env.JWT_ACCESS_TTL,
-      user: { id: user.pub_id, name: user.name, phone: user.phone ?? phone, role: user.role },
+const signupBody = verifyBody.extend({
+  name: z.string().trim().min(2, "Enter your name").max(80),
+});
+
+customerAuthRouter.post(
+  "/signup",
+  rateLimit({ bucket: "customer-signup", windowSeconds: 60, max: 10 }),
+  validate({ body: signupBody }),
+  asyncHandler(async (req, res) => {
+    const expected = requireOtpConfigured();
+    const body = req.body as z.infer<typeof signupBody>;
+    const phone = toE164(body.phone);
+    if (!phone) throw ApiError.badRequest("Enter a valid 10-digit mobile number.");
+    if (!codesMatch(body.code, expected)) {
+      throw ApiError.unauthorized("That code is not correct. Please try again.");
+    }
+
+    const existing = await UserModel.findOne({ phone });
+    if (existing?.role === "shopper") {
+      throw ApiError.conflict("This number already has an account. Sign in instead.");
+    }
+    if (existing) {
+      throw ApiError.forbidden("This number cannot be used to create an account.");
+    }
+
+    const digits = phone.slice(1);
+    const user = await UserModel.create({
+      email: `phone-${digits}@customers.bilwa.local`,
+      phone,
+      name: body.name.trim(),
+      role: "shopper",
+      authProvider: "phone",
+      emailVerifiedAt: new Date(),
     });
+
+    res.status(201).json(await issueShopperSession(user));
   }),
 );
 

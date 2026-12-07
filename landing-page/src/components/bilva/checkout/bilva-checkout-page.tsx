@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -13,9 +14,9 @@ import {
   Smartphone,
 } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
-import { CHECKOUT_DELIVERY_PATH } from "@/lib/bilva-collection-routes";
+import { CHECKOUT_DELIVERY_PATH, LOGIN_PATH } from "@/lib/bilva-collection-routes";
 import { CHECKOUT_DATA } from "@/data/bilva/checkout";
-import { DEMO_VALID_OTP, USE_CASE_OTP_INVALID } from "@/data/bilva/use-cases";
+import { startCustomerOtp, verifyCustomerOtp } from "@/lib/bilva-customer-session";
 import styles from "./bilva-checkout-page.module.css";
 
 const COUNTRY_CODES = ["+91", "+1", "+44", "+971", "+65"];
@@ -106,26 +107,35 @@ export function BilvaCheckoutPage() {
   };
 
   const handleResendOtp = () => {
-    if (phoneNumber.length !== 10) {
+    if (countryCode !== "+91" || phoneNumber.length !== 10) {
       setOtpMessage({
-        text: "Enter a valid 10-digit mobile number first.",
+        text: "Enter a valid 10-digit Indian mobile number first.",
         tone: "err",
       });
       mobileRef.current?.focus();
       return;
     }
-    setOtpMessage({
-      text: `A new OTP will be sent to ${countryCode} ${phoneNumber}.`,
-      tone: "ok",
-    });
-    setCooldownSeconds(30);
+    void startCustomerOtp(phoneNumber)
+      .then(() => {
+        setOtpMessage({
+          text: `Enter the code for ${countryCode} ${phoneNumber}.`,
+          tone: "ok",
+        });
+        setCooldownSeconds(30);
+      })
+      .catch((err: unknown) => {
+        setOtpMessage({
+          text: err instanceof Error ? err.message : "We could not start sign-in.",
+          tone: "err",
+        });
+      });
   };
 
   const handleMobileContinue = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (phoneNumber.length !== 10) {
+    if (countryCode !== "+91" || phoneNumber.length !== 10) {
       setOtpMessage({
-        text: "Enter a valid 10-digit mobile number.",
+        text: "Enter a valid 10-digit Indian mobile number.",
         tone: "err",
       });
       mobileRef.current?.focus();
@@ -134,26 +144,37 @@ export function BilvaCheckoutPage() {
     const code = otpDigits.join("");
     if (code.length < otpDigits.length) {
       setOtpMessage({
-        text: `Enter the ${otpDigits.length}-digit OTP to continue.`,
+        text: `Enter the ${otpDigits.length}-digit code to continue.`,
         tone: "err",
       });
       const firstEmpty = otpDigits.findIndex((d) => !d);
       otpRefs.current[firstEmpty > -1 ? firstEmpty : 0]?.focus();
       return;
     }
-    if (code !== DEMO_VALID_OTP) {
-      setOtpMessage({
-        text: USE_CASE_OTP_INVALID.message,
-        tone: "err",
-      });
-      otpRefs.current[0]?.focus();
-      return;
-    }
-    setOtpMessage({
-      text: "Verified. Continuing to delivery…",
-      tone: "ok",
-    });
-    router.push(CHECKOUT_DELIVERY_PATH);
+    void (async () => {
+      try {
+        const started = await startCustomerOtp(phoneNumber);
+        if (!started.exists) {
+          setOtpMessage({
+            text: "No account for this number. Create an account, then come back to checkout.",
+            tone: "err",
+          });
+          return;
+        }
+        await verifyCustomerOtp(phoneNumber, code);
+        setOtpMessage({
+          text: "Signed in. Continuing to delivery…",
+          tone: "ok",
+        });
+        router.push(CHECKOUT_DELIVERY_PATH);
+      } catch (err) {
+        setOtpMessage({
+          text: err instanceof Error ? err.message : "That code is not correct. Please try again.",
+          tone: "err",
+        });
+        otpRefs.current[0]?.focus();
+      }
+    })();
   };
 
   const handleGuestContinue = (e: React.FormEvent<HTMLFormElement>) => {
@@ -333,6 +354,14 @@ export function BilvaCheckoutPage() {
                   aria-live="polite"
                 >
                   {otpMessage.text}
+                  {otpMessage.text.includes("Create an account") ? (
+                    <>
+                      {" "}
+                      <Link href={`${LOGIN_PATH}?mode=signup`} className="underline">
+                        Create account
+                      </Link>
+                    </>
+                  ) : null}
                 </p>
               </form>
 

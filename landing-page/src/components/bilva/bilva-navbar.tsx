@@ -21,8 +21,8 @@ import {
   X,
 } from "lucide-react";
 
-import { SEARCH_PATH, WISHLIST_PATH } from "@/lib/bilva-collection-routes";
-import { logoutCustomer } from "@/lib/bilva-customer-session";
+import { LOGIN_PATH, SEARCH_PATH, WISHLIST_PATH } from "@/lib/bilva-collection-routes";
+import { useCustomerSession } from "@/lib/bilva-customer-session-context";
 import {
   NAV_ACCOUNT_MENU,
   type NavMenuChipGroup,
@@ -162,6 +162,7 @@ export function BilvaNavbar({
 } = {}) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user, ready, logout } = useCustomerSession();
   const frameClass = BILVA_SITE_SHELL_CLASS;
   // Menu is strictly CLOSED by default on site load
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -291,7 +292,7 @@ export function BilvaNavbar({
     closeAccount();
     setIsMobileMenuOpen(false);
     setOpenMenu(null);
-    await logoutCustomer();
+    await logout();
     router.push(loginHref);
   };
 
@@ -400,7 +401,7 @@ export function BilvaNavbar({
                   aria-haspopup="menu"
                 >
                   <User size={18} strokeWidth={1.6} aria-hidden />
-                  <span className="hidden sm:inline">Account</span>
+                  <span className="hidden max-w-[9rem] truncate sm:inline">{ready && user ? user.name : "Account"}</span>
                 </button>
                 {isAccountOpen ? (
                   <div
@@ -414,36 +415,70 @@ export function BilvaNavbar({
                     />
                     <div className="border-b border-[#EFEAE2] px-4 py-3.5">
                       <p className="font-sans text-[19px] font-bold uppercase tracking-[0.06em] text-[#0A2D23]">
-                        My Bilva
+                        {user ? "My Bilva" : "Account"}
                       </p>
+                      {user ? (
+                        <p className="mt-1 truncate font-sans text-[14px] font-semibold normal-case tracking-normal text-[#387C71]">
+                          {user.name}
+                        </p>
+                      ) : null}
                     </div>
                     <ul className="py-1.5">
-                      {NAV_ACCOUNT_MENU.map((item) => (
-                        <li key={item.id}>
-                          {item.isLogout ? (
-                            <div className="mt-1 border-t border-[#EFEAE2] pt-1">
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => void handleLogout(item.href)}
-                                className="flex w-full items-center gap-2.5 px-4 py-3 text-left font-sans text-[20px] font-semibold text-[#8B3A2F] transition-colors hover:bg-[#F7F3EC]"
-                              >
-                                <LogOut size={22} strokeWidth={2} aria-hidden />
-                                {item.label}
-                              </button>
-                            </div>
-                          ) : (
-                            <Link
-                              href={item.href}
-                              role="menuitem"
-                              onClick={closeAccount}
-                              className="block px-4 py-3 font-sans text-[20px] font-semibold text-[#0A2D23] transition-colors hover:bg-[#F7F3EC] hover:text-[#387C71]"
-                            >
-                              {item.label}
-                            </Link>
-                          )}
+                      {!ready ? (
+                        <li className="px-4 py-3 font-sans text-[16px] font-semibold text-[#5a6560]">
+                          Checking your account…
                         </li>
-                      ))}
+                      ) : user
+                        ? NAV_ACCOUNT_MENU.map((item) => (
+                            <li key={item.id}>
+                              {item.isLogout ? (
+                                <div className="mt-1 border-t border-[#EFEAE2] pt-1">
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => void handleLogout(item.href)}
+                                    className="flex w-full items-center gap-2.5 px-4 py-3 text-left font-sans text-[20px] font-semibold text-[#8B3A2F] transition-colors hover:bg-[#F7F3EC]"
+                                  >
+                                    <LogOut size={22} strokeWidth={2} aria-hidden />
+                                    {item.label}
+                                  </button>
+                                </div>
+                              ) : (
+                                <Link
+                                  href={item.href}
+                                  role="menuitem"
+                                  onClick={closeAccount}
+                                  className="block px-4 py-3 font-sans text-[20px] font-semibold text-[#0A2D23] transition-colors hover:bg-[#F7F3EC] hover:text-[#387C71]"
+                                >
+                                  {item.label}
+                                </Link>
+                              )}
+                            </li>
+                          ))
+                        : (
+                          <>
+                            <li>
+                              <Link
+                                href={LOGIN_PATH}
+                                role="menuitem"
+                                onClick={closeAccount}
+                                className="block px-4 py-3 font-sans text-[20px] font-semibold text-[#0A2D23] transition-colors hover:bg-[#F7F3EC] hover:text-[#387C71]"
+                              >
+                                Sign in
+                              </Link>
+                            </li>
+                            <li>
+                              <Link
+                                href={`${LOGIN_PATH}?mode=signup`}
+                                role="menuitem"
+                                onClick={closeAccount}
+                                className="block px-4 py-3 font-sans text-[20px] font-semibold text-[#0A2D23] transition-colors hover:bg-[#F7F3EC] hover:text-[#387C71]"
+                              >
+                                Create account
+                              </Link>
+                            </li>
+                          </>
+                        )}
                     </ul>
                   </div>
                 ) : null}
@@ -777,28 +812,49 @@ export function BilvaNavbar({
 
             <div className="mt-3 border-t border-[#EFEAE2] pt-3">
               <p className="mb-1.5 font-serif text-[12px] font-semibold uppercase tracking-[0.06em] text-[#387C71]">
-                My Bilva
+                {user ? user.name : "Account"}
               </p>
-              {NAV_ACCOUNT_MENU.map((item) =>
-                item.isLogout ? (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => void handleLogout(item.href)}
-                    className="block w-full py-1.5 text-left text-[14px] font-medium text-[#8B3A2F]"
-                  >
-                    {item.label}
-                  </button>
-                ) : (
+              {user ? (
+                NAV_ACCOUNT_MENU.map((item) =>
+                  item.isLogout ? (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => void handleLogout(item.href)}
+                      className="block w-full py-1.5 text-left text-[14px] font-medium text-[#8B3A2F]"
+                    >
+                      {item.label}
+                    </button>
+                  ) : (
+                    <Link
+                      key={item.id}
+                      href={item.href}
+                      className="block py-1.5 text-[14px] text-[#333333]"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                    >
+                      {item.label}
+                    </Link>
+                  ),
+                )
+              ) : ready ? (
+                <>
                   <Link
-                    key={item.id}
-                    href={item.href}
+                    href={LOGIN_PATH}
                     className="block py-1.5 text-[14px] text-[#333333]"
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
-                    {item.label}
+                    Sign in
                   </Link>
-                ),
+                  <Link
+                    href={`${LOGIN_PATH}?mode=signup`}
+                    className="block py-1.5 text-[14px] text-[#333333]"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    Create account
+                  </Link>
+                </>
+              ) : (
+                <p className="py-1.5 text-[14px] text-[#333333]">Checking your account…</p>
               )}
             </div>
           </div>

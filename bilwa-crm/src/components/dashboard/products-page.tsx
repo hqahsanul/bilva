@@ -47,7 +47,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { exportProducts, listProducts } from "@/lib/crm-api";
+import { exportProducts, listCategories, listProducts, type CrmCategory } from "@/lib/crm-api";
 import { cn } from "@/lib/utils";
 
 const STAT_ICONS = {
@@ -59,14 +59,6 @@ const STAT_ICONS = {
 
 type ProductStat = { label: string; value: string; icon: string; warn?: boolean };
 
-const CATEGORY_API: Record<string, string | undefined> = {
-  all: undefined,
-  coins: "Coins",
-  bars: "Bars",
-  spiritual: "Spiritual",
-  gemstones: "Gemstones",
-  gifting: "Gifting",
-};
 
 function ProductThumbMark({ thumb }: { thumb: ProductThumb }) {
   if (thumb === "gbar" || thumb === "sbar") {
@@ -129,6 +121,7 @@ export function ProductsPage() {
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [category, setCategory] = useState("all");
+  const [categoryOptions, setCategoryOptions] = useState<CrmCategory[]>([]);
   const [publication, setPublication] = useState("all");
   const [stockStatus, setStockStatus] = useState("all");
   const [moreFilter, setMoreFilter] = useState("all");
@@ -149,12 +142,18 @@ export function ProductsPage() {
     return () => window.clearTimeout(handle);
   }, [query]);
 
+  useEffect(() => {
+    void listCategories()
+      .then((res) => setCategoryOptions(res.items.filter((item) => item.enabled)))
+      .catch(() => setCategoryOptions([]));
+  }, []);
+
   const fetchProducts = useCallback(async () => {
     setLoading(true);
     try {
       const result = await listProducts({
         q: debouncedQuery || undefined,
-        category: CATEGORY_API[category],
+        category: category === "all" ? undefined : category,
         status:
           publication === "all"
             ? undefined
@@ -351,11 +350,23 @@ export function ProductsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Category</SelectItem>
-              <SelectItem value="coins">Coins</SelectItem>
-              <SelectItem value="bars">Bars</SelectItem>
-              <SelectItem value="spiritual">Spiritual</SelectItem>
-              <SelectItem value="gemstones">Gemstones</SelectItem>
-              <SelectItem value="gifting">Gifting</SelectItem>
+              {categoryOptions
+                .filter((item) => !item.parentId)
+                .map((item) => (
+                  <SelectItem key={item.id} value={item.name}>
+                    {item.name}
+                  </SelectItem>
+                ))}
+              {categoryOptions
+                .filter((item) => item.parentId)
+                .map((item) => {
+                  const parent = categoryOptions.find((row) => row.id === item.parentId);
+                  return (
+                    <SelectItem key={item.id} value={item.name}>
+                      {parent ? `${parent.name} / ${item.name}` : item.name}
+                    </SelectItem>
+                  );
+                })}
             </SelectContent>
           </Select>
 

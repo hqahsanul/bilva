@@ -1,21 +1,29 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
-import { startCustomerOtp, verifyCustomerOtp } from "@/lib/bilva-customer-session";
+import { LOGIN_PATH } from "@/lib/bilva-collection-routes";
+import { safeReturnPath } from "@/lib/bilva-auth-routes";
+import { signupCustomer, startCustomerOtp, verifyCustomerOtp } from "@/lib/bilva-customer-session";
+import { useCustomerSession } from "@/lib/bilva-customer-session-context";
 import { LOGIN_DATA } from "@/data/bilva/login";
 import styles from "./bilva-login-page.module.css";
 
-type Step = "mobile" | "otp";
+type Step = "mobile" | "name" | "otp";
+type Mode = "signin" | "signup";
 
 export function BilvaLoginPage() {
   const { hero, card } = LOGIN_DATA;
 
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, ready } = useCustomerSession();
+  const mode: Mode = searchParams.get("mode") === "signup" ? "signup" : "signin";
+  const nextHref = safeReturnPath(searchParams.get("next"));
   const cardHeadingId = useId();
   const inputId = useId();
   const errorId = useId();
@@ -23,18 +31,36 @@ export function BilvaLoginPage() {
 
   const [step, setStep] = useState<Step>("mobile");
   const [mobileValue, setMobileValue] = useState("");
+  const [nameValue, setNameValue] = useState("");
   const [codeValue, setCodeValue] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const isMobileStep = step === "mobile";
+  const isNameStep = step === "name";
 
-  const focusInput = () => window.setTimeout(() => inputRef.current?.focus(), 0);
-
-  const goBackToMobile = () => {
+  useEffect(() => {
     setStep("mobile");
     setCodeValue("");
     setErrorMessage("");
+  }, [mode]);
+
+  useEffect(() => {
+    if (ready && user) router.replace(nextHref);
+  }, [ready, user, nextHref, router]);
+
+  const focusInput = () => window.setTimeout(() => inputRef.current?.focus(), 0);
+
+  const goBack = () => {
+    setErrorMessage("");
+    setCodeValue("");
+    if (step === "otp" && mode === "signup") {
+      setStep("name");
+    } else if (step === "name") {
+      setStep("mobile");
+    } else {
+      setStep("mobile");
+    }
     focusInput();
   };
 
@@ -52,8 +78,16 @@ export function BilvaLoginPage() {
       setSubmitting(true);
       setErrorMessage("");
       try {
-        await startCustomerOtp(digits.slice(-10));
-        setStep("otp");
+        const started = await startCustomerOtp(digits.slice(-10));
+        if (mode === "signin" && !started.exists) {
+          setErrorMessage("No account for this number. Create an account to continue.");
+          return;
+        }
+        if (mode === "signup" && started.exists) {
+          setErrorMessage("This number already has an account. Sign in instead.");
+          return;
+        }
+        setStep(mode === "signup" ? "name" : "otp");
         setCodeValue("");
         focusInput();
       } catch (err) {
@@ -62,6 +96,19 @@ export function BilvaLoginPage() {
       } finally {
         setSubmitting(false);
       }
+      return;
+    }
+
+    if (isNameStep) {
+      if (nameValue.trim().length < 2) {
+        setErrorMessage("Enter your name.");
+        inputRef.current?.focus();
+        return;
+      }
+      setStep("otp");
+      setCodeValue("");
+      setErrorMessage("");
+      focusInput();
       return;
     }
 
@@ -74,8 +121,13 @@ export function BilvaLoginPage() {
     setSubmitting(true);
     setErrorMessage("");
     try {
-      await verifyCustomerOtp(mobileValue.replace(/\D/g, "").slice(-10), code);
-      router.push(card.successRedirectHref);
+      const phone = mobileValue.replace(/\D/g, "").slice(-10);
+      if (mode === "signup") {
+        await signupCustomer(phone, code, nameValue.trim());
+      } else {
+        await verifyCustomerOtp(phone, code);
+      }
+      router.push(nextHref);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : card.otpError);
       setCodeValue("");
@@ -83,6 +135,8 @@ export function BilvaLoginPage() {
       setSubmitting(false);
     }
   };
+
+  if (ready && user) return null;
 
   return (
     <section className={styles["page"]} aria-labelledby={cardHeadingId}>
@@ -112,14 +166,22 @@ export function BilvaLoginPage() {
           <div className={styles["panel"]}>
             <div className={styles["card"]}>
               <h1 id={cardHeadingId} className={styles["cardTitle"]}>
-                {card.heading}
+                {mode === "signup" ? "Create your account" : card.heading}
               </h1>
               <div className={styles["cardRule"]} aria-hidden="true" />
-              <p className={styles["sub"]}>{isMobileStep ? card.subtitle : card.otpSubtitle}</p>
+              <p className={styles["sub"]}>
+                {isMobileStep
+                  ? mode === "signup"
+                    ? "Create an account with your mobile number."
+                    : "Sign in with your mobile number."
+                  : isNameStep
+                    ? "What should we call you?"
+                    : card.otpSubtitle}
+              </p>
 
               <form onSubmit={handleSubmit} aria-labelledby={cardHeadingId} noValidate>
                 <label htmlFor={inputId} className={styles["label"]}>
-                  {isMobileStep ? card.mobileLabel : card.otpLabel}
+                  {isMobileStep ? card.mobileLabel : isNameStep ? "Full name" : card.otpLabel}
                 </label>
 
                 <div className={styles["field"]}>
@@ -127,16 +189,20 @@ export function BilvaLoginPage() {
                   <input
                     ref={inputRef}
                     id={inputId}
-                    name={isMobileStep ? "mobile" : "code"}
-                    type="tel"
-                    inputMode="numeric"
-                    autoComplete={isMobileStep ? "tel-national" : "one-time-code"}
-                    maxLength={isMobileStep ? 15 : 6}
-                    placeholder={isMobileStep ? card.mobilePlaceholder : card.otpPlaceholder}
-                    value={isMobileStep ? mobileValue : codeValue}
+                    name={isMobileStep ? "mobile" : isNameStep ? "name" : "code"}
+                    type={isNameStep ? "text" : "tel"}
+                    inputMode={isNameStep ? "text" : "numeric"}
+                    autoComplete={isMobileStep ? "tel-national" : isNameStep ? "name" : "one-time-code"}
+                    maxLength={isMobileStep ? 15 : isNameStep ? 80 : 6}
+                    placeholder={
+                      isMobileStep ? card.mobilePlaceholder : isNameStep ? "Your name" : card.otpPlaceholder
+                    }
+                    value={isMobileStep ? mobileValue : isNameStep ? nameValue : codeValue}
                     onChange={(e) => {
                       if (isMobileStep) {
                         setMobileValue(e.target.value);
+                      } else if (isNameStep) {
+                        setNameValue(e.target.value);
                       } else {
                         setCodeValue(e.target.value.replace(/\D/g, "").slice(0, 6));
                       }
@@ -157,23 +223,32 @@ export function BilvaLoginPage() {
 
                 <button type="submit" className={styles["submitBtn"]} disabled={submitting}>
                   <span>
-                    {isMobileStep
-                      ? submitting
-                        ? card.verifyingLabel
-                        : card.submitLabel
-                      : submitting
-                        ? card.verifyingLabel
-                        : card.verifyLabel}
+                    {submitting
+                      ? card.verifyingLabel
+                      : isMobileStep
+                        ? card.submitLabel
+                        : isNameStep
+                          ? "Continue"
+                          : mode === "signup"
+                            ? "Create account"
+                            : card.verifyLabel}
                   </span>
                   <ArrowRight size={20} strokeWidth={2} aria-hidden="true" />
                 </button>
               </form>
 
               {!isMobileStep ? (
-                <button type="button" onClick={goBackToMobile} className={styles["switchBtn"]}>
-                  {card.changeNumberLabel}
+                <button type="button" onClick={goBack} className={styles["switchBtn"]}>
+                  {step === "otp" && mode === "signup" ? "Change name" : card.changeNumberLabel}
                 </button>
-              ) : null}
+              ) : (
+                <Link
+                  href={mode === "signup" ? LOGIN_PATH : `${LOGIN_PATH}?mode=signup`}
+                  className={styles["switchBtn"]}
+                >
+                  {mode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}
+                </Link>
+              )}
 
               <div className={styles["notice"]}>
                 <ShieldCheck
@@ -183,7 +258,11 @@ export function BilvaLoginPage() {
                   aria-hidden="true"
                 />
                 <span className={styles["noticeSep"]} aria-hidden="true" />
-                <span>{card.noticeText}</span>
+                <span>
+                  {mode === "signup"
+                    ? "Your account is created only after the code is verified."
+                    : "We sign you in only after the code is verified."}
+                </span>
               </div>
 
               <p className={styles["legal"]}>

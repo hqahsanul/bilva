@@ -28,7 +28,7 @@ export function WizardSelect({
   triggerClassName?: string;
 }) {
   return (
-    <Select value={value} onValueChange={onValueChange}>
+    <Select value={value || undefined} onValueChange={onValueChange}>
       <SelectTrigger className={cn(triggerClass, triggerClassName, className)}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>

@@ -1192,7 +1192,15 @@ crmRouter.get(
       perPage: number;
     };
     const filter: Record<string, unknown> = {};
-    if (query.category) filter.category = query.category;
+    if (query.category) {
+      const cat = await BilwaCategoryModel.findOne({ name: query.category }).lean();
+      if (cat && !cat.parentId) {
+        const children = await BilwaCategoryModel.find({ parentId: cat.pub_id }).select("name").lean();
+        filter.category = { $in: [cat.name, ...children.map((child) => child.name)] };
+      } else {
+        filter.category = query.category;
+      }
+    }
     if (query.status) filter.status = query.status;
     if (query.documentation) filter.documentation = query.documentation;
     if (query.lowStockOnly) filter.stock = { $lte: LOW_STOCK_THRESHOLD };
@@ -1815,18 +1823,29 @@ crmRouter.get(
         .union([z.literal("true"), z.literal("false"), z.boolean()])
         .optional()
         .transform((v) => v === true || v === "true"),
+      page: z.coerce.number().int().min(1).optional().default(1),
+      perPage: z.coerce.number().int().min(1).max(200).optional().default(25),
     }),
   }),
   asyncHandler(async (req, res) => {
-    const lowStockOnly = Boolean(
-      (req.query as unknown as { lowStockOnly?: boolean }).lowStockOnly,
-    );
-    const filter = lowStockOnly ? { stock: { $lte: LOW_STOCK_THRESHOLD } } : {};
+    const query = req.query as unknown as {
+      lowStockOnly?: boolean;
+      page: number;
+      perPage: number;
+    };
+    const filter = query.lowStockOnly ? { stock: { $lte: LOW_STOCK_THRESHOLD } } : {};
+    const total = await BilwaProductModel.countDocuments(filter);
     const items = await BilwaProductModel.find(filter)
-      .sort({ stock: 1 })
+      .sort({ stock: 1, sku: 1 })
+      .skip((query.page - 1) * query.perPage)
+      .limit(query.perPage)
       .lean<LeanProduct[]>();
     res.json({
       items: items.map(serializeInventoryItem),
+      total,
+      page: query.page,
+      perPage: query.perPage,
+      pages: Math.max(1, Math.ceil(total / query.perPage)),
     });
   }),
 );
@@ -2076,6 +2095,7 @@ function serializeCategory(c: {
   pub_id: string;
   name: string;
   slug: string;
+  parentId?: string | null;
   sortOrder: number;
   enabled?: boolean | null;
 }) {
@@ -2083,15 +2103,34 @@ function serializeCategory(c: {
     id: c.pub_id,
     name: c.name,
     slug: c.slug,
+    parentId: c.parentId || null,
     sortOrder: c.sortOrder,
     enabled: c.enabled !== false,
   };
 }
 
+async function assertCategoryParent(parentId: string | null | undefined, selfId?: string) {
+  if (!parentId) return null;
+  if (selfId && parentId === selfId) throw ApiError.badRequest("A category cannot be its own parent");
+  const parent = await BilwaCategoryModel.findOne({ pub_id: parentId }).lean();
+  if (!parent) throw ApiError.badRequest("Parent category not found");
+  if (parent.parentId) throw ApiError.badRequest("Subcategories can only sit under a top-level category");
+  return parent;
+}
+
 crmRouter.get(
   "/categories",
-  asyncHandler(async (_req, res) => {
-    const items = await BilwaCategoryModel.find({}).sort({ sortOrder: 1, name: 1 }).lean();
+  validate({
+    query: z.object({
+      parentId: z.string().optional(),
+    }),
+  }),
+  asyncHandler(async (req, res) => {
+    const parentId = (req.query as { parentId?: string }).parentId;
+    const filter: Record<string, unknown> = {};
+    if (parentId === "root") filter.parentId = null;
+    else if (parentId) filter.parentId = parentId;
+    const items = await BilwaCategoryModel.find(filter).sort({ sortOrder: 1, name: 1 }).lean();
     res.json({
       items: items.map(serializeCategory),
     });
@@ -2104,6 +2143,7 @@ crmRouter.post(
     body: z.object({
       name: z.string().min(1),
       slug: z.string().optional(),
+      parentId: z.string().nullable().optional(),
       sortOrder: z.number().int().optional(),
       enabled: z.boolean().optional(),
     }),
@@ -2112,12 +2152,16 @@ crmRouter.post(
     const body = req.body as {
       name: string;
       slug?: string;
+      parentId?: string | null;
       sortOrder?: number;
       enabled?: boolean;
     };
+    const parent = await assertCategoryParent(body.parentId);
+    const baseSlug = body.slug || slugify(body.name);
     const cat = await BilwaCategoryModel.create({
       name: body.name,
-      slug: body.slug || slugify(body.name),
+      slug: parent ? `${parent.slug}-${baseSlug}` : baseSlug,
+      parentId: parent ? parent.pub_id : null,
       sortOrder: body.sortOrder ?? 0,
       enabled: body.enabled ?? true,
     });
@@ -2131,6 +2175,7 @@ crmRouter.patch(
     body: z.object({
       name: z.string().min(1).optional(),
       slug: z.string().optional(),
+      parentId: z.string().nullable().optional(),
       sortOrder: z.number().int().optional(),
       enabled: z.boolean().optional(),
     }),
@@ -2139,10 +2184,15 @@ crmRouter.patch(
     const body = req.body as {
       name?: string;
       slug?: string;
+      parentId?: string | null;
       sortOrder?: number;
       enabled?: boolean;
     };
+    if (body.parentId !== undefined) {
+      await assertCategoryParent(body.parentId, String(req.params.id));
+    }
     const $set: Record<string, unknown> = { ...body };
+    if (body.parentId === "") $set.parentId = null;
     if (body.name && !body.slug) $set.slug = slugify(body.name);
     const cat = await BilwaCategoryModel.findOneAndUpdate(
       { pub_id: String(req.params.id) },
@@ -2289,6 +2339,20 @@ crmRouter.post(
     ];
     for (const cat of categories) {
       await BilwaCategoryModel.updateOne({ slug: cat.slug }, { $setOnInsert: cat }, { upsert: true });
+    }
+    const coins = await BilwaCategoryModel.findOne({ slug: "coins" }).lean();
+    if (coins) {
+      const subcategories = [
+        { name: "Gold coins", slug: "coins-gold-coins", sortOrder: 1 },
+        { name: "Silver coins", slug: "coins-silver-coins", sortOrder: 2 },
+      ];
+      for (const sub of subcategories) {
+        await BilwaCategoryModel.updateOne(
+          { slug: sub.slug },
+          { $setOnInsert: { ...sub, parentId: coins.pub_id } },
+          { upsert: true },
+        );
+      }
     }
 
     const products = [

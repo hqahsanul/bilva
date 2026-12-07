@@ -1,18 +1,21 @@
 "use client";
 
 import { apiBase } from "@/lib/bilva-api-base";
+import { CUSTOMER_SESSION_COOKIE } from "@/lib/bilva-auth-routes";
 
 /**
- * Customer session for the landing site: mobile number + one-time code via the backend.
- * Tokens live in localStorage; the backend is the source of truth and revokes them on logout.
+ * Customer session for the landing site.
+ * Tokens are written only after sign-in or sign-up returns them.
+ * The backend revokes the refresh token on logout.
  */
 
 const STORAGE_KEY = "bilwa_customer_session";
+export const CUSTOMER_SESSION_EVENT = "bilva-customer-session";
 
 export type CustomerUser = {
   id: string;
   name: string;
-  phone: string;
+  phone: string | null;
   role: string;
 };
 
@@ -22,29 +25,75 @@ export type CustomerSession = {
   user: CustomerUser;
 };
 
+export class CustomerApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export function getCustomerSession(): CustomerSession | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CustomerSession>;
-    if (!parsed.accessToken || !parsed.refreshToken || !parsed.user) return null;
+    if (!parsed.accessToken || !parsed.refreshToken || !parsed.user?.id) return null;
     return parsed as CustomerSession;
   } catch {
     return null;
   }
 }
 
+function notifySessionChange() {
+  window.dispatchEvent(new Event(CUSTOMER_SESSION_EVENT));
+}
+
+const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
+
+function writeSessionCookie() {
+  document.cookie = `${CUSTOMER_SESSION_COOKIE}=1; Path=/; Max-Age=${SESSION_MAX_AGE}; SameSite=Lax`;
+}
+
+function clearSessionCookie() {
+  document.cookie = `${CUSTOMER_SESSION_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
 function saveCustomerSession(session: CustomerSession) {
+  if (!session.accessToken || !session.refreshToken || !session.user?.id) {
+    throw new Error("Sign-in did not complete.");
+  }
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  writeSessionCookie();
+  notifySessionChange();
 }
 
 export function clearCustomerSession() {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(STORAGE_KEY);
+  clearSessionCookie();
+  notifySessionChange();
 }
 
-/** Reads the backend's error envelope (`{ error: { message } }`, or `{ message }` / `{ detail }`). */
+async function readBody(res: Response): Promise<{
+  error?: { message?: string };
+  message?: string;
+  detail?: string;
+}> {
+  if (res.status === 204) return {};
+  return (await res.json().catch(() => ({}))) as {
+    error?: { message?: string };
+    message?: string;
+    detail?: string;
+  };
+}
+
+function errorMessage(data: { error?: { message?: string }; message?: string; detail?: string }, fallback: string) {
+  return data.error?.message || data.message || data.detail || fallback;
+}
+
 async function postJson<T>(path: string, body: unknown, token?: string): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -57,49 +106,138 @@ async function postJson<T>(path: string, body: unknown, token?: string): Promise
       body: JSON.stringify(body),
     });
   } catch {
-    throw new Error("We could not reach the server. Please try again.");
+    throw new CustomerApiError("We could not reach the server. Please try again.", 0);
   }
 
-  const data = (await res.json().catch(() => ({}))) as {
-    error?: { message?: string };
-    message?: string;
-    detail?: string;
-  };
+  const data = await readBody(res);
   if (!res.ok) {
-    throw new Error(
-      data.error?.message || data.message || data.detail || "Something went wrong. Please try again.",
-    );
+    throw new CustomerApiError(errorMessage(data, "Something went wrong. Please try again."), res.status);
   }
   return data as T;
 }
 
-/** Ask the backend to start a sign-in for this number (no SMS is sent yet). */
-export async function startCustomerOtp(mobileDigits: string): Promise<{ maskedPhone: string }> {
-  return postJson<{ ok: boolean; maskedPhone: string }>("/auth/customer/start", {
+type TokenPayload = {
+  access_token?: string;
+  accessToken?: string;
+  refresh_token?: string;
+  refreshToken?: string;
+  user?: Partial<CustomerUser>;
+};
+
+function sessionFromAuthPayload(data: TokenPayload): CustomerSession {
+  const accessToken = data.access_token || data.accessToken;
+  const refreshToken = data.refresh_token || data.refreshToken;
+  const user = data.user;
+  if (!accessToken || !refreshToken || !user?.id || !user.name) {
+    throw new CustomerApiError("Sign-in did not complete.", 500);
+  }
+  return {
+    accessToken,
+    refreshToken,
+    user: {
+      id: user.id,
+      name: user.name,
+      phone: user.phone ?? null,
+      role: user.role || "shopper",
+    },
+  };
+}
+
+async function fetchMe(token: string): Promise<CustomerUser> {
+  let res: Response;
+  try {
+    res = await fetch(`${apiBase()}/auth/customer/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new CustomerApiError("We could not reach the server. Please try again.", 0);
+  }
+  const data = (await readBody(res)) as TokenPayload["user"] & {
+    error?: { message?: string };
+    message?: string;
+  };
+  if (!res.ok) {
+    throw new CustomerApiError(errorMessage(data, "Session expired."), res.status);
+  }
+  if (!data.id || !data.name) {
+    throw new CustomerApiError("Session expired.", 401);
+  }
+  return {
+    id: data.id,
+    name: data.name,
+    phone: data.phone ?? null,
+    role: data.role || "shopper",
+  };
+}
+
+/** Ask whether this number already has an account. Does not create a session. */
+export async function startCustomerOtp(mobileDigits: string): Promise<{ maskedPhone: string; exists: boolean }> {
+  return postJson<{ ok: boolean; maskedPhone: string; exists: boolean }>("/auth/customer/start", {
     phone: mobileDigits,
   });
 }
 
-/** Verify the code and store the session. Throws with the server's message when the code is wrong. */
+/** Verify the code for an existing account and store the session. */
 export async function verifyCustomerOtp(mobileDigits: string, code: string): Promise<CustomerSession> {
-  const data = await postJson<{
-    access_token: string;
-    refresh_token: string;
-    user: CustomerUser;
-  }>("/auth/customer/verify", { phone: mobileDigits, code });
+  const data = await postJson<TokenPayload>("/auth/customer/verify", { phone: mobileDigits, code });
+  const session = sessionFromAuthPayload(data);
+  saveCustomerSession(session);
+  return session;
+}
 
-  const session: CustomerSession = {
-    accessToken: data.access_token,
-    refreshToken: data.refresh_token,
-    user: data.user,
-  };
+/** Create an account after the code matches, then store the session. */
+export async function signupCustomer(mobileDigits: string, code: string, name: string): Promise<CustomerSession> {
+  const data = await postJson<TokenPayload>("/auth/customer/signup", {
+    phone: mobileDigits,
+    code,
+    name,
+  });
+  const session = sessionFromAuthPayload(data);
   saveCustomerSession(session);
   return session;
 }
 
 /**
- * Revoke the refresh token on the server, then always clear the local session,
- * even if the server call fails (for example, an expired access token).
+ * Confirm a stored session with the API. A failed or revoked token is removed.
+ * A network failure keeps the last successful session.
+ */
+export async function restoreCustomerSession(): Promise<CustomerSession | null> {
+  const stored = getCustomerSession();
+  if (!stored) {
+    clearSessionCookie();
+    return null;
+  }
+
+  try {
+    const user = await fetchMe(stored.accessToken);
+    const next = { ...stored, user };
+    saveCustomerSession(next);
+    return next;
+  } catch (err) {
+    if (!(err instanceof CustomerApiError) || (err.status !== 401 && err.status !== 403)) {
+      return stored;
+    }
+  }
+
+  try {
+    const refreshed = await postJson<TokenPayload>("/auth/refresh", {
+      refresh_token: stored.refreshToken,
+    });
+    const accessToken = refreshed.access_token || refreshed.accessToken;
+    const refreshToken = refreshed.refresh_token || refreshed.refreshToken;
+    if (!accessToken || !refreshToken) throw new CustomerApiError("Session expired.", 401);
+    const user = await fetchMe(accessToken);
+    const next = { accessToken, refreshToken, user };
+    saveCustomerSession(next);
+    return next;
+  } catch {
+    clearCustomerSession();
+    return null;
+  }
+}
+
+/**
+ * Revoke the refresh token on the server, then always clear the local session.
  */
 export async function logoutCustomer(): Promise<void> {
   const session = getCustomerSession();

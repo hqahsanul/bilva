@@ -5,21 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
-  Award,
-  Check,
   ChevronRight,
   FileText,
   Headset,
   Heart,
-  Info,
-  Loader2,
   MapPin,
   MessageSquare,
   Package,
-  Receipt,
   Settings,
-  ShieldCheck,
-  Truck,
 } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { LATEST_ORDER_DATA } from "@/data/bilva/latest-order";
@@ -108,106 +101,7 @@ export function BilvaLatestOrderPage() {
             aria-label={latestOrder.title}
           >
             <h2 className={styles["orderTitle"]}>{latestOrder.title}</h2>
-
-            <div className={styles["meta"]}>
-              <span>
-                {latestOrder.orderIdLabel}{" "}
-                <strong>{latestOrder.orderIdValue}</strong>
-              </span>
-              <span className={styles["metaSep"]} aria-hidden="true" />
-              <span>{latestOrder.dateLabel}</span>
-              <span className={styles["metaSep"]} aria-hidden="true" />
-              <span>
-                {latestOrder.amountLabel}{" "}
-                <strong>{latestOrder.amountValue}</strong>
-              </span>
-              <span className={styles["statusPill"]}>
-                <Loader2 size={16} strokeWidth={2} aria-hidden="true" />
-                {latestOrder.statusLabel}
-              </span>
-            </div>
-
-            <div className={styles["itemsList"]}>
-              {latestOrder.items.map((item) => (
-                <div key={item.id} className={styles["itemRow"]}>
-                  <div className={styles["thumbWrap"]}>
-                    <Image
-                      src={item.imageSrc}
-                      alt={item.imageAlt}
-                      fill
-                      sizes="92px"
-                      className="object-cover"
-                    />
-                  </div>
-                  <strong className={styles["itemName"]}>{item.title}</strong>
-                </div>
-              ))}
-            </div>
-
-            <div className={styles["steps"]}>
-              {latestOrder.steps.map((step) => {
-                const stateClass =
-                  step.state === "done"
-                    ? styles["stepDone"]
-                    : step.state === "current"
-                      ? styles["stepCurrent"]
-                      : "";
-                return (
-                  <div
-                    key={step.id}
-                    className={`${styles["step"]} ${stateClass}`}
-                    aria-current={step.state === "current" ? "step" : undefined}
-                  >
-                    <div className={styles["dot"]} aria-hidden="true">
-                      {step.state === "done" ? (
-                        <Check size={14} strokeWidth={3} />
-                      ) : null}
-                    </div>
-                    <span>{step.title}</span>
-                    <small className={styles["stepSub"]}>{step.subtitle}</small>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className={styles["ctaRow"]}>
-              <Link
-                href={latestOrder.primaryCtaHref}
-                className={`${styles["btn"]} ${styles["btnPrimary"]}`}
-              >
-                <span>{latestOrder.primaryCtaLabel}</span>
-                <ArrowRight size={17} strokeWidth={2} aria-hidden="true" />
-              </Link>
-
-              <button
-                type="button"
-                disabled
-                aria-disabled="true"
-                className={`${styles["btn"]} ${styles["btnDisabled"]}`}
-              >
-                <Truck size={17} strokeWidth={1.8} aria-hidden="true" />
-                <span>{latestOrder.trackLabel}</span>
-              </button>
-
-              <span className={styles["hint"]}>
-                <Info size={15} strokeWidth={1.8} aria-hidden="true" />
-                <span>{latestOrder.trackHint}</span>
-              </span>
-            </div>
-
-            <div className={styles["insure"]}>
-              <ShieldCheck
-                size={22}
-                strokeWidth={1.8}
-                className="shrink-0 text-[#2c6a3e]"
-                aria-hidden="true"
-              />
-              <strong>{latestOrder.insuranceTitle}</strong>
-              <span className={styles["insureSep"]} aria-hidden="true" />
-              <em className={styles["insureNote"]}>
-                {latestOrder.insuranceNote}
-              </em>
-            </div>
+            <p className={styles["subtitle"]}>You have no orders yet. A purchase will show up here after checkout.</p>
           </section>
 
           {/* Right column: Documents & Help */}
@@ -222,39 +116,7 @@ export function BilvaLatestOrderPage() {
                 <h3 className={styles["cardHeaderTitle"]}>{documents.title}</h3>
               </div>
 
-              <ul className={styles["docsList"]}>
-                {documents.items.map((doc) => (
-                  <li key={doc.id} className={styles["docsItem"]}>
-                    {doc.id === "receipt" ? (
-                      <Receipt
-                        size={20}
-                        strokeWidth={1.5}
-                        className="shrink-0"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Award
-                        size={20}
-                        strokeWidth={1.5}
-                        className="shrink-0"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>
-                      {doc.label} —{" "}
-                      <span
-                        className={
-                          doc.tone === "amber"
-                            ? styles["amberText"]
-                            : styles["softText"]
-                        }
-                      >
-                        {doc.status}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <p className={styles["subtitle"]}>Certificates and invoices appear here after a purchase.</p>
 
               <Link href={documents.ctaHref} className={styles["libraryLink"]}>
                 <span>{documents.ctaLabel}</span>
