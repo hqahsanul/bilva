@@ -85,6 +85,7 @@ Bilva CLI
     bilwa unseed admin         Remove the admins listed in root .env
 
   MinIO photos:
+    bilwa backup minio         Save the bucket to backups/minio/latest
     bilwa restore minio        Put backups/minio/latest back into the bucket
 
   Examples:
@@ -247,6 +248,14 @@ case "$ACTION" in
       echo "Seeding CRM admin from root .env..."
     fi
     SEED_MODE="$seed_mode" exec node "$ROOT/scripts/seed-admin.mjs"
+    ;;
+  backup)
+    what="$(printf '%s' "${TARGETS[0]:-}" | tr '[:upper:]' '[:lower:]')"
+    if [ "$what" != "minio" ]; then
+      echo "Unknown backup target '$what'. Use: bilwa backup minio" >&2
+      exit 1
+    fi
+    exec bash "$ROOT/scripts/backup-minio.sh"
     ;;
   restore)
     what="$(printf '%s' "${TARGETS[0]:-}" | tr '[:upper:]' '[:lower:]')"
