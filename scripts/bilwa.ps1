@@ -71,7 +71,7 @@ Bilva CLI
 
   Seed:
     bilwa seed admin           Create/update CRM admin from root .env
-                               (ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME)
+    bilwa unseed admin         Remove that admin (ADMIN_EMAIL)
 
   MinIO photos:
     bilwa backup minio         Save the bucket to backups/minio/latest
@@ -210,10 +210,10 @@ switch ($Action) {
         & (Join-Path $PSScriptRoot "restore-minio.ps1")
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
-    "seed" {
+    { $_ -in @("seed", "unseed") } {
         $what = if ($Targets.Count -gt 0) { $Targets[0].ToLowerInvariant() } else { "admin" }
         if ($what -ne "admin") {
-            Write-Error "Unknown seed target '$what'. Use: bilwa seed admin"
+            Write-Error "Unknown $Action target '$what'. Use: bilwa $Action admin"
         }
         $seedScript = Join-Path $PSScriptRoot "seed-admin.mjs"
         if (-not (Test-Path $seedScript)) {
@@ -222,7 +222,12 @@ switch ($Action) {
         if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
             Write-Error "Node.js is required to seed admin (node not on PATH)."
         }
-        Write-Host "Seeding CRM admin from root .env..." -ForegroundColor Cyan
+        $env:SEED_MODE = $(if ($Action -eq "unseed") { "remove" } else { "seed" })
+        if ($Action -eq "unseed") {
+            Write-Host "Removing CRM admin from root .env..." -ForegroundColor Cyan
+        } else {
+            Write-Host "Seeding CRM admin from root .env..." -ForegroundColor Cyan
+        }
         & node $seedScript
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }

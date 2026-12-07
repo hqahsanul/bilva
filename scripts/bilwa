@@ -82,7 +82,7 @@ Bilva CLI
 
   Seed:
     bilwa seed admin           Create/update CRM admin from root .env
-                               (ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME)
+    bilwa unseed admin         Remove that admin (ADMIN_EMAIL)
 
   MinIO photos:
     bilwa restore minio        Put backups/minio/latest back into the bucket
@@ -179,10 +179,10 @@ case "$ACTION" in
   help|-h|--help)
     show_help
     ;;
-  seed)
+  seed|unseed)
     what="$(printf '%s' "${TARGETS[0]:-admin}" | tr '[:upper:]' '[:lower:]')"
     if [ "$what" != "admin" ]; then
-      echo "Unknown seed target '$what'. Use: bilwa seed admin" >&2
+      echo "Unknown ${ACTION} target '$what'. Use: bilwa ${ACTION} admin" >&2
       exit 1
     fi
     read_env() {
@@ -204,6 +204,8 @@ case "$ACTION" in
         esac
       done < "$file"
     }
+    seed_mode="seed"
+    [ "$ACTION" = "unseed" ] && seed_mode="remove"
     running="$(docker inspect -f '{{.State.Running}}' bilwa-backend 2>/dev/null || true)"
     if [ "$running" = "true" ]; then
       email="$(read_env ADMIN_EMAIL)"
@@ -213,17 +215,26 @@ case "$ACTION" in
         echo "Set ADMIN_EMAIL in the repo-root .env (e.g. admin@bilwa.com)" >&2
         exit 1
       fi
-      echo "Seeding CRM admin inside the API container..."
+      if [ "$seed_mode" = "remove" ]; then
+        echo "Removing CRM admin inside the API container..."
+      else
+        echo "Seeding CRM admin inside the API container..."
+      fi
       docker cp "$ROOT/scripts/seed-admin.mjs" bilwa-backend:/tmp/seed-admin.mjs
-      exec docker exec -u root -e SEED_IN_CONTAINER=1 -e "ADMIN_EMAIL=$email" -e "ADMIN_NAME=$name" \
+      exec docker exec -u root -e SEED_IN_CONTAINER=1 -e "SEED_MODE=$seed_mode" \
+        -e "ADMIN_EMAIL=$email" -e "ADMIN_NAME=$name" \
         bilwa-backend node /tmp/seed-admin.mjs
     fi
     command -v node >/dev/null 2>&1 || {
       echo "Start the API first (bilwa start backend), or install Node.js." >&2
       exit 1
     }
-    echo "Seeding CRM admin from root .env..."
-    exec node "$ROOT/scripts/seed-admin.mjs"
+    if [ "$seed_mode" = "remove" ]; then
+      echo "Removing CRM admin from root .env..."
+    else
+      echo "Seeding CRM admin from root .env..."
+    fi
+    SEED_MODE="$seed_mode" exec node "$ROOT/scripts/seed-admin.mjs"
     ;;
   restore)
     what="$(printf '%s' "${TARGETS[0]:-}" | tr '[:upper:]' '[:lower:]')"

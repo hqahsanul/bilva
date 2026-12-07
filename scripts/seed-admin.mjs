@@ -74,6 +74,7 @@ const env = inContainer
   : {
       ...loadEnvFile(path.join(ROOT, ".env.example")),
       ...loadEnvFile(path.join(ROOT, ".env")),
+      SEED_MODE: process.env.SEED_MODE,
     };
 
 const email = (env.ADMIN_EMAIL || "").trim().toLowerCase();
@@ -92,6 +93,16 @@ await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 20000 });
 
 const users = mongoose.connection.db.collection("users");
 const now = new Date();
+const mode = String(env.SEED_MODE || "seed").trim().toLowerCase();
+
+if (mode === "remove" || mode === "unseed") {
+  const result = await users.deleteOne({ email, role: "admin" });
+  await mongoose.connection.db.collection("emailverifications").deleteMany({ email });
+  await mongoose.disconnect();
+  if (result.deletedCount) console.log(`Removed admin: ${email}`);
+  else console.log(`No admin found for ${email}`);
+  process.exit(0);
+}
 
 const existing = await users.findOne({ email });
 if (existing) {
