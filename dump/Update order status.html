@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Update order status – Bilva Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0d1a12; --muted:#5b6660; --line:#e4e8e5; --bg:#ffffff;
+  --green:#0b5a2a; --green-d:#06441f; --green-l:#e1f2dc; --green-t:#0f7a36;
+  --amber-bg:#fdf0d6; --amber-line:#f3dfb4; --amber:#b9770e;
+  --red:#e5322d;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:13px;line-height:1.35}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app{display:grid;grid-template-columns:144px 1fr;min-height:100vh}
+
+/* sidebar */
+aside{border-right:1px solid var(--line);padding:14px 8px;background:#fff}
+.brand{padding:0 8px 18px}
+.logo{display:flex;align-items:center;gap:6px;color:var(--green);font-weight:800;font-size:20px;letter-spacing:.06em}
+.logo svg{width:24px;height:24px;stroke-width:1.8}
+.brand small{display:block;font-size:9px;font-weight:700;color:var(--ink);margin-top:10px;line-height:1.3;letter-spacing:.01em}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;margin-bottom:3px;border-radius:6px;font-size:12.5px;font-weight:500;color:var(--ink);text-decoration:none}
+nav a svg{width:17px;height:17px}
+nav a.on{background:var(--green);color:#fff;font-weight:600}
+nav a.sm{font-size:11px}
+
+/* main */
+main{padding:0 10px 0 16px;min-width:0}
+.top{display:flex;align-items:center;gap:16px;padding:8px 0 10px}
+.search{flex:1;max-width:520px;display:flex;align-items:center;gap:8px;background:#f3f5f4;border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--muted);font-size:12px}
+.search svg{width:16px;height:16px}
+.search kbd{margin-left:auto;font:inherit;font-size:10.5px;border:1px solid var(--line);border-radius:4px;padding:1px 5px;background:#fff}
+.top .sp{flex:1}
+.bell{position:relative;color:var(--ink)}
+.bell b{position:absolute;top:-6px;right:-7px;background:var(--red);color:#fff;font-size:8px;border-radius:50%;width:13px;height:13px;display:grid;place-items:center}
+.sep{width:1px;height:28px;background:var(--line)}
+.user{display:flex;align-items:center;gap:10px;font-weight:700;font-size:12px}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--green-l);color:var(--green);display:grid;place-items:center}
+.avatar svg{width:16px;height:16px;fill:currentColor;stroke:none}
+.user svg.i{width:12px;height:12px}
+
+.crumbs{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin:4px 0 6px}
+.crumbs svg{width:13px;height:13px}
+.crumbs span.cur{color:var(--green-t);font-weight:600}
+h1{font-size:31px;font-weight:800;letter-spacing:-.02em;margin:0 0 8px;line-height:1.15}
+.status-pill{display:inline-flex;align-items:center;gap:8px;background:var(--green-l);color:var(--green);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green-t);display:inline-block}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 306px;gap:16px;margin-top:12px;align-items:start}
+.banner{display:flex;gap:14px;align-items:flex-start;background:var(--green-l);border-radius:8px;padding:12px 16px;margin-bottom:6px}
+.banner svg{width:26px;height:26px;color:var(--green);margin-top:3px}
+.banner h3{margin:0;font-size:15.5px;font-weight:700}
+.banner p{margin:2px 0 0;font-size:12px;color:#2c3a31}
+
+.card{border:1px solid var(--line);border-radius:10px;background:#fff}
+.main-card{padding:12px 14px 14px;margin-top:10px}
+h2{font-size:18px;font-weight:700;margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:12px;margin:2px 0 0}
+
+/* stepper */
+.steps{list-style:none;margin:10px 0 0;padding:0;position:relative}
+.step{display:flex;gap:16px;align-items:flex-start;padding:7px 0 7px 12px;position:relative;margin-left:-2px}
+.step::before{content:"";position:absolute;left:25px;top:30px;bottom:-10px;width:2px;background:var(--green)}
+.step.todo::before{background:#c9d0cc}
+.step:last-child::before{display:none}
+.bullet{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--green);color:#fff;position:relative;z-index:1;margin-top:2px}
+.bullet svg{width:14px;height:14px;stroke-width:2.6}
+.step.cur{background:var(--green-l);border-radius:6px;margin:4px -6px 4px -8px;padding:8px 10px 8px 18px}
+.step.cur::before{left:31px;top:34px}
+.bullet.cur{background:var(--green);box-shadow:inset 0 0 0 7px var(--green);background:#fff;border:7px solid var(--green)}
+.bullet.todo{background:#fff;border:2px solid #b9c2bd}
+.step b{display:block;font-size:14px;font-weight:700}
+.step span{display:block;font-size:11.5px;color:#4a564f;margin-top:1px}
+hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+
+.move{display:flex;gap:12px;align-items:flex-start;background:var(--green-l);border-radius:6px;padding:10px 12px;margin:10px 0 12px}
+.move svg{width:26px;height:26px;color:var(--green)}
+.move b{font-size:15px;font-weight:700;display:block}
+.move span{font-size:11.5px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:0 2px}
+label{display:block;font-size:11px;font-weight:700;margin-bottom:4px}
+label i{color:var(--red);font-style:normal}
+.field{display:flex;align-items:center;gap:10px;border:1px solid #cfd6d2;border-radius:6px;padding:8px 10px;font-size:12px;background:#fff;height:30px}
+.field svg{width:16px;height:16px}
+.full{grid-column:1/-1}
+.note{height:48px;align-items:flex-start;padding-top:8px;line-height:1.35}
+.note svg{margin-top:2px}
+.check{display:flex;gap:9px;align-items:flex-start;grid-column:1/-1;margin-top:2px}
+.check .box{width:16px;height:16px;background:var(--green);border-radius:3px;color:#fff;display:grid;place-items:center;margin-top:1px;flex:none}
+.check .box svg{width:12px;height:12px;stroke-width:3}
+.check b{display:block;font-size:12px;font-weight:500}
+.check span{font-size:10.5px;color:#4a564f}
+.warn{display:flex;gap:12px;background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:6px;padding:10px 12px;margin:12px 0 10px}
+.warn svg{width:24px;height:24px;color:var(--amber);margin-top:2px}
+.warn b{display:block;font-size:14px;font-weight:700}
+.warn span{font-size:11.5px;color:#3c3a33}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;height:42px;border-radius:6px;font:700 15px Inter,sans-serif;cursor:pointer}
+.btn.cancel{background:#fff;border:1.5px solid #a9b2ad;color:var(--ink)}
+.btn.go{background:var(--green);border:0;color:#fff}
+.btn.go:hover{background:var(--green-d)}
+.btn:focus-visible{outline:3px solid #7bc58f;outline-offset:2px}
+.btn svg{width:22px;height:22px}
+
+/* summary */
+.sum{padding:14px 14px 6px}
+.sum h2{font-size:18px;margin-bottom:6px}
+.row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.row>svg{width:19px;height:19px}
+.row .k{width:90px;font-size:12.5px;flex:none}
+.row .v{margin-left:auto;text-align:right;font-weight:700;font-size:14px}
+.row .v small{display:block;font-weight:400;color:var(--muted);font-size:11.5px;margin-top:1px}
+.row .v.big{font-size:16px}
+.chip{display:inline-flex;align-items:center;gap:7px;background:var(--green-l);color:var(--green);border-radius:999px;padding:6px 12px;font-weight:600;font-size:12.5px}
+.chip .dot{width:7px;height:7px}
+
+/* timeline & audit */
+.wide{margin-top:16px;padding:14px 14px 12px}
+.th{display:flex;gap:12px;align-items:flex-start}
+.th>svg{width:26px;height:26px;margin-top:0}
+.th h2{font-size:16.5px}
+.tl{margin:8px 0 0 0;padding:0;list-style:none}
+.tl li{display:grid;grid-template-columns:24px 140px 1fr;gap:6px 12px;align-items:start;padding:5px 0;position:relative}
+.tl li::before{content:"";position:absolute;left:11px;top:26px;bottom:-8px;width:2px;background:var(--green)}
+.tl li:last-child::before{display:none}
+.tl .b{width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;margin:3px 0 0 2px;position:relative;z-index:1}
+.tl .b svg{width:11px;height:11px;stroke-width:3.2}
+.tl .b.cur{background:#fff;border:4px solid var(--green)}
+.tl time{font-size:12.5px;padding-top:5px}
+.tl b{display:block;font-size:12.5px;font-weight:700}
+.tl span{font-size:11.5px;color:#3c4640}
+.tl .hl{background:var(--green-l);border-radius:4px;padding:1px 6px;margin-left:-6px;display:inline-block;font-size:12.5px;font-weight:700}
+.tbl-wrap{overflow-x:auto;margin-top:8px}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{background:#f3f5f4;text-align:left;font-size:11.5px;font-weight:700;padding:7px 8px}
+td{padding:7px 8px;font-size:11.5px;border-bottom:1px solid var(--line)}
+tr:last-child td{border:0}
+.tag{display:inline-block;border-radius:999px;padding:3px 9px;font-weight:500;font-size:11.5px}
+.tag.g{background:var(--green-l)}
+.tag.b{background:#e8eef2}
+footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:22px;padding:12px 2px 16px;font-size:11px;color:#3c4640}
+footer div:last-child{display:flex;gap:14px}
+
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}
+  aside{display:none}
+  .grid{grid-template-columns:1fr}
+  .grid>.side{order:-1}
+  .form{grid-template-columns:1fr}
+  .tl li{grid-template-columns:24px 1fr}
+  .tl time{grid-column:2}
+  .tl li>div{grid-column:2}
+  .row .k{width:80px}
+  h1{font-size:26px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="truck" viewBox="0 0 24 24"><path d="M2.5 6.5h11v10h-11zM13.5 9.5h4l3 3.5v3.5h-7"/><circle cx="7" cy="17.5" r="1.8" fill="#fff"/><circle cx="17" cy="17.5" r="1.8" fill="#fff"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3.5 11L12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></symbol>
+<symbol id="cart" viewBox="0 0 24 24"><path d="M2.5 4h3l2.2 11h10.6l2-8H6.5"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><path d="M12 3l8 4.2v9.6L12 21l-8-4.2V7.2zM4 7.2l8 4.3 8-4.3M12 11.5V21"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="M12 4l9 4.5-9 4.5-9-4.5zM3 12.5l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/></symbol>
+<symbol id="tag" viewBox="0 0 24 24"><path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.2"/></symbol>
+<symbol id="cert" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h4"/><circle cx="15" cy="16" r="2.2"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 20v-6M12 20V9M16 20v-9M20 20V6"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.3a3 3 0 010 5.6M18 14.5c2 .6 3.3 2.3 3.3 5"/></symbol>
+<symbol id="building" viewBox="0 0 24 24"><path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3M16.5 13h.5M16.5 17h.5"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5l1.6 2.3 2.7-.6.8 2.7 2.6 1-.6 2.7L21 12l-1.9 1.9.6 2.7-2.6 1-.8 2.7-2.7-.6L12 21.5l-1.6-2.3-2.7.6-.8-2.7-2.6-1 .6-2.7L3 12l1.9-1.9-.6-2.7 2.6-1 .8-2.7 2.7.6z"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0112 0v6l1.5 2h-15zM10 21h4"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l7.5 2.8v5.7c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.900-7.500-9.500V5.800z"/><path d="M8.500 12l2.500 2.500 4.500-5"/></symbol>
+<symbol id="circcheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M7.500 12.500l3 3 6-6.500"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.500l3.500 2"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.500v.5"/></symbol>
+<symbol id="tagid" viewBox="0 0 24 24"><path d="M3.500 12.500l8-8h6.500v6.500l-8 8z"/><circle cx="14.500" cy="7.500" r="1.200"/></symbol>
+<symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.800"/><path d="M4.500 20.500c0-4 3.300-6.500 7.500-6.500s7.500 2.500 7.500 6.500z"/></symbol>
+<symbol id="coins" viewBox="0 0 24 24"><ellipse cx="10" cy="6.500" rx="6" ry="2.500"/><path d="M4 6.500v4c0 1.400 2.700 2.500 6 2.500s6-1.100 6-2.500v-4M4 10.500v4c0 1.400 2.700 2.500 6 2.500M16 13c3 0 4.500.9 4.500 2s-1.500 2-4.500 2M12 17.500c0 1.400 1.800 2.500 4.500 2.500s4-1.100 4-2.500v-4"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0113 0c0 5-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></symbol>
+<symbol id="barcode" viewBox="0 0 24 24"><path d="M5 6v12M8 6v12M11 6v12M14 6v12M17 6v12M19.500 6v12"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/></symbol>
+<symbol id="stack" viewBox="0 0 24 24"><path d="M12 4l8.500 4.500L12 13 3.500 8.500zM3.500 12.500L12 17l8.500-4.500M3.500 16.500L12 21l8.500-4.500"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4.500 3.500V16H4z"/></symbol>
+<symbol id="leaf" viewBox="0 0 24 24"><path d="M12 21v-9M12 12C12 7 9 4 4 4c0 5 3 8 8 8zM12 14c0-4 2.500-7 8-7 0 4.500-3 7-8 7z"/></symbol>
+</defs>
+</svg>
+
+<div class="app">
+  <aside>
+    <div class="brand">
+      <div class="logo"><svg class="i"><use href="#leaf"/></svg>BILVA<sup style="font-size:8px;margin-left:-4px;margin-top:-8px;font-weight:500">®</sup></div>
+      <small>BILVA ECOMMERCE ADMIN<br>BLW-S089</small>
+    </div>
+    <nav>
+      <a href="#"><svg class="i"><use href="#home"/></svg>Dashboard</a>
+      <a href="#" class="on"><svg class="i"><use href="#cart"/></svg>Orders</a>
+      <a href="#"><svg class="i"><use href="#box"/></svg>Products</a>
+      <a href="#"><svg class="i"><use href="#layers"/></svg>Inventory</a>
+      <a href="#"><svg class="i"><use href="#tag"/></svg>Categories</a>
+      <a href="#"><svg class="i"><use href="#cert"/></svg>Certificates</a>
+      <a href="#"><svg class="i"><use href="#chart"/></svg>Metal Rates</a>
+      <a href="#"><svg class="i"><use href="#tagid"/></svg>Pricing</a>
+      <a href="#"><svg class="i"><use href="#users"/></svg>Customers</a>
+      <a href="#" class="sm"><svg class="i"><use href="#building"/></svg>Corporate Enquiries</a>
+      <a href="#"><svg class="i"><use href="#gear"/></svg>Settings</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div class="search"><svg class="i"><use href="#search"/></svg>Search orders, customers, products, or order # ...<kbd>⌘ K</kbd></div>
+      <div class="sp"></div>
+      <div class="bell"><svg class="i" style="width:22px;height:22px"><use href="#bell"/></svg><b>3</b></div>
+      <div class="sep"></div>
+      <div class="user"><div class="avatar"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7z"/></svg></div>Admin<svg class="i"><use href="#chev"/></svg></div>
+    </div>
+
+    <div class="crumbs"><svg class="i"><use href="#home"/></svg>/ <span>Orders</span> / <span>Order BLW102436</span> / <span class="cur">Update status</span></div>
+    <h1>Update order status</h1>
+    <div class="status-pill"><span class="dot"></span>Currently: Paid · Ready to pack</div>
+
+    <div class="grid">
+      <div>
+        <div class="banner"><svg class="i"><use href="#circcheck"/></svg><div><h3>Payment confirmed</h3><p>The customer's payment of ₹1,22,340 has been received and verified.</p></div></div>
+        <div class="banner"><svg class="i"><use href="#shield"/></svg><div><h3>Insured shipping covered by Bilva</h3><p>This order will be shipped with transit insurance at no extra cost.</p></div></div>
+
+        <section class="card main-card">
+          <h2>Fulfillment progress</h2>
+          <p class="sub">Move the order forward in the delivery process.</p>
+          <ul class="steps">
+            <li class="step"><div class="bullet"><svg class="i"><use href="#check"/></svg></div><div><b>Order received</b><span>Order placed by customer.</span></div></li>
+            <li class="step"><div class="bullet"><svg class="i"><use href="#check"/></svg></div><div><b>Payment confirmed</b><span>Payment received and verified.</span></div></li>
+            <li class="step cur"><div class="bullet cur"></div><div><b>Packing</b><span>Order is being packed and prepared for dispatch.</span></div></li>
+            <li class="step todo"><div class="bullet todo"></div><div><b>Dispatched</b><span>Order handed over to courier with tracking details.</span></div></li>
+            <li class="step todo"><div class="bullet todo"></div><div><b>Delivered</b><span>Order delivered to the customer.</span></div></li>
+          </ul>
+          <hr>
+          <h2>Dispatch details</h2>
+          <p class="sub">Confirm the dispatch details to move this order to <span style="color:var(--ink)">Dispatched</span>.</p>
+          <div class="move"><svg class="i"><use href="#truck"/></svg><div><b>Move to: Dispatched</b><span>The order will be marked as Dispatched and tracking will be shared with the customer.</span></div></div>
+
+          <div class="form">
+            <div><label>Courier name <i>*</i></label><div class="field"><svg class="i"><use href="#truck"/></svg>DEMO Courier</div></div>
+            <div><label>Tracking number <i>*</i></label><div class="field"><svg class="i"><use href="#barcode"/></svg>DEMO1234567890</div></div>
+            <div><label>Dispatch date <i>*</i></label><div class="field"><svg class="i"><use href="#cal"/></svg>15 Nov 2026</div></div>
+            <div><label>Shipping service <i>*</i></label><div class="field"><svg class="i"><use href="#stack"/></svg>Standard (Insured)</div></div>
+            <div class="full"><label>Note to customer (optional)</label><div class="field note"><svg class="i"><use href="#chat"/></svg>Your order has been dispatched. You can track the delivery using the tracking number above.</div></div>
+            <div class="check"><div class="box"><svg class="i"><use href="#check"/></svg></div><div><b>Send tracking update to customer</b><span>An SMS and email will be sent with the tracking details.</span></div></div>
+          </div>
+          <hr>
+          <div class="warn"><svg class="i"><use href="#info"/></svg><div><b>This action will update the customer tracking page</b><span>The order status will change to Dispatched, and the tracking details will be visible to the customer immediately.</span></div></div>
+          <div class="actions">
+            <button class="btn cancel" type="button">Cancel</button>
+            <button class="btn go" type="button"><svg class="i"><use href="#truck"/></svg>Confirm dispatch</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="side">
+        <section class="card sum">
+          <h2>Order summary</h2>
+          <div class="row"><svg class="i"><use href="#tagid"/></svg><div class="k">Order ID</div><div class="v">BLW102436</div></div>
+          <div class="row"><svg class="i"><use href="#person"/></svg><div class="k">Customer</div><div class="v">Rohan Mehta<small style="color:var(--ink)">+91 98201 45678</small></div></div>
+          <div class="row"><svg class="i"><use href="#box"/></svg><div class="k">Product</div><div class="v">5g Lakshmi Gold Coin<small>Gold Bullion · 5 g</small></div></div>
+          <div class="row"><svg class="i"><use href="#coins"/></svg><div class="k">Total</div><div class="v big">₹1,22,340</div></div>
+          <div class="row"><svg class="i"><use href="#pin"/></svg><div class="k">Delivery PIN</div><div class="v big">560076</div></div>
+          <div class="row"><svg class="i"><use href="#truck"/></svg><div class="k">Shipment status</div><div class="v"><span class="chip"><span class="dot"></span>Ready to pack</span></div></div>
+        </section>
+      </div>
+    </div>
+
+    <section class="card wide">
+      <div class="th"><svg class="i"><use href="#clock"/></svg><div><h2>Order timeline (customer events)</h2><p class="sub">Key order events that are also shown to the customer on the tracking page.</p></div></div>
+      <ul class="tl">
+        <li><div class="b"><svg class="i"><use href="#check"/></svg></div><time>15 Nov 2026, 10:24 AM</time><div><b>Order received</b><span>Order placed on Bilva.</span></div></li>
+        <li><div class="b"><svg class="i"><use href="#check"/></svg></div><time>15 Nov 2026, 10:27 AM</time><div><b>Payment confirmed</b><span>Payment of ₹1,22,340 received and verified.</span></div></li>
+        <li><div class="b cur"></div><time>15 Nov 2026, 10:32 AM</time><div><span class="hl">Packing (current)</span><br><span>Order is being packed and prepared for dispatch.</span></div></li>
+      </ul>
+    </section>
+
+    <section class="card wide">
+      <div class="th"><svg class="i"><use href="#person"/></svg><div><h2>Staff audit records (admin actions)</h2><p class="sub">A record of actions taken by the Bilva team for this order.</p></div></div>
+      <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:24%">Date &amp; time</th><th style="width:16%">Action</th><th>Details</th><th style="width:15%">By</th></tr></thead>
+        <tbody>
+          <tr><td>15 Nov 2026, 10:24 AM</td><td><span class="tag b">Order created</span></td><td>Order BLW102436 was created in the system.</td><td>Admin (DEMO)</td></tr>
+          <tr><td>15 Nov 2026, 10:27 AM</td><td><span class="tag g">Payment verified</span></td><td>Payment of ₹1,22,340 confirmed.</td><td>Admin (DEMO)</td></tr>
+          <tr><td>15 Nov 2026, 10:32 AM</td><td><span class="tag g">Packing started</span></td><td>Order moved to Packing (Ready to pack).</td><td>Admin (DEMO)</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <footer><div>© 2026 Bilva · Admin workspace</div><div><span>Help</span>·<span>Privacy</span><span>Version 1.0</span></div></footer>
+  </main>
+</div>
+</body>
+</html>

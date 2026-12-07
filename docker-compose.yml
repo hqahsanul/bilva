@@ -1,0 +1,341 @@
+# Bilva full stack: landing, CRM, API, MongoDB, Redis, RabbitMQ, Kafka
+# Usage:
+#   cp .env.example .env
+#   docker compose up -d --build
+# Or via CLI (after install):
+#   bilwa start all | bilwa restart backend | bilwa logs crm
+#   Windows install:  .\scripts\install-bilwa.ps1
+#   Linux install:    ./scripts/install-bilwa.sh
+#
+# Services (default host ports — all 8xxx to avoid reserved locals):
+#   landing     http://localhost:8000
+#   crm         http://localhost:8001
+#   api         http://localhost:8400
+#   swagger     http://localhost:8400/api/docs
+#   mongo       localhost:8270
+#   redis       localhost:8379
+#   rabbitmq    amqp://localhost:8567  | UI http://localhost:8568
+#   kafka       localhost:8902 (host) / kafka:9092 (in-network)
+#   kafka-ui    http://localhost:8088
+#   minio       http://localhost:8900 (S3 API, public image URLs) | console http://localhost:8901
+
+name: bilwa
+
+services:
+  # ── Data stores ───────────────────────────────────────────
+  mongo:
+    image: mongo:7
+    container_name: bilwa-mongo
+    restart: unless-stopped
+    command: ["mongod", "--bind_ip_all"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-bilwa}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-bilwa_mongo_change_me}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-bilwa_crm}
+    ports:
+      - "${MONGO_PORT:-8270}:27017"
+    volumes:
+      - bilwa_mongo_data:/data/db
+    networks:
+      - bilwa-net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--quiet",
+          "-u",
+          "${MONGO_ROOT_USER:-bilwa}",
+          "-p",
+          "${MONGO_ROOT_PASSWORD:-bilwa_mongo_change_me}",
+          "--authenticationDatabase",
+          "admin",
+          "--eval",
+          "db.adminCommand('ping').ok",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 40s
+
+  redis:
+    image: redis:7-alpine
+    container_name: bilwa-redis
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - |
+        if [ -n "$$REDIS_PASSWORD" ]; then
+          exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+        else
+          exec redis-server --appendonly yes
+        fi
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    ports:
+      - "${REDIS_PORT:-8379}:6379"
+    volumes:
+      - bilwa_redis_data:/data
+    networks:
+      - bilwa-net
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'if [ -n "$$REDIS_PASSWORD" ]; then redis-cli -a "$$REDIS_PASSWORD" ping | grep -q PONG; else redis-cli ping | grep -q PONG; fi',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: bilwa-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-bilwa}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-bilwa_rabbit_change_me}
+    ports:
+      - "${RABBITMQ_PORT:-8567}:5672"
+      - "${RABBITMQ_MGMT_PORT:-8568}:15672"
+    volumes:
+      - bilwa_rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - bilwa-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 40s
+
+  # ── Object storage (photos / images) ──────────────────────
+  # The backend creates the bucket and applies public-read on boot (ensureBucket).
+  # Upstream MinIO images are no longer published; pgsty/silo is the maintained MinIO fork
+  # (same S3 API, MINIO_* settings, ports and data format).
+  minio:
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
+    container_name: bilwa-minio
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-bilwa}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-bilwa_minio_change_me}
+    ports:
+      - "${MINIO_PORT:-8900}:9000"
+      - "${MINIO_CONSOLE_PORT:-8901}:9001"
+    volumes:
+      - bilwa_minio_data:/data
+    networks:
+      - bilwa-net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  # ── Kafka (KRaft, no ZooKeeper) ───────────────────────────
+  # Note: Kafka 3.9.0 rejects CONTROLLER://0.0.0.0 (KAFKA-18281). Bind CONTROLLER to hostname.
+  kafka:
+    image: apache/kafka:3.9.1
+    container_name: bilwa-kafka
+    restart: unless-stopped
+    hostname: kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092,CONTROLLER://kafka:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:${KAFKA_EXTERNAL_PORT:-8902}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    ports:
+      - "${KAFKA_EXTERNAL_PORT:-8902}:29092"
+      - "${KAFKA_PORT:-8909}:9092"
+    volumes:
+      - bilwa_kafka_data:/tmp/kraft-combined-logs
+    networks:
+      - bilwa-net
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1",
+        ]
+      interval: 20s
+      timeout: 15s
+      retries: 10
+      start_period: 60s
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: bilwa-kafka-ui
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_CLUSTERS_0_NAME: bilwa
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      DYNAMIC_CONFIG_ENABLED: "true"
+    ports:
+      - "${KAFKA_UI_PORT:-8088}:8080"
+    networks:
+      - bilwa-net
+
+  # ── Apps ──────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./bilwa-backend
+      dockerfile: Dockerfile
+    image: bilwa-backend:local
+    container_name: bilwa-backend
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      SERVICE_NAME: bilwa-crm
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PORT: "8400"
+
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET in .env}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-86400}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-2592000}
+
+      MONGO_URI: mongodb://${MONGO_ROOT_USER:-bilwa}:${MONGO_ROOT_PASSWORD:-bilwa_mongo_change_me}@mongo:27017/${MONGO_DB:-bilwa_crm}?authSource=admin
+      MONGO_DB: ${MONGO_DB:-bilwa_crm}
+
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-bilwa}:${RABBITMQ_PASSWORD:-bilwa_rabbit_change_me}@rabbitmq:5672
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-bilwa.events}
+      RABBITMQ_DLX: ${RABBITMQ_DLX:-bilwa.events.dlx}
+
+      # Kafka — available for producers/consumers (backend currently uses RabbitMQ for queues)
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_CLIENT_ID: bilwa-backend
+
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8001,http://127.0.0.1:8001,http://localhost:8000}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8001}
+      RATE_LIMIT_DISABLED: ${RATE_LIMIT_DISABLED:-false}
+      ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-false}
+      SEND_OTP_EMAIL: ${SEND_OTP_EMAIL:-false}
+
+      # Object storage — MinIO by default. Override all S3_* in .env to use AWS S3 instead.
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-bilwa}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      # Upload URLs are signed for this host so the CRM browser can PUT directly to MinIO.
+      S3_PRESIGN_ENDPOINT: ${S3_PRESIGN_ENDPOINT:-http://localhost:${MINIO_PORT:-8900}}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-${MINIO_ROOT_USER:-bilwa}}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-${MINIO_ROOT_PASSWORD:-bilwa_minio_change_me}}
+      # Browser-facing base for image URLs (must be reachable from the user's browser).
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://localhost:${MINIO_PORT:-8900}/${S3_BUCKET:-bilwa}}
+      S3_PUBLIC_READ: ${S3_PUBLIC_READ:-true}
+      RESEND_FROM: ${RESEND_FROM:-Bilva <noreply@bilwa.com>}
+      LANDING_ASSETS_DIR: /app/landing-public
+      # Temporary customer sign-in code (landing site) until real OTP delivery is wired.
+      CUSTOMER_STATIC_OTP: ${CUSTOMER_STATIC_OTP:-123456}
+      # Admin (CRM) sign-in step 1 code. Authenticator (TOTP) step stays dynamic. Dev default only.
+      ADMIN_STATIC_OTP: ${ADMIN_STATIC_OTP:-123456}
+    volumes:
+      # Menu images are copied from here into MinIO on first boot.
+      - ./landing-page/public:/app/landing-public:ro
+    ports:
+      - "${API_PORT:-8400}:8400"
+    networks:
+      - bilwa-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8400/health/live"]
+      interval: 20s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+
+  crm:
+    build:
+      context: ./bilwa-crm
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8400/api/v1}
+        NEXT_PUBLIC_LANDING_URL: ${NEXT_PUBLIC_LANDING_URL:-http://localhost:${LANDING_PORT:-8000}}
+    image: bilwa-crm:local
+    container_name: bilwa-crm
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "8001"
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8400/api/v1}
+    ports:
+      - "${CRM_PORT:-8001}:8001"
+    networks:
+      - bilwa-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8001/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 50s
+
+  landing:
+    build:
+      context: ./landing-page
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8400/api/v1}
+    image: bilwa-landing-page:local
+    container_name: bilwa-landing
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "8000"
+      HOSTNAME: 0.0.0.0
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8400/api/v1}
+      # Server-side rendering runs inside the container, where localhost is the landing itself.
+      API_INTERNAL_URL: http://backend:8400/api/v1
+    ports:
+      - "${LANDING_PORT:-8000}:8000"
+    networks:
+      - bilwa-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+networks:
+  bilwa-net:
+    driver: bridge
+
+volumes:
+  bilwa_mongo_data:
+  bilwa_redis_data:
+  bilwa_rabbitmq_data:
+  bilwa_kafka_data:
+  bilwa_minio_data:

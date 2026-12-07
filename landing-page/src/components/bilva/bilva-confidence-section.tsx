@@ -1,0 +1,182 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
+import {
+  CONFIDENCE_REVIEWS,
+  CONFIDENCE_STORIES,
+} from "@/data/bilva/confidence";
+import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
+import { cn } from "@/lib/utils";
+
+import styles from "./bilva-confidence-section.module.css";
+import type { BilvaLandingPageProps } from "@/lib/bilva-landing-page-props";
+
+function ChevronLeft() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+      <path d="M15 6l-6 6 6 6" />
+    </svg>
+  );
+}
+
+function ChevronRight() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+      <path d="M9 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+function QuoteMark() {
+  return (
+    <svg viewBox="0 0 40 32" fill="currentColor" aria-hidden>
+      <path d="M0 32V18.2C0 8.1 5.1 1.8 15.2 0l1.6 4C10.4 5.9 7.5 9.9 7.5 15.6H14.4V32H0Zm22.4 0V18.2C22.4 8.1 27.5 1.8 37.6 0l1.6 4C32.8 5.9 29.9 9.9 29.9 15.6H36.8V32H22.4Z" />
+    </svg>
+  );
+}
+
+function useVisibleStoryCount() {
+  const [visible, setVisible] = useState(1);
+
+  useEffect(() => {
+    const update = () => {
+      if (window.matchMedia("(min-width: 1024px)").matches) setVisible(3);
+      else if (window.matchMedia("(min-width: 768px)").matches) setVisible(2);
+      else setVisible(1);
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
+  return visible;
+}
+
+/** Customer stories carousel — confidence details panel is hidden. */
+export function BilvaConfidenceSection({
+  data: _data,
+}: {
+  data?: BilvaLandingPageProps["confidence"];
+} = {}) {
+  const visibleCount = useVisibleStoryCount();
+  const maxSlide = Math.max(0, CONFIDENCE_REVIEWS.length - visibleCount);
+  const [slide, setSlide] = useState(0);
+
+  useEffect(() => {
+    setSlide((current) => Math.min(current, maxSlide));
+  }, [maxSlide]);
+
+  const goTo = useCallback(
+    (next: number) => {
+      setSlide(Math.max(0, Math.min(maxSlide, next)));
+    },
+    [maxSlide],
+  );
+
+  const trackStyle = {
+    transform: `translateX(calc(-${slide} * ((100% - (var(--stories-visible) - 1) * var(--stories-gap)) / var(--stories-visible) + var(--stories-gap))))`,
+  } as const;
+
+  return (
+    <section
+      id="customer-experiences"
+      className={styles["storiesRoot"]}
+      aria-labelledby="customer-experiences-heading"
+    >
+      <div className={cn(styles["storiesShell"], BILVA_SITE_SHELL_CLASS)}>
+        <div className={styles["storiesPanel"]}>
+          <span className={styles["quoteBadge"]} aria-hidden>
+            <QuoteMark />
+          </span>
+
+          <div className={styles["storiesGrid"]}>
+            <div className={styles["storiesCopy"]}>
+              <p className={styles["storiesEyebrow"]}>{CONFIDENCE_STORIES.eyebrow}</p>
+              <h2
+                id="customer-experiences-heading"
+                className={styles["storiesHeadline"]}
+              >
+                {CONFIDENCE_STORIES.headline}
+              </h2>
+              <p className={styles["storiesLede"]}>{CONFIDENCE_STORIES.lede}</p>
+              <Link href={CONFIDENCE_STORIES.ctaHref} className={styles["storiesCta"]}>
+                {CONFIDENCE_STORIES.ctaLabel}
+                <span aria-hidden>→</span>
+              </Link>
+            </div>
+
+            <div className={styles["storiesCarousel"]}>
+              <div className={styles["storyViewport"]}>
+                <div className={styles["storyTrack"]} style={trackStyle}>
+                  {CONFIDENCE_REVIEWS.map((card) => (
+                    <figure key={card.name} className={styles["storyCard"]}>
+                      <div className={styles["storyPhoto"]}>
+                        <Image
+                          src={card.imageSrc}
+                          alt={card.imageAlt}
+                          fill
+                          className="object-cover object-top"
+                          sizes="(max-width: 767px) 85vw, (max-width: 1023px) 40vw, 18vw"
+                        />
+                      </div>
+                      <div className={styles["storyBody"]}>
+                        <blockquote className={styles["storyQuote"]}>
+                          “{card.quote}”
+                        </blockquote>
+                        <span className={styles["storyRule"]} aria-hidden />
+                        <figcaption>
+                          <div className={styles["storyName"]}>{card.name}</div>
+                          <div className={styles["storyRole"]}>{card.role}</div>
+                        </figcaption>
+                      </div>
+                    </figure>
+                  ))}
+                </div>
+              </div>
+
+              <div className={styles["storiesNav"]}>
+                <button
+                  type="button"
+                  aria-label="Previous stories"
+                  onClick={() => goTo(slide - 1)}
+                  disabled={slide <= 0}
+                  className={styles["navBtn"]}
+                >
+                  <ChevronLeft />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next stories"
+                  onClick={() => goTo(slide + 1)}
+                  disabled={slide >= maxSlide}
+                  className={styles["navBtn"]}
+                >
+                  <ChevronRight />
+                </button>
+                <div className={styles["navDots"]} role="tablist" aria-label="Story slides">
+                  {Array.from({ length: maxSlide + 1 }, (_, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      role="tab"
+                      aria-selected={index === slide}
+                      aria-label={`Slide ${index + 1}`}
+                      className={cn(
+                        styles["navDot"],
+                        index === slide && styles["navDotActive"],
+                      )}
+                      onClick={() => goTo(index)}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

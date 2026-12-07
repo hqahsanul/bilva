@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orders – Bilva Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0d1a12; --muted:#5b6660; --line:#e4e8e5; --green:#0b5a2a; --green-d:#06441f; --green-l:#e1f2dc; --green-t:#0f7a36;
+  --sel:#e6f1e0; --amber:#f3d9b4; --amber-d:#e08a1e; --red:#e5322d; --blue:#1d6fb8;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#fff;font-size:13px;line-height:1.35}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app{display:grid;grid-template-columns:144px 1fr;min-height:100vh}
+aside{border-right:1px solid var(--line);padding:14px 8px;background:#fff}
+.brand{padding:0 8px 18px}
+.logo{display:flex;align-items:center;gap:6px;color:var(--green);font-weight:800;font-size:20px;letter-spacing:.06em}
+.logo svg{width:24px;height:24px;stroke-width:1.8}
+.brand small{display:block;font-size:9px;font-weight:700;margin-top:10px;line-height:1.3}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;margin-bottom:3px;border-radius:6px;font-size:12.5px;font-weight:500;color:var(--ink);text-decoration:none}
+nav a svg{width:17px;height:17px}
+nav a.on{background:var(--green);color:#fff;font-weight:600}
+nav a.sm{font-size:11px}
+main{padding:0 14px 0 16px;min-width:0}
+.top{display:flex;align-items:center;gap:16px;padding:8px 0 10px}
+.search{flex:1;max-width:520px;display:flex;align-items:center;gap:8px;background:#f3f5f4;border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--muted);font-size:12px}
+.search svg{width:16px;height:16px}
+.search kbd{margin-left:auto;font:inherit;font-size:10.5px;border:1px solid var(--line);border-radius:4px;padding:1px 5px;background:#fff}
+.sp{flex:1}
+.bell{position:relative}
+.bell b{position:absolute;top:-6px;right:-7px;background:var(--red);color:#fff;font-size:8px;border-radius:50%;width:13px;height:13px;display:grid;place-items:center}
+.sep{width:1px;height:28px;background:var(--line)}
+.user{display:flex;align-items:center;gap:10px;font-weight:700;font-size:12px}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--green-l);color:var(--green);display:grid;place-items:center}
+.avatar svg{width:16px;height:16px;fill:currentColor}
+.user svg.i{width:12px;height:12px}
+
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:6px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:0;display:flex;align-items:center;gap:12px;line-height:1.15}
+.demo{background:var(--green-l);color:var(--green);font-size:11px;font-weight:600;border-radius:5px;padding:3px 9px;letter-spacing:0}
+.lead{margin:4px 0 0;font-size:13.5px;color:#3c4640}
+.hb{display:flex;gap:14px}
+.btn{height:36px;border-radius:6px;display:flex;align-items:center;gap:10px;padding:0 16px;font:500 13.5px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.btn svg{width:18px;height:18px}
+.btn.out{background:#fff;border:1px solid #bcc5c0;color:var(--ink)}
+.btn.pri{background:var(--green);color:#fff;border:0;height:36px;font-weight:500}
+.btn.pri:hover{background:var(--green-d)}
+.btn:focus-visible,.pg:focus-visible,.lnk:focus-visible{outline:3px solid #7bc58f;outline-offset:2px}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0 14px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;gap:16px;align-items:center;background:#fff}
+.stat svg{width:30px;height:30px;color:var(--green)}
+.stat span{font-size:13.5px;display:block}
+.stat b{font-size:28px;font-weight:700;line-height:1.1}
+
+.filters{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px;flex-wrap:wrap}
+.fs{flex:1;min-width:200px;display:flex;align-items:center;gap:8px;border:1px solid #cfd6d2;border-radius:6px;padding:0 10px;height:34px;color:var(--muted);font-size:12px;background:#f7f8f7}
+.fs svg{width:16px;height:16px;color:var(--ink)}
+.dd{display:flex;align-items:center;gap:10px;border:1px solid #cfd6d2;border-radius:6px;height:34px;padding:0 12px;font-size:12px;background:#fff}
+.dd svg{width:12px;height:12px;stroke-width:2.2}
+.dd svg.c{width:16px;height:16px;stroke-width:1.6}
+.lnk{color:var(--green);text-decoration:underline;font-weight:600;font-size:12.5px;background:none;border:0;cursor:pointer;font-family:inherit;padding:0 4px}
+
+.bulk{display:flex;align-items:center;gap:14px;background:var(--green-l);border-radius:8px;padding:10px 16px;margin-top:14px;flex-wrap:wrap}
+.bulk>b{font-size:13.5px;font-weight:700;padding-right:14px;border-right:1px solid #9fb59a}
+.bulk .btn{height:34px;font-size:13px}
+.bulk .btn.pri{font-weight:500}
+.bulk .btn.out{background:#f1f3f2;border-color:#b9c2bd}
+.bulk .lnk{color:#0c6b6a;font-weight:500;font-size:13.5px}
+
+.tw{border:1px solid var(--line);border-radius:10px;margin-top:14px;overflow:hidden}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:820px}
+th{background:#f1f3f2;text-align:left;font-size:13px;font-weight:700;padding:12px 8px;line-height:1.25}
+th small{display:block;font-weight:400;color:#46514a;font-size:12px}
+th:first-child,td:first-child{padding-left:16px;width:40px}
+td{padding:11px 8px;font-size:13px;border-top:1px solid var(--line);vertical-align:middle}
+tr.sel td{background:var(--sel)}
+td small{display:block;color:#46514a;font-size:12.5px;margin-top:2px}
+td b{font-weight:700}
+.cb{width:18px;height:18px;border:1.5px solid #6b7770;border-radius:3px;background:#fff;display:grid;place-items:center;color:#fff}
+.cb.on{background:var(--green);border-color:var(--green)}
+.cb svg{width:13px;height:13px;stroke-width:3.2}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:6px;padding:4px 12px;font-size:13px}
+.pill i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.pill.paid{padding-left:4px;background:none}
+.pill.paid i{background:var(--green-t)}
+.pill.pk{background:#f5dcb7}
+.pill.pk i{background:var(--amber-d)}
+.pill.rs,.pill.dn{background:var(--green-l)}
+.pill.rs i,.pill.dn i{background:var(--green-t)}
+.amt{font-weight:700;font-size:15px}
+.view{color:var(--green);font-weight:500;display:inline-flex;gap:6px;align-items:center;text-decoration:none;font-size:13.5px}
+.view svg{width:15px;height:15px;stroke-width:2}
+th.ac,td.ac{text-align:center}
+.pgbar{display:flex;justify-content:space-between;align-items:center;margin-top:20px;gap:12px;flex-wrap:wrap}
+.pgs{display:flex;gap:10px;align-items:center}
+.pg{min-width:34px;height:34px;border:1px solid #cfd6d2;border-radius:6px;background:#fff;display:grid;place-items:center;font:13px Inter,sans-serif;cursor:pointer;padding:0 6px}
+.pg.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+.pg svg{width:14px;height:14px;stroke-width:2.2}
+.pp{display:flex;align-items:center;gap:14px;border:1px solid #cfd6d2;border-radius:6px;height:34px;padding:0 12px;font-size:12px;margin-right:10px;background:#fff}
+.pp svg{width:12px;height:12px;stroke-width:2.2}
+.how{display:grid;grid-template-columns:200px 1fr 1fr 1fr;gap:0;align-items:center;background:var(--green-l);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-top:20px}
+.how .t{display:flex;gap:12px;align-items:center;font-size:17px;font-weight:700;line-height:1.2;padding-right:12px}
+.how .t svg{width:32px;height:32px;color:var(--green);stroke-width:1.5}
+.st{display:flex;gap:12px;padding:0 16px;border-left:1px solid #b9cdb4;font-size:11px;color:#3c4640}
+.st b{display:block;font-size:12.5px;color:var(--ink);margin-bottom:2px}
+.n{width:22px;height:22px;border-radius:50%;background:#c5e0be;color:var(--green);display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.rec{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:12.5px}
+.rec svg{width:18px;height:18px}
+footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:18px;padding:14px 2px 16px;font-size:11.5px;color:#3c4640}
+footer div:last-child{display:flex;gap:16px}
+
+/* interactive */
+button.dd,button.pp{font:12px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.dd.act{border-color:var(--green);background:var(--green-l);color:var(--green);font-weight:600}
+.ddw{position:relative}
+.menu{position:absolute;top:calc(100% + 6px);left:0;min-width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:6px;z-index:10;max-height:280px;overflow:auto}
+.menu[hidden]{display:none}
+.menu.up{top:auto;bottom:calc(100% + 6px)}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 12px;border-radius:5px;font:13px Inter,sans-serif;cursor:pointer;white-space:nowrap;color:var(--ink)}
+.menu button:hover{background:#f1f3f2}
+.menu button[aria-selected=true]{background:var(--green-l);color:var(--green);font-weight:600}
+.dd:focus-visible,.pp:focus-visible,.menu button:focus-visible{outline:3px solid #7bc58f;outline-offset:2px}
+.fs input{border:0;background:none;font:12px Inter,sans-serif;flex:1;outline:0;min-width:0;color:var(--ink)}
+.fs:focus-within{border-color:var(--green);background:#fff}
+.bulk[hidden]{display:none}
+.cbw{position:relative;display:inline-block;cursor:pointer;line-height:0}
+.cbw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.cb svg{opacity:0}
+.cbw input:checked+.cb{background:var(--green);border-color:var(--green)}
+.cbw input:checked+.cb svg{opacity:1}
+.cbw input:indeterminate+.cb{background:var(--green);border-color:var(--green)}
+.cbw input:indeterminate+.cb::after{content:"";width:9px;height:2px;background:#fff;border-radius:1px}
+.cbw input:focus-visible+.cb{outline:3px solid #7bc58f;outline-offset:2px}
+tbody tr:not(.sel):hover td{background:#f8faf8}
+.pill.paid.pd i{background:var(--amber-d)}
+.pill.paid.fl i{background:var(--red)}
+.pill.pend{background:#fbeccb}.pill.pend i{background:var(--amber-d)}
+.pill.fail{background:#fbdcda}.pill.fail i{background:var(--red)}
+td.empty{text-align:center;padding:36px 8px;color:#46514a;width:auto}
+#pages{display:flex;gap:10px;align-items:center}
+.pg[disabled]{opacity:.4;cursor:default}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.hint{font-size:11.5px;color:#7a4a05;margin:10px 2px 0}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#0d1a12;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;z-index:30;max-width:90vw}
+.toast[hidden]{display:none}
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(20,28,23,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.ov[hidden]{display:none}
+.md{background:#fff;border-radius:14px;width:455px;max-width:100%;padding:24px 24px 22px;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:100%;overflow:auto}
+.x{position:absolute;right:14px;top:14px;background:none;border:0;cursor:pointer;color:var(--ink)}
+.x svg{width:20px;height:20px;stroke-width:1.8}
+.mi{width:62px;height:62px;border-radius:50%;background:var(--green-l);display:grid;place-items:center;margin:0 auto 10px;color:var(--green)}
+.mi svg{width:32px;height:32px;stroke-width:1.5}
+.md h3{margin:0;text-align:center;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.md .s{text-align:center;color:#2c3a31;font-size:13.5px;margin:6px 0 16px}
+.box{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#f3f5f4}
+.box .a{padding:10px 16px;font-size:13px}
+.box .a b{display:block;font-size:13.5px;margin-bottom:2px}
+.box .r{display:grid;grid-template-columns:1fr 1fr;background:#f8f9f8;border-top:1px solid var(--line)}
+.box .r div{display:flex;align-items:center;gap:10px;padding:10px 24px;font-weight:700;font-size:14px}
+.box .r div+div{border-left:1px solid var(--line)}
+.box .r svg{width:24px;height:24px}
+.ok{color:var(--green-t)}
+.no{color:var(--red)}
+.inf{display:flex;gap:10px;align-items:center;background:#dcecf6;border-radius:6px;padding:11px 12px;margin-top:16px;font-size:13px}
+.inf svg{width:19px;height:19px;color:var(--blue)}
+.nt{display:flex;gap:12px;align-items:flex-start;margin-top:16px;cursor:pointer}
+.nt input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--green)}
+.nt b{display:block;font-size:13.5px}
+.nt span{font-size:11.5px;color:#3c4640}
+.ma{display:grid;grid-template-columns:1fr 1.3fr;gap:16px;margin-top:20px;padding:0 6px}
+.ma .btn{justify-content:center;height:40px;font-weight:600;font-size:14px}
+.ma .btn.out{box-shadow:0 1px 2px rgba(0,0,0,.1);border-color:#cfd6d2}
+
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}
+  aside{display:none}
+  .stats{grid-template-columns:1fr 1fr}
+  .how{grid-template-columns:1fr;gap:12px}
+  .st{border-left:0;padding:0}
+  .hb{width:100%}
+  h1{font-size:26px}
+}
+@media(max-width:480px){.stats{grid-template-columns:1fr}.ma{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3.5 11L12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></symbol>
+<symbol id="cart" viewBox="0 0 24 24"><path d="M2.5 4h3l2.2 11h10.6l2-8H6.5"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><path d="M12 3l8 4.2v9.6L12 21l-8-4.2V7.2zM4 7.2l8 4.3 8-4.3M12 11.5V21"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="M12 4l9 4.5-9 4.5-9-4.5zM3 12.5l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/></symbol>
+<symbol id="tag" viewBox="0 0 24 24"><path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.2"/></symbol>
+<symbol id="cert" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h4"/><circle cx="15" cy="16" r="2.2"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 20v-6M12 20V9M16 20v-9M20 20V6"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5.3a3 3 0 010 5.6M18 14.5c2 .6 3.3 2.3 3.3 5"/></symbol>
+<symbol id="building" viewBox="0 0 24 24"><path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5l1.6 2.3 2.7-.6.8 2.7 2.6 1-.6 2.7L21 12l-1.9 1.9.6 2.7-2.6 1-.8 2.7-2.7-.6L12 21.5l-1.6-2.3-2.7.6-.8-2.7-2.6-1 .6-2.7L3 12l1.9-1.9-.6-2.7 2.6-1 .8-2.7 2.7.6z"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0112 0v6l1.5 2h-15zM10 21h4"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="chl" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="chr" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="leaf" viewBox="0 0 24 24"><path d="M12 21v-9M12 12C12 7 9 4 4 4c0 5 3 8 8 8zM12 14c0-4 2.5-7 8-7 0 4.5-3 7-8 7z"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="dl" viewBox="0 0 24 24"><path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M4 19h16"/></symbol>
+<symbol id="warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4.500M12 17.200v.3"/></symbol>
+<symbol id="circ" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><path d="M7.500 12.500l3 3 6-6.500"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/></symbol>
+<symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><path d="M12 11v6M12 7.500v.5"/></symbol>
+<symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6.500C10 5 7 4.500 3.500 5v13c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500v13"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l7.500 2.800v5.700c0 4.600-3.200 8.200-7.500 9.500-4.300-1.300-7.500-4.900-7.500-9.500V5.800z"/><path d="M8.500 12l2.500 2.500 4.500-5"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside>
+    <div class="brand">
+      <div class="logo"><svg class="i"><use href="#leaf"/></svg>BILVA<sup style="font-size:8px;margin-left:-4px;margin-top:-8px;font-weight:500">®</sup></div>
+      <small>BILVA ECOMMERCE ADMIN<br>BLW-S089</small>
+    </div>
+    <nav>
+      <a href="#"><svg class="i"><use href="#home"/></svg>Dashboard</a>
+      <a href="#" class="on"><svg class="i"><use href="#cart"/></svg>Orders</a>
+      <a href="#"><svg class="i"><use href="#box"/></svg>Products</a>
+      <a href="#"><svg class="i"><use href="#layers"/></svg>Inventory</a>
+      <a href="#"><svg class="i"><use href="#tag"/></svg>Categories</a>
+      <a href="#"><svg class="i"><use href="#cert"/></svg>Certificates</a>
+      <a href="#"><svg class="i"><use href="#chart"/></svg>Metal Rates</a>
+      <a href="#"><svg class="i"><use href="#tag"/></svg>Pricing</a>
+      <a href="#"><svg class="i"><use href="#users"/></svg>Customers</a>
+      <a href="#" class="sm"><svg class="i"><use href="#building"/></svg>Corporate Enquiries</a>
+      <a href="#"><svg class="i"><use href="#gear"/></svg>Settings</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div class="search"><svg class="i"><use href="#search"/></svg>Search orders, customers, products, or order # ...<kbd>⌘ K</kbd></div>
+      <div class="sp"></div>
+      <div class="bell"><svg class="i" style="width:22px;height:22px"><use href="#bell"/></svg><b>3</b></div>
+      <div class="sep"></div>
+      <div class="user"><div class="avatar"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7z"/></svg></div>Admin<svg class="i"><use href="#chev"/></svg></div>
+    </div>
+
+    <div class="head">
+      <div>
+        <h1>Orders <span class="demo">DEMO DATA</span></h1>
+        <p class="lead">Find, review and manage customer orders.</p>
+      </div>
+      <div class="hb">
+        <button class="btn out" type="button"><svg class="i"><use href="#dl"/></svg>Export orders</button>
+        <button class="btn pri" type="button"><svg class="i"><use href="#plus"/></svg>Create order</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><svg class="i"><use href="#cart"/></svg><div><span>All orders</span><b>248</b></div></div>
+      <div class="stat"><svg class="i"><use href="#warn"/></svg><div><span>Needs action</span><b>12</b></div></div>
+      <div class="stat"><svg class="i"><use href="#box"/></svg><div><span>Ready to ship</span><b>7</b></div></div>
+      <div class="stat"><svg class="i"><use href="#circ"/></svg><div><span>Completed</span><b>229</b></div></div>
+    </div>
+
+    <div class="filters">
+      <label class="fs"><svg class="i"><use href="#search"/></svg><input id="q" type="search" placeholder="Search order number, customer name, phone" aria-label="Search orders"></label>
+      <div class="ddw" data-dd="status"><button class="dd" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="lbl"></span><svg class="i"><use href="#chev"/></svg></button><div class="menu" role="listbox" hidden></div></div>
+      <div class="ddw" data-dd="pay"><button class="dd" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="lbl"></span><svg class="i"><use href="#chev"/></svg></button><div class="menu" role="listbox" hidden></div></div>
+      <div class="ddw" data-dd="date"><button class="dd" type="button" aria-haspopup="listbox" aria-expanded="false"><svg class="i c"><use href="#cal"/></svg><span class="lbl"></span><svg class="i"><use href="#chev"/></svg></button><div class="menu" role="listbox" hidden></div></div>
+      <div class="ddw" data-dd="cat"><button class="dd" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="lbl"></span><svg class="i"><use href="#chev"/></svg></button><div class="menu" role="listbox" hidden></div></div>
+      <button class="lnk" type="button" id="reset">Reset</button>
+    </div>
+
+    <div class="bulk" id="bulk">
+      <b id="bc">3 orders selected</b>
+      <button class="btn pri" type="button" id="open"><svg class="i"><use href="#box"/></svg>Mark ready to pack</button>
+      <button class="btn out" type="button" id="expsel"><svg class="i"><use href="#dl"/></svg>Export selected</button>
+      <button class="lnk" type="button" id="clear">Clear selection</button>
+    </div>
+
+    <div class="tw"><div class="scroll">
+    <table>
+      <thead><tr>
+        <th><label class="cbw"><input type="checkbox" id="all" aria-label="Select all orders on this page"><span class="cb"><svg class="i"><use href="#check"/></svg></span></label></th>
+        <th>Order #<small>Date</small></th>
+        <th>Customer /<small>Phone</small></th>
+        <th>Items<small>(Category)</small></th>
+        <th class="ac">Payment</th>
+        <th class="ac">Fulfilment</th>
+        <th>Amount<small>(₹)</small></th>
+        <th class="ac">Action</th>
+      </tr></thead>
+      <tbody id="tb"></tbody>
+    </table></div></div>
+
+    <div class="pgbar">
+      <span id="info"></span>
+      <div class="pgs">
+        <div class="ddw" data-dd="per"><button class="pp" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="lbl"></span><svg class="i"><use href="#chev"/></svg></button><div class="menu up" role="listbox" hidden></div></div>
+        <button class="pg" id="prev" aria-label="Previous page"><svg class="i"><use href="#chl"/></svg></button>
+        <span id="pages"></span>
+        <button class="pg" id="next" aria-label="Next page"><svg class="i"><use href="#chr"/></svg></button>
+      </div>
+    </div>
+
+    <div class="how">
+      <div class="t"><svg class="i"><use href="#book"/></svg>How to process orders</div>
+      <div class="st"><span class="n">1</span><div><b>Open order</b>Click “View” to see order details.</div></div>
+      <div class="st"><span class="n">2</span><div><b>Confirm payment</b>Verify or update payment status.</div></div>
+      <div class="st"><span class="n">3</span><div><b>Prepare shipment</b>Pack the items and mark as “Shipped”.</div></div>
+    </div>
+    <div class="rec"><svg class="i"><use href="#shield"/></svg>Changes are recorded in order history.</div>
+
+    <footer><div>© 2026 Bilva · Admin workspace</div><div><span>Help</span>·<span>Privacy</span>·<span>Version 1.0</span></div></footer>
+  </main>
+</div>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="mt" hidden>
+  <div class="md">
+    <button class="x" type="button" aria-label="Close" data-close><svg class="i"><use href="#x"/></svg></button>
+    <div class="mi"><svg class="i"><use href="#box"/></svg></div>
+    <h3 id="mt"></h3>
+    <p class="s">This updates fulfilment status for the selected paid orders.</p>
+    <div class="box">
+      <div class="a"><b id="mh"></b><span id="ml"></span></div>
+      <div class="r">
+        <div class="ok"><svg class="i"><use href="#circ"/></svg><span style="color:var(--ink)" id="me"></span></div>
+        <div><svg class="i no"><use href="#ban"/></svg><span id="mb"></span></div>
+      </div>
+    </div>
+    <p class="hint" id="bh" hidden>Only paid orders that are in Packing can be marked ready to pack. Others will be left unchanged.</p>
+    <div class="inf"><svg class="i"><use href="#info"/></svg>Payment status will not change. Customers may be notified.</div>
+    <label class="nt"><input type="checkbox" id="notify"><div><b>Notify customers</b><span id="nt"></span></div></label>
+    <div class="ma">
+      <button class="btn out" type="button" data-close>Cancel</button>
+      <button class="btn pri" type="button" id="go"></button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fd(d){return d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear()}
+function inr(n){return '₹'+n.toLocaleString('en-IN')}
+var D=[
+ ['BLW102436',15,'Rohan Mehta','+91 98201 45678','Gold Coin','5 g','Gold Coin','Paid','Packing',122340],
+ ['BLW102435',15,'Anita Desai','+91 98765 43210','Silver Bar','100 g','Silver Bar','Paid','Packing',11890],
+ ['BLW102434',14,'Vikram Iyer','+91 98920 11223','Rudraksha','5 Mukhi','Rudraksha','Paid','Packing',2540],
+ ['BLW102433',14,'Neha Kulkarni','+91 98112 33445','Ruby Gemstone','Loose Stone','Gemstone','Paid','Ready to ship',76800],
+ ['BLW102432',13,'Suresh Gowda','+91 99660 77889','Gold Bar','10 g','Gold Bar','Paid','Ready to ship',123450],
+ ['BLW102431',13,'Kavya Rao','+91 98450 22110','Silver Coin','20 g','Silver Coin','Paid','Packed',4990],
+ ['BLW102430',12,'Arjun Nair','+91 97311 56782','Rudraksha Mala','Gifting','Rudraksha','Paid','Delivered',5940],
+ ['BLW102429',12,'Pooja Shah','+91 99870 66554','Gold Coin','5 g','Gold Coin','Paid','Delivered',49300]
+].map(function(a){return {id:a[0],d:new Date(2026,10,a[1]),n:a[2],p:a[3],it:a[4],sub:a[5],cat:a[6],pay:a[7],ful:a[8],amt:a[9]}});
+var NAMES=['Meera Joshi','Karan Malhotra','Divya Menon','Rahul Verma','Sneha Patil','Aditya Rao','Ishita Gupta','Manish Kumar','Lakshmi Iyer','Sanjay Reddy','Tanvi Shetty','Nikhil Bose','Farah Khan','Harish Pillai','Ritu Singh','Vivek Nambiar','Deepa Hegde','Amit Chopra','Swati Kapoor','Prakash Rao'];
+var ITEMS=[['Gold Coin','5 g','Gold Coin',50000],['Gold Coin','10 g','Gold Coin',105000],['Gold Bar','20 g','Gold Bar',215000],['Silver Coin','20 g','Silver Coin',17000],['Silver Bar','100 g','Silver Bar',11800],['Rudraksha','5 Mukhi','Rudraksha',2500],['Rudraksha Mala','Gifting','Rudraksha',6000],['Ruby Gemstone','Loose Stone','Gemstone',76000],['Emerald Gemstone','Loose Stone','Gemstone',58000]];
+var seed=42;function r(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff}
+for(var k=0;k<240;k++){
+ var it=ITEMS[Math.floor(r()*ITEMS.length)],pay='Paid',ful;
+ if(k%29===11){pay='Failed';ful='Cancelled'}
+ else if(k%17===5){pay='Pending';ful='Awaiting payment'}
+ else ful=k<3?'Packing':k<6?'Ready to ship':k<8?'Packed':'Delivered';
+ D.push({id:'BLW'+(102428-k),d:new Date(2026,10,12-Math.floor(k/3)),n:NAMES[(k*7+3)%NAMES.length],p:'+91 9'+(1000+Math.floor(r()*9000))+' '+(10000+Math.floor(r()*90000)),it:it[0],sub:it[1],cat:it[2],pay:pay,ful:ful,amt:Math.round(it[3]*(0.7+r()*0.8)/10)*10});
+}
+var DEF={q:'',status:'All',pay:'All',date:'All time',cat:'All categories',page:1,per:8};
+var S=Object.assign({sel:new Set(['BLW102436','BLW102435','BLW102434'])},DEF);
+var DD={
+ status:{l:'Order status',o:['All','Packing','Ready to ship','Packed','Delivered','Awaiting payment','Cancelled']},
+ pay:{l:'Payment status',o:['All','Paid','Pending','Failed']},
+ date:{l:'Date range',o:['All time','Last 7 days','Last 30 days']},
+ cat:{l:'More filters',o:['All categories','Gold Coin','Gold Bar','Silver Coin','Silver Bar','Rudraksha','Gemstone']},
+ per:{l:'',o:['8','25','50'],f:function(v){return v+' per page'}}
+};
+var tb=$('#tb'),all=$('#all'),bulk=$('#bulk'),cur=[];
+function list(){
+ var q=S.q.trim().toLowerCase(),qn=q.replace(/\s/g,''),ref=new Date(2026,10,15).getTime(),day=864e5;
+ return D.filter(function(o){
+  if(q){var h=(o.id+' '+o.n+' '+o.p).toLowerCase();if(h.indexOf(q)<0&&h.replace(/\s/g,'').indexOf(qn)<0)return false}
+  if(S.status!=='All'&&o.ful!==S.status)return false;
+  if(S.pay!=='All'&&o.pay!==S.pay)return false;
+  if(S.date==='Last 7 days'&&o.d.getTime()<ref-6*day)return false;
+  if(S.date==='Last 30 days'&&o.d.getTime()<ref-29*day)return false;
+  if(S.cat!=='All categories'&&o.cat!==S.cat)return false;
+  return true});
+}
+function fcls(f){return f==='Packing'?'pk':f==='Awaiting payment'?'pend':f==='Cancelled'?'fail':f==='Delivered'?'dn':'rs'}
+function rowHtml(o){
+ var on=S.sel.has(o.id),pc=o.pay==='Pending'?' pd':o.pay==='Failed'?' fl':'';
+ return '<tr class="'+(on?'sel':'')+'"><td><label class="cbw"><input type="checkbox" data-id="'+o.id+'"'+(on?' checked':'')+' aria-label="Select '+o.id+'"><span class="cb"><svg class="i"><use href="#check"/></svg></span></label></td>'
+ +'<td><b>'+o.id+'</b><small>'+fd(o.d)+'</small></td><td><b>'+o.n+'</b><small>'+o.p+'</small></td>'
+ +'<td>'+o.it+'<small style="color:var(--ink)">('+o.sub+')</small></td>'
+ +'<td class="ac"><span class="pill paid'+pc+'"><i></i>'+o.pay+'</span></td>'
+ +'<td class="ac"><span class="pill '+fcls(o.ful)+'"><i></i>'+o.ful+'</span></td>'
+ +'<td class="amt">'+inr(o.amt)+'</td><td class="ac"><a class="view" href="#">View <svg class="i"><use href="#arr"/></svg></a></td></tr>';
+}
+function pageList(c,n){
+ if(n<=7){var a=[];for(var i=1;i<=n;i++)a.push(i);return a}
+ if(c<=4)return [1,2,3,4,5,'…',n];
+ if(c>=n-3)return [1,'…',n-4,n-3,n-2,n-1,n];
+ return [1,'…',c-1,c,c+1,'…',n];
+}
+function sync(){
+ var n=cur.filter(function(o){return S.sel.has(o.id)}).length;
+ all.checked=cur.length>0&&n===cur.length;all.indeterminate=n>0&&n<cur.length;
+ bulk.hidden=S.sel.size===0;
+ $('#bc').textContent=S.sel.size+(S.sel.size===1?' order selected':' orders selected');
+}
+function render(){
+ var L=list(),pages=Math.max(1,Math.ceil(L.length/S.per));
+ if(S.page>pages)S.page=pages;
+ var st=(S.page-1)*S.per;cur=L.slice(st,st+S.per);
+ tb.innerHTML=cur.length?cur.map(rowHtml).join(''):'<tr><td colspan="8" class="empty">No orders match your filters.<br><button class="lnk" type="button" id="reset2">Reset filters</button></td></tr>';
+ $('#info').textContent=L.length?'Showing '+(st+1)+'–'+(st+cur.length)+' of '+L.length+' orders':'Showing 0 of 0 orders';
+ $('#pages').innerHTML=pageList(S.page,pages).map(function(x){
+  return x==='…'?'<span>…</span>':'<button class="pg'+(x===S.page?' on':'')+'" data-p="'+x+'" aria-label="Page '+x+'"'+(x===S.page?' aria-current="page"':'')+'>'+x+'</button>'}).join('');
+ $('#prev').disabled=S.page<=1;$('#next').disabled=S.page>=pages;
+ sync();
+}
+function labels(){
+ document.querySelectorAll('.ddw').forEach(function(w){
+  var k=w.dataset.dd,c=DD[k],v=String(S[k]),b=w.querySelector('button'),def=c.o[0],act=k!=='per'&&v!==def;
+  w.querySelector('.lbl').textContent=k==='per'?c.f(v):!act?c.l:(k==='date'||k==='cat')?v:c.l+': '+v;
+  b.classList.toggle('act',act);
+  w.querySelectorAll('.menu button').forEach(function(m){m.setAttribute('aria-selected',m.dataset.v===v)});
+ });
+}
+function closeMenus(){document.querySelectorAll('.menu').forEach(function(m){m.hidden=true;m.previousElementSibling.setAttribute('aria-expanded','false')})}
+document.querySelectorAll('.ddw').forEach(function(w){
+ var k=w.dataset.dd,c=DD[k],b=w.querySelector('button'),m=w.querySelector('.menu');
+ m.innerHTML=c.o.map(function(v){return '<button type="button" role="option" data-v="'+v+'">'+(c.f?c.f(v):v)+'</button>'}).join('');
+ b.addEventListener('click',function(e){e.stopPropagation();var open=m.hidden;closeMenus();m.hidden=!open;b.setAttribute('aria-expanded',String(open))});
+ m.addEventListener('click',function(e){var t=e.target.closest('button');if(!t)return;S[k]=k==='per'?+t.dataset.v:t.dataset.v;S.page=1;closeMenus();labels();render()});
+});
+document.addEventListener('click',closeMenus);
+$('#q').addEventListener('input',function(e){S.q=e.target.value;S.page=1;render()});
+function reset(){['q','status','pay','date','cat'].forEach(function(k){S[k]=DEF[k]});S.page=1;$('#q').value='';labels();render()}
+$('#reset').addEventListener('click',reset);
+tb.addEventListener('click',function(e){
+ if(e.target.id==='reset2')reset();
+ if(e.target.closest('.view'))e.preventDefault();
+});
+tb.addEventListener('change',function(e){
+ var id=e.target.dataset&&e.target.dataset.id;if(!id)return;
+ if(e.target.checked)S.sel.add(id);else S.sel.delete(id);
+ e.target.closest('tr').classList.toggle('sel',e.target.checked);sync();
+});
+all.addEventListener('change',function(){
+ cur.forEach(function(o){if(all.checked)S.sel.add(o.id);else S.sel.delete(o.id)});render();
+});
+$('#clear').addEventListener('click',function(){S.sel.clear();render()});
+$('#pages').addEventListener('click',function(e){var t=e.target.closest('[data-p]');if(t){S.page=+t.dataset.p;render()}});
+$('#prev').addEventListener('click',function(){if(S.page>1){S.page--;render()}});
+$('#next').addEventListener('click',function(){S.page++;render()});
+var tt;function toast(m){var t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(function(){t.hidden=true},3000)}
+document.querySelectorAll('.hb .out').forEach(function(b){b.addEventListener('click',function(){toast('Demo: this would export '+list().length+' orders')})});
+$('#expsel').addEventListener('click',function(){toast('Demo: this would export '+S.sel.size+' selected orders')});
+
+var ov=$('#ov'),elig=[];
+function openModal(){
+ var picked=D.filter(function(o){return S.sel.has(o.id)});
+ elig=picked.filter(function(o){return o.pay==='Paid'&&o.ful==='Packing'});
+ var n=elig.length,bl=picked.length-n,ids=elig.map(function(o){return o.id});
+ $('#mt').textContent='Mark '+n+(n===1?' order':' orders')+' ready to pack?';
+ $('#mh').textContent='Orders to update ('+n+')';
+ $('#ml').textContent=n?(ids.length>6?ids.slice(0,6).join(', ')+' +'+(ids.length-6)+' more':ids.join(', ')):'None of the selected orders can be updated.';
+ $('#me').textContent=n+' eligible';$('#mb').textContent=bl+' blocked';
+ $('#bh').hidden=bl===0;
+ $('#nt').textContent='Send an update to '+(n===1?'this customer':'these '+n+' customers')+' about their order status.';
+ $('#go').textContent='Confirm '+n+(n===1?' order':' orders');$('#go').disabled=n===0;
+ $('#notify').checked=false;ov.hidden=false;
+}
+function closeModal(){ov.hidden=true}
+$('#open').addEventListener('click',openModal);
+document.querySelectorAll('[data-close]').forEach(function(b){b.addEventListener('click',closeModal)});
+ov.addEventListener('click',function(e){if(e.target===ov)closeModal()});
+$('#go').addEventListener('click',function(){
+ var n=elig.length,nt=$('#notify').checked;
+ elig.forEach(function(o){o.ful='Ready to ship'});
+ S.sel.clear();closeModal();render();
+ toast(n+(n===1?' order':' orders')+' marked ready to pack'+(nt?' · customers notified':''));
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeModal();closeMenus()}});
+labels();render();
+})();
+</script>
+</body>
+</html>

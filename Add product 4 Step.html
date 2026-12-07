@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Add product · Photos &amp; publish – Bilva Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#10201a; --line:#dfe5e1; --green:#0b5a2a; --green-d:#0b4a22; --tint:#dff2d9; --soft:#e8f6e3; --red:#d92d20; --amber:#9a5d05;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#fff;font-size:15px;line-height:1.4;display:flex;flex-direction:column;min-height:100vh}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font-family:inherit}
+.app{display:grid;grid-template-columns:219px 1fr;flex:1;min-height:0}
+aside.sb{background:linear-gradient(180deg,#e3f4de 0%,#e9f6e5 100%);padding:18px 10px 20px}
+.logo{display:flex;align-items:center;gap:10px;font-size:27px;font-weight:500;color:#14472a;letter-spacing:.14em;padding:0 0 26px 18px}
+.logo svg{width:34px;height:34px}
+nav a{display:flex;align-items:center;gap:16px;padding:0 18px;height:47px;margin-bottom:8px;border-radius:8px;font-size:18px;color:var(--ink);text-decoration:none}
+nav a svg{width:25px;height:25px;stroke-width:1.5}
+nav a.on{background:linear-gradient(90deg,#14672f,#0f5a2a);color:#fff;font-weight:500}
+main{padding:8px 14px 18px 20px;min-width:0}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+h1{font-size:35px;font-weight:800;letter-spacing:-.02em;margin:0;line-height:1.15;color:#0b261a}
+.sub{margin-top:2px;font-size:22px;color:#3c4640}
+.pill{display:inline-flex;align-items:center;gap:10px;background:var(--tint);color:var(--green);font-size:16px;font-weight:500;padding:8px 18px;border-radius:12px;margin-top:14px;white-space:nowrap}
+.pill svg{width:20px;height:20px;stroke-width:1.8}
+.pill.warn{background:#fbeccb;color:var(--amber)}
+.steps{display:flex;align-items:center;margin:20px 8px 20px 38px;max-width:1190px}
+.st{display:flex;align-items:center;gap:14px;font-size:19px;color:#3c4640;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}
+.st .n{width:38px;height:38px;border-radius:50%;background:#e1e5e2;display:grid;place-items:center;font-size:18px;flex:none}
+.st.done .n{background:#1f7a37;color:#fff}
+.st.done .n svg{width:22px;height:22px;stroke-width:2.8}
+.st.on{color:#0d3d1f;font-weight:700}
+.st.on .n{background:#14472a;color:#fff;font-weight:700}
+.ln{height:2px;background:#1f7a37;flex:1;margin:0 18px;min-width:16px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 452px;gap:16px;align-items:start}
+.card{background:#fff;border:1px solid #e1e6e3;border-radius:12px;padding:16px 20px 18px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.card+.card{margin-top:20px}
+.card h2{font-size:26px;font-weight:700;letter-spacing:-.01em;margin:0 0 14px;color:#0d261a;line-height:1.2}
+/* photos */
+.ph{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
+.tile{position:relative;aspect-ratio:176/208;border-radius:8px;overflow:hidden;background:#123b22;cursor:grab}
+.tile.drag{opacity:.4}.tile.over{outline:3px solid #4cae5b;outline-offset:2px}
+.tile>svg,.tile>img{width:100%;height:100%;display:block;object-fit:cover;pointer-events:none}
+.badge{position:absolute;left:0;top:0;background:#14672f;color:#fff;font-size:14px;font-weight:600;padding:5px 13px;border-radius:0 0 12px 0;margin:0}
+.grip{position:absolute;right:6px;top:6px;width:32px;height:32px;border:0;background:none;color:#fff;cursor:pointer;display:grid;place-items:center;border-radius:6px}
+.grip:hover,.grip:focus-visible{background:rgba(255,255,255,.2)}
+.grip svg{width:20px;height:20px;fill:currentColor;stroke:none}
+.add{border:2px dashed #a9b5ae;border-radius:8px;background:#f7faf6;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;cursor:pointer;aspect-ratio:176/208;font:inherit;color:var(--ink)}
+.add svg{width:36px;height:36px;margin-bottom:8px;stroke-width:1.6}
+.add b{font-size:17px;font-weight:500;letter-spacing:-.01em}
+.add small{font-size:13px;color:#4a564f;margin-top:10px;line-height:1.35;display:block}
+.add:hover{background:#eef6ea;border-color:#4cae5b}
+/* docs */
+.docs{border:1px solid var(--line);border-radius:8px;overflow:visible}
+.doc{display:flex;align-items:center;gap:18px;padding:8px 14px 8px 16px;border-top:1px solid var(--line);min-height:58px;position:relative}
+.doc:first-child{border-top:0}
+.pdf{width:34px;height:40px;flex:none}
+.dn{font-size:19px;min-width:0;overflow-wrap:anywhere}
+.sc{display:inline-flex;align-items:center;gap:8px;background:var(--tint);color:#14472a;font-size:15px;border-radius:6px;padding:5px 12px;font-weight:500;margin-left:10px;white-space:nowrap}
+.sc svg{width:17px;height:17px;stroke-width:2.2}
+.dm{margin-left:auto;background:none;border:0;cursor:pointer;padding:6px 10px;color:var(--ink);border-radius:6px;display:grid}
+.dm svg{width:24px;height:24px;fill:currentColor;stroke:none}
+.dm:hover,.dm:focus-visible{background:#eef1ef}
+.btn-o{display:inline-flex;align-items:center;gap:10px;border:1.5px solid var(--green);color:var(--green-d);border-radius:6px;height:40px;padding:0 18px;font:500 18px Inter,sans-serif;background:#fff;cursor:pointer;margin-top:12px}
+.btn-o svg{width:20px;height:20px;stroke-width:2}
+.row2{display:grid;grid-template-columns:1fr 1px 1fr;gap:0 26px;margin-top:14px;align-items:start}
+.vr{background:#d3d9d5;align-self:stretch}
+label,.lab{display:block;font-size:16px;font-weight:500;margin-bottom:6px}
+.in{width:100%;height:40px;border:1.5px solid #cfd6d2;border-radius:6px;padding:0 16px;font:19px Inter,sans-serif;color:var(--ink);background:#fff;outline:0}
+.in:focus{border-color:var(--green);box-shadow:0 0 0 3px #cfe6c8}
+.tgl{display:flex;align-items:center;gap:18px;font-size:17px;margin-top:12px}
+.sw{width:56px;height:32px;border-radius:16px;background:#b5bdb8;border:0;position:relative;cursor:pointer;padding:0;transition:background .15s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw[aria-checked=true]{background:#14472a}
+.sw[aria-checked=true]::after{transform:translateX(24px)}
+.pub{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.pub .l{font-size:19px;font-weight:500}
+.ddw{position:relative;width:271px;max-width:100%}
+.sel{display:flex;align-items:center;justify-content:space-between;text-align:left;cursor:pointer;height:38px;font-size:18px}
+.sel svg{width:19px;height:19px;stroke-width:2}
+.menu{position:absolute;top:calc(100% + 6px);right:0;min-width:190px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;z-index:20}
+.menu.l{left:0;right:auto;width:100%}
+.menu[hidden]{display:none}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 12px;border-radius:5px;font:16px Inter,sans-serif;cursor:pointer;color:var(--ink);white-space:nowrap}
+.menu button:hover{background:#f1f4f2}
+.menu button.d{color:var(--red)}
+.menu button[aria-selected=true]{background:var(--soft);color:var(--green);font-weight:600}
+/* right */
+.cp{display:flex;gap:20px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:16px 16px}
+.cimg{width:158px;height:174px;border-radius:6px;overflow:hidden;flex:none;background:#123b22}
+.cimg svg,.cimg img{width:100%;height:100%;display:block;object-fit:cover}
+.cn{font-size:25px;font-weight:700;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere}
+.cm{font-size:19px;color:#3c4640;margin-top:6px}
+.mrp{font-size:22px;color:#6b756f;text-decoration:line-through;margin-top:16px}
+.sp{font-size:31px;font-weight:700;color:#0f6b2f;line-height:1.2}
+.auth{display:flex;align-items:center;gap:12px;font-size:18px;color:#3c4640;margin-top:8px}
+.auth svg{width:26px;height:26px;stroke-width:1.5}
+.rp h2{font-size:25px;margin-bottom:10px}
+.rl{list-style:none;margin:0;padding:0;display:grid;gap:13px}
+.rl li{display:flex;gap:16px;align-items:center;font-size:19px}
+.ck{width:28px;height:28px;border-radius:50%;background:#1f8a3a;color:#fff;display:grid;place-items:center;flex:none}
+.ck svg{width:16px;height:16px;stroke-width:3}
+.ck.no{background:#e1e5e2;color:#8a948e}
+.rl li.no{color:#6b756f}
+.warn{display:flex;gap:16px;align-items:center;background:#fdf0d4;border:1px solid #f3dfb4;border-radius:8px;padding:12px 18px;margin-top:20px;font-size:19px;font-weight:600;color:#a05a00}
+.warn svg{width:28px;height:28px;stroke-width:1.6}
+.warn[hidden]{display:none}
+.note{display:flex;gap:14px;align-items:center;font-size:16px;color:#3c4640;margin-top:18px;padding:0 4px}
+.note svg{width:22px;height:22px}
+/* bar */
+.bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #e1e6e3;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 24px 12px 26px;flex-wrap:wrap;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5}
+.copy{font-size:17px;color:#3c4640}
+.acts{display:flex;gap:18px;flex-wrap:wrap}
+.btn{height:48px;border-radius:9px;font:500 19px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;gap:12px;padding:0 33px;border:1.5px solid #14472a;background:#fff;color:var(--ink)}
+.btn.p{background:#0b4a22;color:#fff;font-weight:600;padding:0 36px}
+.btn.p:hover{background:#083a1a}
+.btn[disabled]{opacity:.7;cursor:default}
+.btn svg{width:22px;height:22px;stroke-width:2.4}
+.sw:focus-visible,.btn:focus-visible,.st:focus-visible,.sel:focus-visible,.btn-o:focus-visible,.add:focus-visible,.menu button:focus-visible{outline:3px solid #7bc58f;outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#10201a;color:#fff;padding:11px 18px;border-radius:8px;font-size:14px;z-index:30;max-width:90vw}
+.toast[hidden]{display:none}
+@media(max-width:1200px){.layout{grid-template-columns:1fr}.steps{overflow-x:auto;margin-left:0}}
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}aside.sb{display:none}
+  main{padding:14px}h1{font-size:26px}.sub{font-size:17px}.pill{font-size:14px;padding:6px 12px;margin-top:6px}
+  .ph{grid-template-columns:1fr 1fr}
+  .row2{grid-template-columns:1fr}.vr{display:none}
+  .cp{flex-wrap:wrap}.cimg{width:100%;height:200px}
+  .btn{height:44px;font-size:15px;padding:0 16px}
+  .st span.t{display:none}.st.on span.t{display:inline}
+  .doc{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<radialGradient id="bgG" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#2a6b3f"/><stop offset="1" stop-color="#0a2b19"/></radialGradient>
+<radialGradient id="gold" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".55" stop-color="#e2ae2c"/><stop offset="1" stop-color="#a8730c"/></radialGradient>
+<symbol id="p1" viewBox="0 0 176 208"><rect width="176" height="208" fill="url(#bgG)"/><circle cx="88" cy="108" r="80" fill="url(#gold)"/><circle cx="88" cy="108" r="72" fill="none" stroke="#f9dd85" stroke-width="3"/><circle cx="88" cy="108" r="64" fill="none" stroke="#a8730c" stroke-width="1.500" stroke-dasharray="3 3"/><circle cx="88" cy="68" r="12" fill="#b9810f"/><path d="M64 92c4-9 44-9 48 0l7 36H57z" fill="#c18a14"/><path d="M42 142c14-11 28-3 46 7 18-10 32-18 46-7-12 18-32 20-46 17-14 3-34 1-46-17z" fill="#b9810f"/><path d="M52 160c10 8 22 8 36 5 14 3 26 3 36-5" stroke="#f9dd85" stroke-width="2" fill="none"/><path d="M40 100l10-8M136 100l-10-8" stroke="#b9810f" stroke-width="4" stroke-linecap="round"/></symbol>
+<symbol id="p2" viewBox="0 0 176 208"><rect width="176" height="208" fill="url(#bgG)"/><circle cx="88" cy="108" r="80" fill="url(#gold)"/><circle cx="88" cy="108" r="72" fill="none" stroke="#f9dd85" stroke-width="3"/><path d="M30 120A62 62 0 0 0 88 172M146 120A62 62 0 0 1 88 172" stroke="#a8730c" stroke-width="7" fill="none" stroke-dasharray="7 4"/><g text-anchor="middle" fill="#a8730c" font-family="Georgia,serif"><text x="88" y="64" font-size="13" letter-spacing="2">BILVA</text><text x="88" y="106" font-size="30">24K</text><text x="88" y="136" font-size="30">999</text><text x="88" y="160" font-size="20">5 g</text></g></symbol>
+<symbol id="p3" viewBox="0 0 176 208"><rect width="176" height="208" fill="url(#bgG)"/><path d="M26 56l70-24 58 20-8 70-72 20-60-24z" fill="#0c1a13" stroke="#c9961b" stroke-width="2"/><path d="M26 56l60 24 68-28" stroke="#c9961b" stroke-width="2" fill="none"/><path d="M22 108l62 26 72-24v52l-72 24-62-26z" fill="#10231a" stroke="#c9961b" stroke-width="2"/><path d="M34 100l50 20 62-22-8 36-58 20-48-20z" fill="#1d4d2e"/><ellipse cx="94" cy="118" rx="26" ry="20" fill="url(#gold)" transform="rotate(-12 94 118)"/><ellipse cx="94" cy="118" rx="18" ry="13" fill="none" stroke="#a8730c" transform="rotate(-12 94 118)"/><text x="82" y="62" font-size="14" fill="#d9a62b" font-family="Georgia,serif" letter-spacing="1" transform="rotate(14 82 62)">BILVA</text><ellipse cx="160" cy="60" rx="12" ry="14" fill="#e8d9a8" opacity=".8"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3.500 11L12 4l8.500 7M6 9.500V20h12V9.500M10 20v-5h4v5"/></symbol>
+<symbol id="cart" viewBox="0 0 24 24"><path d="M2.500 4h3l2.200 11h10.600l2-8H6.500"/><circle cx="9" cy="19" r="1.400"/><circle cx="17" cy="19" r="1.400"/></symbol>
+<symbol id="tag" viewBox="0 0 24 24"><path d="M3.500 12.500V4.500h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.200"/></symbol>
+<symbol id="inv" viewBox="0 0 24 24"><rect x="3.500" y="3.500" width="9" height="7" rx="1"/><rect x="11.500" y="13.500" width="9" height="7" rx="1"/><rect x="3.500" y="13.500" width="7" height="7" rx="1"/><path d="M12 10.500v3"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.200"/><path d="M3 19.500c0-3.300 2.700-5.500 6-5.500s6 2.200 6 5.500M16 5.300a3 3 0 010 5.600M18 14.500c2 .6 3.300 2.300 3.300 5"/></symbol>
+<symbol id="mega" viewBox="0 0 24 24"><path d="M3.500 10v4l9 3V7zM12.500 7l7-3v16l-7-3M6 14.500l1.500 5h3L9.500 16"/></symbol>
+<symbol id="bars" viewBox="0 0 24 24"><path d="M5 20v-8M10 20V5M15 20v-6M20 20V9"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.500l1.600 2.300 2.700-.6.800 2.700 2.600 1-.6 2.700L21 12l-1.900 1.900.6 2.700-2.600 1-.8 2.700-2.700-.6L12 21.500l-1.600-2.300-2.700.6-.8-2.700-2.600-1 .6-2.700L3 12l1.900-1.900-.6-2.700 2.600-1 .8-2.700 2.700.6z"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+<symbol id="cc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><path d="M8 12.500l3 3 5-6"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><path d="M12 11v6M12 7.500v.5"/></symbol>
+<symbol id="warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4.500M12 17.200v.3"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v5h16v-5"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l7.500 2.800v5.700c0 4.600-3.200 8.200-7.500 9.500-4.300-1.300-7.500-4.900-7.500-9.500V5.800z"/><path d="M8.500 12l2.500 2.500 4.500-5"/></symbol>
+<symbol id="leaf" viewBox="0 0 24 24"><path d="M12 21v-9c0-5-3-8-8-8 0 5 3 8 8 8zm0-7c0-4 2.500-7 8-7 0 4.500-3 7-8 7z"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside class="sb">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="#2f8a3a" stroke="none" aria-hidden="true"><use href="#leaf"/></svg>BILVA</div>
+    <nav>
+      <a href="#"><svg class="i"><use href="#home"/></svg>Dashboard</a>
+      <a href="#"><svg class="i"><use href="#cart"/></svg>Orders</a>
+      <a href="#" class="on"><svg class="i"><use href="#tag"/></svg>Products</a>
+      <a href="#"><svg class="i"><use href="#inv"/></svg>Inventory</a>
+      <a href="#"><svg class="i"><use href="#users"/></svg>Customers</a>
+      <a href="#"><svg class="i"><use href="#mega"/></svg>Marketing</a>
+      <a href="#"><svg class="i"><use href="#bars"/></svg>Reports</a>
+      <a href="#"><svg class="i"><use href="#gear"/></svg>Settings</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="hd">
+      <div><h1>Add gold or silver product</h1><div class="sub">Lakshmi Gold Coin · BLW-GC-005</div></div>
+      <span class="pill" id="pill"><svg class="i"><use href="#cc"/></svg><span id="pt">Draft saved</span></span>
+    </div>
+
+    <div class="steps">
+      <button class="st done" type="button" data-go="Basics"><span class="n"><svg class="i"><use href="#check"/></svg></span><span class="t">1. Basics</span></button><span class="ln"></span>
+      <button class="st done" type="button" data-go="Details"><span class="n"><svg class="i"><use href="#check"/></svg></span><span class="t">2. Details</span></button><span class="ln"></span>
+      <button class="st done" type="button" data-go="Pricing"><span class="n"><svg class="i"><use href="#check"/></svg></span><span class="t">3. Pricing</span></button><span class="ln"></span>
+      <button class="st on" type="button" aria-current="step"><span class="n">4</span><span class="t">4. Photos &amp; publish</span></button>
+    </div>
+
+    <div class="layout">
+      <div>
+        <section class="card">
+          <h2>Product photography</h2>
+          <div class="ph" id="ph"></div>
+          <input type="file" id="fimg" accept="image/*" multiple hidden>
+        </section>
+
+        <section class="card">
+          <h2>Certificates &amp; documents</h2>
+          <div class="docs" id="docs"></div>
+          <button class="btn-o" type="button" id="adddoc"><svg class="i"><use href="#plus"/></svg>Add document</button>
+          <input type="file" id="fdoc" accept=".pdf,application/pdf,image/*" multiple hidden>
+          <div class="row2">
+            <div><label for="hall">Hallmark / assay reference</label><input class="in" id="hall" value="BIS-24K-005" autocomplete="off"></div>
+            <div class="vr"></div>
+            <div><span class="lab" id="l-show">Show certificate on product page</span><div class="tgl"><button class="sw" type="button" role="switch" aria-checked="true" id="show" aria-labelledby="l-show"></button><span id="showt">ON</span></div></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Storefront settings</h2>
+          <div class="pub">
+            <span class="l" id="l-pub">Publish to:</span>
+            <div class="ddw" id="pubdd"><button class="in sel" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l-pub"><span class="v"></span><svg class="i"><use href="#chev"/></svg></button><div class="menu l" role="listbox" hidden></div></div>
+            <span style="width:1px;height:38px;background:#d3d9d5;margin:0 12px"></span>
+            <span class="l" id="l-vis" style="font-weight:400">Visible in search</span>
+            <div class="tgl" style="margin:0 0 0 0"><button class="sw" type="button" role="switch" aria-checked="true" id="vis" aria-labelledby="l-vis"></button><span id="vist">ON</span></div>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <section class="card" style="padding-bottom:20px">
+          <h2>Customer preview</h2>
+          <div class="cp">
+            <div class="cimg" id="cimg"></div>
+            <div>
+              <div class="cn">Lakshmi Gold Coin</div>
+              <div class="cm">24K (999) · 5 g</div>
+              <div class="mrp">₹37,749.50</div>
+              <div class="sp">₹35,862.03</div>
+              <div class="auth" id="auth"><svg class="i"><use href="#shield"/></svg>Certified authenticity</div>
+            </div>
+          </div>
+        </section>
+        <section class="card rp">
+          <h2>Ready to publish?</h2>
+          <ul class="rl">
+            <li><span class="ck"><svg class="i"><use href="#check"/></svg></span>Basic details complete</li>
+            <li><span class="ck"><svg class="i"><use href="#check"/></svg></span>Metal specifications complete</li>
+            <li><span class="ck"><svg class="i"><use href="#check"/></svg></span>Pricing and sale dates set</li>
+            <li id="rph"><span class="ck"><svg class="i"><use href="#check"/></svg></span><span class="tx"></span></li>
+          </ul>
+          <div class="warn" id="warn"><svg class="i"><use href="#warn"/></svg>Confirm certificates before publishing</div>
+          <div class="note"><svg class="i"><use href="#info"/></svg>A product can be saved as a draft at any time.</div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="bar">
+  <div class="copy">©2026 Bilva Admin.</div>
+  <div class="acts">
+    <button class="btn" type="button" id="back">Back</button>
+    <button class="btn" type="button" id="save">Save draft</button>
+    <button class="btn p" type="button" id="pub">Publish product</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var tt;function toast(m){var t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(function(){t.hidden=true},3000)}
+var published=false;
+function state(k){var p=$('#pill');p.classList.toggle('warn',k==='dirty');$('#pt').textContent=k==='saved'?'Draft saved':k==='dirty'?'Unsaved changes':'Published';p.querySelector('use').setAttribute('href',k==='dirty'?'#info':'#cc')}
+function dirty(){if(published){published=false;$('#pub').disabled=false;$('#pub').textContent='Publish product'}state('dirty');refresh()}
+var photos=[{t:'art',id:'p1'},{t:'art',id:'p2'},{t:'art',id:'p3'}],docs=[{n:'Purity assay report.pdf',s:'Verified'},{n:'Product certificate.pdf',s:'Ready'}];
+var GRIP='<svg viewBox="0 0 20 20"><circle cx="7" cy="4" r="1.800"/><circle cx="13" cy="4" r="1.800"/><circle cx="7" cy="10" r="1.800"/><circle cx="13" cy="10" r="1.800"/><circle cx="7" cy="16" r="1.800"/><circle cx="13" cy="16" r="1.800"/></svg>';
+function media(p){return p.t==='art'?'<svg viewBox="0 0 176 208" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#'+p.id+'"/></svg>':'<img src="'+p.src+'" alt="">'}
+function closeMenus(){document.querySelectorAll('.pop').forEach(function(m){m.remove()});document.querySelectorAll('#pubdd .menu').forEach(function(m){m.hidden=true;m.previousElementSibling.setAttribute('aria-expanded','false')})}
+function popup(host,items,cls){
+ closeMenus();
+ var m=document.createElement('div');m.className='menu pop '+(cls||'');
+ items.forEach(function(it){var b=document.createElement('button');b.type='button';b.textContent=it[0];if(it[2])b.className='d';b.addEventListener('click',function(e){e.stopPropagation();closeMenus();it[1]()});m.appendChild(b)});
+ host.appendChild(m);m.querySelector('button').focus();
+}
+function drawPhotos(){
+ var h='',max=8;
+ photos.forEach(function(p,i){
+  h+='<div class="tile" draggable="true" data-i="'+i+'">'+media(p)+(i===0?'<span class="badge">Cover image</span>':'')+'<button class="grip" type="button" data-grip="'+i+'" aria-label="Photo '+(i+1)+' options">'+GRIP+'</button></div>';
+ });
+ if(photos.length<max)h+='<button class="add" type="button" id="addph"><svg class="i"><use href="#up"/></svg><b>Add photos / video</b><small>Front, back, packaging<br>and detail views</small></button>';
+ $('#ph').innerHTML=h;
+ $('#cimg').innerHTML=photos.length?media(photos[0]):'';
+}
+$('#ph').addEventListener('click',function(e){
+ if(e.target.closest('#addph')){$('#fimg').click();return}
+ var g=e.target.closest('[data-grip]');if(!g)return;e.stopPropagation();
+ var i=+g.dataset.grip,tile=g.parentNode;tile.style.overflow='visible';
+ var items=[];
+ if(i>0)items.push(['Make cover image',function(){var p=photos.splice(i,1)[0];photos.unshift(p);drawPhotos();dirty()}]);
+ if(i>0)items.push(['Move left',function(){var p=photos.splice(i,1)[0];photos.splice(i-1,0,p);drawPhotos();dirty()}]);
+ if(i<photos.length-1)items.push(['Move right',function(){var p=photos.splice(i,1)[0];photos.splice(i+1,0,p);drawPhotos();dirty()}]);
+ items.push(['Remove photo',function(){photos.splice(i,1);drawPhotos();dirty()},1]);
+ popup(tile,items);
+});
+var dragI=null;
+$('#ph').addEventListener('dragstart',function(e){var t=e.target.closest('.tile');if(!t)return;dragI=+t.dataset.i;t.classList.add('drag');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',String(dragI))}catch(x){}});
+$('#ph').addEventListener('dragover',function(e){var t=e.target.closest('.tile');if(t&&dragI!==null){e.preventDefault();document.querySelectorAll('.tile.over').forEach(function(x){x.classList.remove('over')});t.classList.add('over')}});
+$('#ph').addEventListener('drop',function(e){var t=e.target.closest('.tile');if(!t||dragI===null)return;e.preventDefault();var j=+t.dataset.i;if(j!==dragI){var p=photos.splice(dragI,1)[0];photos.splice(j,0,p);dirty()}dragI=null;drawPhotos()});
+$('#ph').addEventListener('dragend',function(){dragI=null;drawPhotos()});
+$('#fimg').addEventListener('change',function(){
+ var fs=[].slice.call(this.files).filter(function(f){return /^image\//.test(f.type)}),skipped=this.files.length-fs.length;
+ fs.slice(0,8-photos.length).forEach(function(f){var r=new FileReader();r.onload=function(){photos.push({t:'img',src:r.result});drawPhotos();dirty()};r.readAsDataURL(f)});
+ if(skipped)toast('Only image files can be added in this demo');
+ this.value='';
+});
+
+function drawDocs(){
+ $('#docs').innerHTML=docs.length?docs.map(function(d,i){
+  return '<div class="doc"><svg class="pdf" viewBox="0 0 34 40" aria-hidden="true"><path d="M5 1h18l8 8v30H5z" fill="#fff" stroke="#b9bfbb" stroke-width="1.500"/><path d="M23 1v8h8" fill="#eceeed" stroke="#b9bfbb" stroke-width="1.500"/><rect x="2" y="17" width="22" height="12" rx="2" fill="#e5322d"/><text x="13" y="26.500" font-size="8" font-weight="700" fill="#fff" text-anchor="middle" font-family="Arial">PDF</text></svg><span class="dn">'+esc(d.n)+'</span><span class="sc"><svg class="i"><use href="#check"/></svg>'+d.s+'</span><button class="dm" type="button" data-dm="'+i+'" aria-label="Options for '+esc(d.n)+'"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>';
+ }).join(''):'<div class="doc" style="color:#4a564f">No documents yet. Add a purity or authenticity certificate.</div>';
+}
+$('#docs').addEventListener('click',function(e){
+ var b=e.target.closest('[data-dm]');if(!b)return;e.stopPropagation();
+ var i=+b.dataset.dm,items=[];
+ if(docs[i].s!=='Verified')items.push(['Mark as verified',function(){docs[i].s='Verified';drawDocs();dirty()}]);
+ items.push(['Remove document',function(){docs.splice(i,1);drawDocs();dirty()},1]);
+ popup(b.parentNode,items);
+});
+$('#adddoc').addEventListener('click',function(){$('#fdoc').click()});
+$('#fdoc').addEventListener('change',function(){
+ [].slice.call(this.files).forEach(function(f){docs.push({n:f.name,s:'Ready'})});
+ this.value='';drawDocs();dirty();
+});
+$('#hall').addEventListener('input',dirty);
+
+function tog(id,txt,cb){$(id).addEventListener('click',function(){var on=this.getAttribute('aria-checked')!=='true';this.setAttribute('aria-checked',String(on));$(txt).textContent=on?'ON':'OFF';if(cb)cb(on);dirty()})}
+tog('#show','#showt');tog('#vis','#vist');
+
+var PUB=['Gold coins','Gold bars','Silver coins','Silver bars','Featured collection'],pubv='Gold coins',dd=$('#pubdd');
+function drawPub(){dd.querySelector('.v').textContent=pubv;dd.querySelector('.menu').innerHTML=PUB.map(function(v){return '<button type="button" role="option" aria-selected="'+(v===pubv)+'" data-v="'+v+'">'+v+'</button>'}).join('')}
+var pb=dd.querySelector('button'),pm=dd.querySelector('.menu');
+pb.addEventListener('click',function(e){e.stopPropagation();var open=pm.hidden;closeMenus();pm.hidden=!open;pb.setAttribute('aria-expanded',String(open))});
+pm.addEventListener('click',function(e){var t=e.target.closest('button');if(!t)return;pubv=t.dataset.v;closeMenus();drawPub();dirty()});
+document.addEventListener('click',closeMenus);
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenus()});
+
+function refresh(){
+ var n=photos.length,li=$('#rph');
+ li.classList.toggle('no',!n);li.querySelector('.ck').classList.toggle('no',!n);
+ li.querySelector('.tx').textContent=n?n+(n===1?' product photo added':' product photos added'):'Add at least one product photo';
+ var unver=!docs.length||docs.some(function(d){return d.s!=='Verified'});
+ $('#warn').hidden=!unver;
+ $('#auth').style.display=$('#show').getAttribute('aria-checked')==='true'&&docs.length?'flex':'none';
+}
+$('#save').addEventListener('click',function(){published=false;state('saved');toast('Draft saved')});
+$('#back').addEventListener('click',function(){toast('Demo: this would go back to Pricing')});
+document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){toast('Demo: this would open '+b.dataset.go)})});
+$('#pub').addEventListener('click',function(){
+ if(!photos.length){toast('Add at least one product photo before publishing');return}
+ published=true;state('pub');this.disabled=true;this.textContent='Published';
+ var unver=!docs.length||docs.some(function(d){return d.s!=='Verified'});
+ toast('Lakshmi Gold Coin published to '+pubv+(unver?' — certificates still need confirming':'')+' (demo)');
+});
+drawPhotos();drawDocs();drawPub();refresh();
+})();
+</script>
+</body>
+</html>

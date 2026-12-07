@@ -1,0 +1,628 @@
+.bilwa-login-page {
+  --bilwa-green: #0f5a22;
+  --bilwa-green-dark: #0b3d17;
+  --bilwa-green-soft: #dcebd0;
+  --bilwa-gold: #c9a227;
+  --bilwa-ink: #0c2415;
+  --bilwa-text: #2b2f36;
+  --bilwa-border: #c9d3e0;
+  --bilwa-bg: #f8f6f1;
+  --bilwa-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: var(--bilwa-text);
+  background: var(--bilwa-bg);
+}
+
+.bilwa-login-left {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 40px 24px;
+  background: radial-gradient(circle at 30% 20%, #ffffff, var(--bilwa-bg) 70%);
+}
+
+.bilwa-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bilwa-login-brand img {
+  mix-blend-mode: multiply;
+}
+
+.bilwa-login-brand-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+.bilwa-login-brand-name {
+  font-family: var(--bilwa-serif);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--bilwa-green-dark);
+}
+
+.bilwa-login-brand-sub {
+  margin-top: 5px;
+  font-family: var(--bilwa-serif);
+  font-size: 11px;
+  letter-spacing: 0.5em;
+  color: #b8901c;
+}
+
+.bilwa-login-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 28px 0;
+}
+
+.bilwa-login-card {
+  width: 100%;
+  max-width: 480px;
+  background: #fff;
+  border: 1px solid #eceee8;
+  border-radius: 18px;
+  padding: 36px 40px 30px;
+  box-shadow: 0 12px 36px rgba(30, 50, 30, 0.1);
+}
+
+.bilwa-login-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.bilwa-login-ornament span {
+  width: 72px;
+  height: 1px;
+  background: var(--bilwa-gold);
+  opacity: 0.7;
+}
+
+.bilwa-login-card h1 {
+  margin-top: 18px;
+  text-align: center;
+  font-family: var(--bilwa-serif);
+  font-size: 34px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #0a1f10;
+}
+
+.bilwa-login-step {
+  display: table;
+  margin: 14px auto 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--bilwa-green-soft);
+  font-size: 14px;
+  font-weight: 500;
+  color: #1d3a24;
+}
+
+.bilwa-login-card form {
+  margin-top: 26px;
+  padding: 0;
+}
+
+.bilwa-login-lbl {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: #0c1a10;
+  margin-bottom: 10px;
+}
+
+.bilwa-login-field {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  border: 1.5px solid var(--bilwa-border);
+  border-radius: 8px;
+  background: #fff;
+  margin-bottom: 24px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.bilwa-login-field:focus-within {
+  border-color: var(--bilwa-green);
+  box-shadow: 0 0 0 3px rgba(15, 90, 34, 0.15);
+}
+
+.bilwa-login-field input {
+  flex: 1;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  outline: none;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 15px;
+  color: #111;
+  min-width: 0;
+}
+
+.bilwa-login-code {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--bilwa-border);
+  border-radius: 8px;
+  background: #fff;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.bilwa-login-code:focus-within {
+  border-color: var(--bilwa-green);
+  box-shadow: 0 0 0 3px rgba(15, 90, 34, 0.15);
+}
+
+.bilwa-login-code-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1.5px solid #d6dbe3;
+  border-radius: 8px;
+  font-size: 22px;
+  font-weight: 600;
+  color: #0c1a10;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.bilwa-login-code-slot > span[aria-hidden] {
+  color: #9aa3ae;
+  font-weight: 400;
+  font-size: 16px;
+}
+
+.bilwa-login-code-slot.is-active {
+  border-color: var(--bilwa-green);
+  box-shadow: 0 0 0 2px rgba(15, 90, 34, 0.15);
+}
+
+.bilwa-login-code-slot.is-filled {
+  border-color: #9cb79f;
+}
+
+.bilwa-login-code-caret {
+  width: 1.5px;
+  height: 22px;
+  background: var(--bilwa-green);
+  animation: bilwa-login-caret 1s steps(1) infinite;
+}
+
+@keyframes bilwa-login-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.bilwa-login-hint {
+  margin: 10px 0 18px;
+  font-size: 13.5px;
+  font-style: italic;
+  color: #4a515b;
+}
+
+.bilwa-login-btn:focus-visible,
+.bilwa-login-link:focus-visible,
+.bilwa-login-mfa-key button:focus-visible,
+.bilwa-login-page a:focus-visible {
+  outline: 3px solid rgba(15, 90, 34, 0.4);
+  outline-offset: 2px;
+}
+
+.bilwa-login-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin: -6px 0 18px;
+}
+
+.bilwa-login-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--bilwa-green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.bilwa-login-link:disabled {
+  color: #6b7280;
+  text-decoration: none;
+  cursor: default;
+}
+
+.bilwa-login-page a {
+  color: var(--bilwa-green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bilwa-login-dev {
+  margin: -6px 0 16px;
+  border-radius: 8px;
+  background: #fff8e6;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #6b5310;
+}
+
+.bilwa-login-notice {
+  margin: 0 0 14px;
+  border-radius: 8px;
+  background: #eef6ea;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #1d4d27;
+}
+
+.bilwa-login-error {
+  margin: 0 0 14px;
+  border-radius: 8px;
+  background: #fef2f2;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #b91c1c;
+}
+
+.bilwa-login-mfa {
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid #e3e8dc;
+  border-radius: 12px;
+  background: #fafbf7;
+}
+
+.bilwa-login-mfa-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0c1a10;
+}
+
+.bilwa-login-mfa-text {
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #4a515b;
+}
+
+.bilwa-login-mfa-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.bilwa-login-mfa-qr {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 160px;
+  height: 160px;
+  border: 1px solid #e3e8dc;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.bilwa-login-mfa-key {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: #4a515b;
+}
+
+.bilwa-login-mfa-key code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  color: #0c1a10;
+}
+
+.bilwa-login-mfa-key button {
+  padding: 6px 12px;
+  border: 1px solid #c7d3c0;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--bilwa-green);
+  cursor: pointer;
+}
+
+.bilwa-login-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  width: 100%;
+  height: 52px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--bilwa-green);
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 3px 9px rgba(15, 90, 34, 0.25);
+  transition: background 0.15s;
+}
+
+.bilwa-login-btn:hover {
+  background: #0b4a1b;
+}
+
+.bilwa-login-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.bilwa-login-secure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 26px;
+  font-size: 14px;
+  color: #2b2f36;
+}
+
+.bilwa-login-right {
+  min-width: 0;
+  padding: 24px 24px 24px 0;
+  background: var(--bilwa-bg);
+}
+
+.bilwa-login-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 560px;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 56px 48px 0;
+  background:
+    radial-gradient(ellipse at 25% 10%, rgba(255, 255, 255, 0.85), transparent 60%),
+    linear-gradient(180deg, #f6efe2 0%, #efe6d4 55%, #e9dfcb 100%);
+  box-shadow: 0 12px 36px rgba(30, 50, 30, 0.08);
+}
+
+.bilwa-login-ornament-left {
+  justify-content: flex-start;
+}
+
+.bilwa-login-right h2 {
+  margin-top: 20px;
+  font-family: var(--bilwa-serif);
+  font-size: clamp(2.25rem, 3.4vw, 3rem);
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #0a1f10;
+}
+
+.bilwa-login-features {
+  list-style: none;
+  margin: 26px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  position: relative;
+  z-index: 2;
+}
+
+.bilwa-login-features li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 22ch;
+  font-size: clamp(1rem, 1.25vw, 1.125rem);
+  color: #16241a;
+}
+
+.bilwa-login-tick {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #d5e6c6;
+  display: grid;
+  place-items: center;
+}
+
+.bilwa-login-hero {
+  display: block;
+  flex: 1 1 0;
+  width: calc(100% + 96px);
+  max-width: none;
+  height: 0;
+  min-height: 240px;
+  margin: 28px -48px 0;
+  object-fit: cover;
+  object-position: 60% 70%;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22%);
+}
+
+.bilwa-login-mobile-links {
+  display: none;
+  gap: 14px;
+  margin-top: 18px;
+  font-size: 14px;
+}
+
+/* Large tablet / small laptop: keep split, tighten spacing */
+@media (max-width: 1200px) {
+  .bilwa-login-left {
+    padding: 24px 28px 20px;
+  }
+
+  .bilwa-login-card {
+    padding: 32px 30px 26px;
+  }
+
+  .bilwa-login-panel {
+    padding: 44px 32px 0;
+  }
+
+  .bilwa-login-hero {
+    width: calc(100% + 64px);
+    margin: 28px -32px 0;
+  }
+
+  .bilwa-login-code-slot {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Tablet: single column, wide centered card */
+@media (max-width: 960px) {
+  .bilwa-login-page {
+    grid-template-columns: 1fr;
+  }
+
+  .bilwa-login-left {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 24px 28px 28px;
+  }
+
+  .bilwa-login-main {
+    padding: 36px 0 24px;
+  }
+
+  .bilwa-login-right {
+    display: none;
+  }
+
+  .bilwa-login-card h1 {
+    font-size: 30px;
+  }
+
+  .bilwa-login-mobile-links {
+    display: flex;
+    justify-content: center;
+  }
+}
+
+/* Mobile */
+@media (max-width: 640px) {
+  .bilwa-login-left {
+    padding: 18px 16px 22px;
+  }
+
+  .bilwa-login-main {
+    align-items: flex-start;
+    padding: 28px 0 20px;
+  }
+
+  .bilwa-login-card {
+    max-width: none;
+    padding: 26px 18px 22px;
+    border-radius: 14px;
+  }
+
+  .bilwa-login-card h1 {
+    font-size: 26px;
+  }
+
+  .bilwa-login-field {
+    height: 46px;
+  }
+
+  .bilwa-login-field input {
+    font-size: 16px; /* avoids iOS zoom on focus */
+  }
+
+  .bilwa-login-code {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .bilwa-login-code-slot {
+    width: auto;
+    flex: 1;
+    max-width: 44px;
+    height: 44px;
+    font-size: 20px;
+  }
+
+  .bilwa-login-mfa-body {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .bilwa-login-mfa-key {
+    align-items: center;
+  }
+
+  .bilwa-login-btn {
+    height: 48px;
+    font-size: 16px;
+  }
+
+  .bilwa-login-secure {
+    font-size: 13px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .bilwa-login-left {
+    padding: 14px 12px 18px;
+  }
+
+  .bilwa-login-card {
+    padding: 22px 14px 18px;
+  }
+
+  .bilwa-login-card h1 {
+    font-size: 23px;
+  }
+
+  .bilwa-login-brand-name {
+    font-size: 20px;
+  }
+}

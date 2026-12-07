@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Add product · Product details – Bilva Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#10201a; --muted:#5b6660; --line:#d9dfdb; --green:#0f5a2c; --green-d:#0b4a22; --tint:#dff1da; --soft:#eaf5e6; --red:#d92d20; --amber:#9a5d05;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#fff;font-size:15px;line-height:1.4}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font-family:inherit}
+.app{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
+aside.sb{background:linear-gradient(180deg,#eef7ea 0%,#f4faf1 100%);padding:20px 12px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:10px;font-size:30px;font-weight:800;color:var(--green);letter-spacing:.01em;padding:0 0 28px 16px}
+.logo svg{width:32px;height:36px}
+nav a{display:flex;align-items:center;gap:16px;padding:0 14px;height:46px;margin-bottom:8px;border-radius:8px;font-size:17px;color:var(--ink);text-decoration:none;position:relative}
+nav a svg{width:24px;height:24px;stroke-width:1.5}
+nav a.on{background:#d3eccc;color:var(--green-d);font-weight:600}
+nav a.on::before{content:"";position:absolute;left:-2px;top:2px;bottom:2px;width:4px;border-radius:3px;background:var(--green)}
+.cp{margin-top:auto;font-size:14px;color:#3c4640;padding:0 6px 8px}
+.mainw{display:flex;flex-direction:column;min-width:0;min-height:100vh}
+main{padding:18px 22px 20px 36px;flex:1}
+.hd{display:flex;gap:22px;align-items:flex-start}
+.back{background:none;border:0;cursor:pointer;color:var(--ink);padding:6px 0 0;display:grid}
+.back svg{width:28px;height:28px;stroke-width:1.8}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:0;line-height:1.15;color:#0b261a}
+.sub{display:flex;align-items:center;gap:22px;margin-top:6px;font-size:21px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;background:var(--tint);color:var(--green);font-size:15px;font-weight:500;padding:7px 14px;border-radius:18px}
+.pill svg{width:18px;height:18px;stroke-width:2}
+.pill.warn{background:#fbeccb;color:var(--amber)}
+.steps{display:flex;align-items:center;margin:20px 0 22px 76px;max-width:1090px}
+.st{display:flex;align-items:center;gap:12px;font-size:18px;color:#3c4640;background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}
+.st .n{width:40px;height:40px;border-radius:50%;border:1.5px solid #a9b2ad;background:#fff;display:grid;place-items:center;font-size:17px}
+.st.done .n{background:#2e8b3d;border-color:#2e8b3d;color:#fff}
+.st.done .n svg{width:20px;height:20px;stroke-width:2.6}
+.st.on{color:var(--green);font-weight:700}
+.st.on .n{border:2px solid #4cae5b;background:var(--soft);color:var(--green);box-shadow:0 0 0 3px #d7eed2}
+.ln{height:1.5px;background:#c3cac6;flex:1;margin:0 12px;min-width:16px}
+.ln.g{background:#2e8b3d}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 382px;gap:24px;align-items:start}
+.sec h2{font-size:25px;font-weight:700;letter-spacing:-.01em;margin:0 0 12px;color:#0d3d1f}
+.sec+.sec{border-top:1px solid #dde3df;margin-top:26px;padding-top:22px}
+.sec{max-width:798px;padding-left:2px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px 44px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px 38px}
+.g4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:16px 34px}
+.f{min-width:0}
+label,.lab{display:block;font-size:16px;font-weight:600;margin-bottom:8px}
+.in{width:100%;height:40px;border:1.5px solid #cfd6d2;border-radius:6px;padding:0 15px;font:17px Inter,sans-serif;color:var(--ink);background:#fff;outline:0}
+.in::placeholder{color:#58645d}
+.in:focus{border-color:var(--green);box-shadow:0 0 0 3px #cfe6c8}
+.in[disabled]{background:#eceeed;color:#3c4640;cursor:not-allowed}
+.bad .in{border-color:var(--red)}
+.err{display:none;color:var(--red);font-size:12.5px;margin-top:5px}
+.bad .err{display:block}
+.help{font-size:14px;color:#4a564f;margin:8px 0 0}
+.lock{position:relative}
+.lock svg{position:absolute;right:14px;top:10px;width:20px;height:20px;color:#6b756f}
+.ddw{position:relative}
+.sel{display:flex;align-items:center;justify-content:space-between;text-align:left;cursor:pointer}
+.sel svg{width:19px;height:19px;stroke-width:2}
+.menu{position:absolute;top:calc(100% + 6px);left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:6px;z-index:10}
+.menu[hidden]{display:none}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 12px;border-radius:5px;font:16px Inter,sans-serif;cursor:pointer;color:var(--ink)}
+.menu button:hover{background:#f1f4f2}
+.menu button[aria-selected=true]{background:var(--soft);color:var(--green);font-weight:600}
+.tg{display:flex;align-items:center;gap:14px;height:40px}
+.sw{width:54px;height:32px;border-radius:16px;background:#b5bdb8;border:0;position:relative;cursor:pointer;padding:0;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw[aria-checked=true]{background:var(--green)}
+.sw[aria-checked=true]::after{transform:translateX(22px)}
+.tg span{font-size:17px}
+.sw:focus-visible,.btn:focus-visible,.st:focus-visible,.sel:focus-visible,.back:focus-visible,.menu button:focus-visible{outline:3px solid #7bc58f;outline-offset:2px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 20px 20px;box-shadow:0 1px 3px rgba(0,0,0,.05);position:sticky;top:16px;margin-top:6px}
+.ch{display:flex;gap:20px;align-items:center;padding-bottom:20px;border-bottom:1px solid #e3e8e5}
+.ci{width:117px;height:114px;border-radius:8px;overflow:hidden;background:#f1f3f2;flex:none}
+.ci svg{width:100%;height:100%;display:block}
+.ct{font-size:24px;font-weight:700;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere}
+.cs{font-size:17px;color:#4a564f;margin-top:7px}
+.cl{list-style:none;margin:0;padding:18px 0 20px;display:grid;gap:14px;border-bottom:1px solid #e3e8e5}
+.cl li{display:flex;gap:14px;align-items:center;font-size:18px}
+.ck{width:28px;height:28px;border-radius:50%;background:#d5ecd0;color:var(--green);display:grid;place-items:center;flex:none}
+.ck svg{width:16px;height:16px;stroke-width:2.6}
+.ck.no{background:#e4e8e5;color:#8a948e}
+.cl li.no{color:#6b756f}
+.note{display:flex;gap:16px;align-items:center;background:var(--tint);border-radius:8px;padding:14px 16px;margin-top:20px;font-size:18px;line-height:1.4}
+.note svg{width:30px;height:30px;color:var(--green);stroke-width:1.5}
+.bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #e1e6e3;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px 16px 28px;flex-wrap:wrap;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:5}
+.btn{height:48px;border-radius:8px;font:600 18px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;gap:12px;padding:0 26px;border:1.5px solid #d3d9d5;background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.btn svg{width:22px;height:22px;stroke-width:2}
+.btn.back2{font-weight:500;padding:0 28px}
+.btn.p{background:var(--green-d);color:#fff;border-color:var(--green-d);box-shadow:none;padding:0 26px}
+.btn.p:hover{background:#083a1a}
+.acts{display:flex;gap:18px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#10201a;color:#fff;padding:11px 18px;border-radius:8px;font-size:14px;z-index:30;max-width:90vw}
+.toast[hidden]{display:none}
+@media(max-width:1180px){.layout{grid-template-columns:1fr}.card{position:static;max-width:798px;order:-1}.steps{margin-left:0;overflow-x:auto}}
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}aside.sb{display:none}
+  main{padding:16px}h1{font-size:26px}.sub{font-size:17px;gap:12px}
+  .g2,.g3{grid-template-columns:1fr}.g4{grid-template-columns:1fr 1fr}
+  .btn{height:44px;font-size:15px;padding:0 16px}
+  .st span.t{display:none}.st.on span.t{display:inline}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="cr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6efe0"/><stop offset="1" stop-color="#d9c8a4"/></linearGradient>
+<radialGradient id="gold" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".55" stop-color="#e2ae2c"/><stop offset="1" stop-color="#a8730c"/></radialGradient>
+<symbol id="a-gcoin" viewBox="0 0 117 114"><rect width="117" height="114" fill="url(#cr)"/><ellipse cx="60" cy="104" rx="42" ry="6" fill="#000" opacity=".12"/><circle cx="58" cy="57" r="48" fill="url(#gold)"/><circle cx="58" cy="57" r="42" fill="none" stroke="#f9dd85" stroke-width="2"/><circle cx="58" cy="57" r="37" fill="none" stroke="#a8730c" stroke-width="1" stroke-dasharray="2 2.500"/><circle cx="58" cy="31" r="7" fill="#b9810f"/><path d="M43 47c3-6 29-6 32 0l4 20H39z" fill="#c18a14"/><path d="M33 73c9-7 17-2 25 4 8-6 16-11 25-4-7 11-19 12-25 10-6 2-18 1-25-10z" fill="#b9810f"/><path d="M40 84c7 5 12 5 18 3 6 2 11 2 18-3" stroke="#f9dd85" stroke-width="1.500" fill="none"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><path d="M12 3l8 4.200v9.600L12 21l-8-4.200V7.200zM4 7.200l8 4.300 8-4.300M12 11.500V21"/></symbol>
+<symbol id="tag" viewBox="0 0 24 24"><path d="M3.500 12.500V4.500h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.200"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="M12 4l9 4.500-9 4.500-9-4.500zM3 12.500l9 4.500 9-4.500M3 16.500l9 4.500 9-4.500"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.200"/><path d="M3 19.500c0-3.300 2.700-5.500 6-5.500s6 2.200 6 5.500M16 5.300a3 3 0 010 5.600M18 14.500c2 .6 3.300 2.300 3.300 5"/></symbol>
+<symbol id="mega" viewBox="0 0 24 24"><path d="M3.500 10v4l9 3V7zM12.500 7l7-3v16l-7-3M6 14.500l1.500 5h3L9.500 16"/></symbol>
+<symbol id="bars" viewBox="0 0 24 24"><path d="M5 20v-8M10 20V5M15 20v-6M20 20V9"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.500l1.600 2.300 2.700-.6.800 2.700 2.600 1-.6 2.700L21 12l-1.900 1.900.6 2.700-2.600 1-.8 2.700-2.700-.6L12 21.500l-1.600-2.300-2.700.6-.8-2.700-2.600-1 .6-2.700L3 12l1.900-1.900-.6-2.700 2.600-1 .8-2.700 2.700.6z"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+<symbol id="cc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><path d="M8 12.500l3 3 5-6"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><path d="M12 11v6M12 7.500v.5"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V8a4 4 0 018 0v2.500"/></symbol>
+<symbol id="arrl" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></symbol>
+<symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside class="sb">
+    <div class="logo"><svg viewBox="0 0 40 44" aria-hidden="true"><path d="M30 4C14 6 6 16 8 30c12 0 24-8 22-26z" fill="#3f9a3f"/><path d="M8 40C10 28 16 18 28 8" stroke="#fff" stroke-width="1.800" fill="none"/></svg>BILVA</div>
+    <nav>
+      <a href="#"><svg class="i"><use href="#grid"/></svg>Dashboard</a>
+      <a href="#"><svg class="i"><use href="#box"/></svg>Orders</a>
+      <a href="#" class="on"><svg class="i"><use href="#tag"/></svg>Products</a>
+      <a href="#"><svg class="i"><use href="#layers"/></svg>Inventory</a>
+      <a href="#"><svg class="i"><use href="#users"/></svg>Customers</a>
+      <a href="#"><svg class="i"><use href="#mega"/></svg>Marketing</a>
+      <a href="#"><svg class="i"><use href="#bars"/></svg>Reports</a>
+      <a href="#"><svg class="i"><use href="#gear"/></svg>Settings</a>
+    </nav>
+    <div class="cp">© 2026 Bilva Admin</div>
+  </aside>
+
+  <div class="mainw">
+    <main>
+      <div class="hd">
+        <button class="back" type="button" id="back1" aria-label="Back to basic information"><svg class="i"><use href="#arrl"/></svg></button>
+        <div>
+          <h1>Add gold or silver product</h1>
+          <div class="sub"><span>Lakshmi Gold Coin · BLW-GC-005</span><span class="pill" id="pill"><svg class="i"><use href="#cc"/></svg><span id="pt">Draft saved</span></span></div>
+        </div>
+      </div>
+
+      <div class="steps">
+        <button class="st done" type="button" id="s1"><span class="n"><svg class="i"><use href="#check"/></svg></span><span class="t">1. Basic information</span></button><span class="ln g"></span>
+        <button class="st on" type="button" aria-current="step"><span class="n">2</span><span class="t">2. Product details</span></button><span class="ln"></span>
+        <button class="st" type="button" data-step="Pricing"><span class="n">3</span><span class="t">3. Pricing</span></button><span class="ln"></span>
+        <button class="st" type="button" data-step="Photos &amp; publish"><span class="n">4</span><span class="t">4. Photos &amp; publish</span></button>
+      </div>
+
+      <div class="layout">
+        <div>
+          <section class="sec">
+            <h2>Metal &amp; design</h2>
+            <div class="g2">
+              <div class="f"><span class="lab">Metal</span><div class="lock"><input class="in" value="Gold" disabled aria-label="Metal (set in step 1)"><svg class="i"><use href="#lock"/></svg></div></div>
+              <div class="f"><span class="lab" id="l-purity">Purity</span><div class="ddw" data-dd="purity"><button class="in sel" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l-purity"><span class="v"></span><svg class="i"><use href="#chev"/></svg></button><div class="menu" role="listbox" hidden></div></div></div>
+              <div class="f" id="f-nw"><label for="nw">Net metal weight</label><input class="in" id="nw" value="5.000 g" inputmode="decimal" autocomplete="off"><div class="err">Enter a weight greater than 0.</div></div>
+              <div class="f"><span class="lab" id="l-finish">Finish</span><div class="ddw" data-dd="finish"><button class="in sel" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l-finish"><span class="v"></span><svg class="i"><use href="#chev"/></svg></button><div class="menu" role="listbox" hidden></div></div></div>
+              <div class="f"><span class="lab" id="l-design">Design</span><div class="ddw" data-dd="design"><button class="in sel" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l-design"><span class="v"></span><svg class="i"><use href="#chev"/></svg></button><div class="menu" role="listbox" hidden></div></div></div>
+              <div class="f"><span class="lab" id="l-shape">Shape</span><div class="ddw" data-dd="shape"><button class="in sel" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="l-shape"><span class="v"></span><svg class="i"><use href="#chev"/></svg></button><div class="menu" role="listbox" hidden></div></div></div>
+            </div>
+            <div class="f" style="margin-top:16px"><label for="hall">Hallmark / assay reference</label><input class="in" id="hall" placeholder="Enter certificate ID" autocomplete="off"><p class="help">Actual verification details are added with photos in Step 4.</p></div>
+          </section>
+
+          <section class="sec">
+            <h2>Inventory</h2>
+            <div class="g3">
+              <div class="f" id="f-qty"><label for="qty">Available quantity</label><input class="in" id="qty" value="50" inputmode="numeric" autocomplete="off"><div class="err">Enter a whole number, 0 or more.</div></div>
+              <div class="f" id="f-low"><label for="low">Low-stock alert at</label><input class="in" id="low" value="10" inputmode="numeric" autocomplete="off"><div class="err">Enter a whole number, 0 or more.</div></div>
+              <div class="f"><span class="lab" id="l-av">Product availability</span><div class="tg"><button class="sw" type="button" role="switch" aria-checked="true" id="sw" aria-labelledby="l-av"></button><span id="swt">In stock</span></div></div>
+            </div>
+          </section>
+
+          <section class="sec">
+            <h2>Packed shipment</h2>
+            <div class="g4">
+              <div class="f" id="f-pw"><label for="pw">Packed weight</label><input class="in" id="pw" value="25 g" inputmode="decimal" autocomplete="off"><div class="err" id="pwe">Enter a weight greater than 0.</div></div>
+              <div class="f" id="f-l"><label for="dl">Length</label><input class="in" id="dl" value="6.0 cm" inputmode="decimal" autocomplete="off"><div class="err">Enter a size.</div></div>
+              <div class="f" id="f-w"><label for="dw">Width</label><input class="in" id="dw" value="6.0 cm" inputmode="decimal" autocomplete="off"><div class="err">Enter a size.</div></div>
+              <div class="f" id="f-h"><label for="dh">Height</label><input class="in" id="dh" value="1.5 cm" inputmode="decimal" autocomplete="off"><div class="err">Enter a size.</div></div>
+            </div>
+            <p class="help">Packed weight includes case and protective materials; it is different from net metal weight.</p>
+          </section>
+        </div>
+
+        <section class="card" aria-label="Product summary">
+          <div class="ch">
+            <div class="ci"><svg aria-hidden="true"><use href="#a-gcoin"/></svg></div>
+            <div><div class="ct">Lakshmi Gold Coin</div><div class="cs">BLW-GC-005</div></div>
+          </div>
+          <ul class="cl">
+            <li id="c1"><span class="ck"><svg class="i"><use href="#check"/></svg></span><span class="tx"></span></li>
+            <li id="c2"><span class="ck"><svg class="i"><use href="#check"/></svg></span><span class="tx"></span></li>
+            <li id="c3"><span class="ck"><svg class="i"><use href="#check"/></svg></span><span class="tx"></span></li>
+            <li id="c4"><span class="ck"><svg class="i"><use href="#check"/></svg></span><span class="tx"></span></li>
+          </ul>
+          <div class="note"><svg class="i"><use href="#info"/></svg><span>Certification and product photos come in Step 4.</span></div>
+        </section>
+      </div>
+    </main>
+
+    <div class="bar">
+      <button class="btn back2" type="button" id="back2"><svg class="i"><use href="#arrl"/></svg>Back</button>
+      <div class="acts">
+        <button class="btn" type="button" id="save">Save draft</button>
+        <button class="btn p" type="button" id="cont">Continue to pricing<svg class="i"><use href="#arr"/></svg></button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var OPT={purity:['24K (999)','22K (916)','18K (750)'],finish:['Proof-like','Matte','Mirror','Antique'],design:['Lakshmi','Ganesh','Om','Plain'],shape:['Round','Square','Oval','Bar']};
+var S={purity:'24K (999)',finish:'Proof-like',design:'Lakshmi',shape:'Round'};
+var tt;function toast(m){var t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(function(){t.hidden=true},2800)}
+function num(id){var v=parseFloat(String($(id).value).replace(/[^0-9.]/g,''));return isNaN(v)?null:v}
+function trim(n,d){return n.toFixed(d).replace(/\.?0+$/,'')}
+function state(saved){
+ var p=$('#pill');p.classList.toggle('warn',!saved);
+ $('#pt').textContent=saved?'Draft saved':'Unsaved changes';
+ p.querySelector('use').setAttribute('href',saved?'#cc':'#info');
+}
+function summary(){
+ var pur=S.purity.split(' ')[0],nw=num('#nw'),q=parseInt($('#qty').value,10),pw=num('#pw');
+ var rows=[[pur+' purity',true],[nw>0?trim(nw,3)+' g metal weight':'Add metal weight',nw>0],[!isNaN(q)&&q>=0?q+' available':'Add quantity',!isNaN(q)&&q>=0],[pw>0?trim(pw,2)+' g packed weight':'Add packed weight',pw>0]];
+ rows.forEach(function(r,i){var li=$('#c'+(i+1));li.classList.toggle('no',!r[1]);li.querySelector('.ck').classList.toggle('no',!r[1]);li.querySelector('.tx').textContent=r[0]});
+}
+function dirty(){state(false);summary()}
+function labels(){
+ document.querySelectorAll('.ddw[data-dd]').forEach(function(w){
+  var k=w.dataset.dd;w.querySelector('.v').textContent=S[k];
+  w.querySelector('.menu').innerHTML=OPT[k].map(function(v){return '<button type="button" role="option" aria-selected="'+(v===S[k])+'" data-v="'+v+'">'+v+'</button>'}).join('');
+ });
+}
+function closeMenus(){document.querySelectorAll('.menu').forEach(function(m){m.hidden=true;m.previousElementSibling.setAttribute('aria-expanded','false')})}
+document.querySelectorAll('.ddw[data-dd]').forEach(function(w){
+ var k=w.dataset.dd,b=w.querySelector('button'),m=w.querySelector('.menu');
+ b.addEventListener('click',function(e){e.stopPropagation();var open=m.hidden;closeMenus();m.hidden=!open;b.setAttribute('aria-expanded',String(open))});
+ m.addEventListener('click',function(e){var t=e.target.closest('button');if(!t)return;S[k]=t.dataset.v;closeMenus();labels();dirty()});
+});
+document.addEventListener('click',closeMenus);
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenus()});
+
+var FMT={'#nw':function(n){return n.toFixed(3)+' g'},'#pw':function(n){return trim(n,2)+' g'},'#dl':function(n){return n.toFixed(1)+' cm'},'#dw':function(n){return n.toFixed(1)+' cm'},'#dh':function(n){return n.toFixed(1)+' cm'}};
+Object.keys(FMT).forEach(function(id){
+ var el=$(id);
+ el.addEventListener('input',function(){this.closest('.f').classList.remove('bad');dirty()});
+ el.addEventListener('blur',function(){var n=num(id);if(n!==null&&n>0)this.value=FMT[id](n);summary()});
+});
+['#qty','#low'].forEach(function(id){$(id).addEventListener('input',function(){this.closest('.f').classList.remove('bad');this.value=this.value.replace(/[^0-9]/g,'');dirty()})});
+$('#hall').addEventListener('input',dirty);
+$('#sw').addEventListener('click',function(){var on=this.getAttribute('aria-checked')!=='true';this.setAttribute('aria-checked',String(on));$('#swt').textContent=on?'In stock':'Out of stock';dirty()});
+
+$('#save').addEventListener('click',function(){state(true);toast('Draft saved')});
+['#back1','#back2','#s1'].forEach(function(id){$(id).addEventListener('click',function(){toast('Demo: this would go back to Basic information')})});
+document.querySelectorAll('[data-step]').forEach(function(b){b.addEventListener('click',function(){toast('Complete Product details to open '+b.dataset.step)})});
+$('#cont').addEventListener('click',function(){
+ var bad=[],nw=num('#nw'),pw=num('#pw');
+ function chk(id,fid,ok){var f=$(fid);f.classList.toggle('bad',!ok);if(!ok)bad.push(id)}
+ chk('#nw','#f-nw',nw>0);
+ chk('#qty','#f-qty',/^\d+$/.test($('#qty').value));
+ chk('#low','#f-low',/^\d+$/.test($('#low').value));
+ chk('#pw','#f-pw',pw>0);
+ chk('#dl','#f-l',num('#dl')>0);chk('#dw','#f-w',num('#dw')>0);chk('#dh','#f-h',num('#dh')>0);
+ $('#pwe').textContent='Enter a weight greater than 0.';
+ if(!bad.length&&pw<nw){$('#f-pw').classList.add('bad');$('#pwe').textContent='Packed weight should be at least the net metal weight.';bad.push('#pw')}
+ if(bad.length){$(bad[0]).focus();toast('Please fix the highlighted fields');return}
+ state(true);toast('Saved · continuing to Pricing (demo)');
+});
+labels();summary();
+})();
+</script>
+</body>
+</html>

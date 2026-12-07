@@ -1,0 +1,95 @@
+LANDING PAGE / HOME PAGE IMAGE SIZE GUIDE (APP DISPLAY SIZE)
+
+1) Position: Header mega menu -> Gold & Silver -> Featured card on right
+   Size: 440 x 206 px
+
+2) Position: Header mega menu -> Rudraksh -> Featured card on right
+   Size: 440 x 206 px
+
+3) Position: Header mega menu -> Gemstones -> Featured card on right
+   Size: 440 x 206 px
+
+4) Position: Header mega menu -> Gifting -> Featured card on right
+   Size: 440 x 206 px
+
+5) Position: Home page -> Hero slider -> Slide 1 background
+   Size: 1366 x 658 px
+
+6) Position: Home page -> Hero slider -> Slide 2 background
+   Size: 1366 x 658 px
+
+7) Position: Home page -> Hero slider -> Slide 3 background
+   Size: 1366 x 658 px
+
+8) Position: Home page -> Explore our collections -> Card 1 -> Gold coins & bars
+   Size: 562 x 512 px
+
+9) Position: Home page -> Explore our collections -> Card 2 -> Silver coins & bars
+   Size: 407 x 267 px
+
+10) Position: Home page -> Explore our collections -> Card 3 -> Rudraksh
+    Size: 310 x 267 px
+
+11) Position: Home page -> Explore our collections -> Card 4 -> Gemstones
+    Size: 285 x 235 px
+
+12) Position: Home page -> Explore our collections -> Card 5 -> Premium gifting
+    Size: 432 x 463 px
+
+13) Position: Home page -> Explore our collections -> Card 6 -> Corporate gifting
+    Size: 857 x 218 px
+
+14) Position: Home page -> Best sellers -> Product card 1 -> Heritage Gold Coin
+    Size: 300 x 312 px
+
+15) Position: Home page -> Best sellers -> Product card 2 -> Silver Keepsake Coin
+    Size: 300 x 312 px
+
+16) Position: Home page -> Best sellers -> Product card 3 -> Bilva Gold Bar
+    Size: 300 x 312 px
+
+17) Position: Home page -> Best sellers -> Product card 4 -> Rudraksh Bracelet
+    Size: 300 x 312 px
+
+18) Position: Home page -> Signature collection -> Left large feature card
+    Size: 621 x 620 px
+
+19) Position: Home page -> Signature collection -> Right stack -> Card 1
+    Size: 273 x 193 px
+
+20) Position: Home page -> Signature collection -> Right stack -> Card 2
+    Size: 273 x 193 px
+
+21) Position: Home page -> Signature collection -> Right stack -> Card 3
+    Size: 273 x 193 px
+
+22) Position: Home page -> A legacy of trust -> Left workshop image
+    Size: 611 x 519 px
+
+23) Position: Home page -> Small denominations -> Desktop full backdrop
+    Size: 1270 x 760 px
+
+24) Position: Home page -> Gifting -> Main hero image -> Weddings tab
+    Size: 1270 x 529 px
+
+25) Position: Home page -> Gifting -> Main hero image -> Festivals tab
+    Size: 1270 x 529 px
+
+26) Position: Home page -> Gifting -> Main hero image -> Milestones tab
+    Size: 1270 x 529 px
+
+27) Position: Home page -> Gifting -> Main hero image -> Blessings tab
+    Size: 1270 x 529 px
+
+28) Position: Home page -> Gifting -> Main hero image -> Corporate tab
+    Size: 1270 x 529 px
+
+29) Position: Home page -> How it works -> Product showcase card image
+    Size: 284 x 423 px
+
+30) Position: Home page -> Confidence is in the details -> Main feature image
+    Size: 729 x 367 px
+
+31) Position: Footer -> Pre-footer CTA -> Right visual image
+    Size: 500 x 276 px
+

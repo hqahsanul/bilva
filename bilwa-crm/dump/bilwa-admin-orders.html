@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bilva Admin – Orders</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#0f5a22;--gd:#0b3d17;--g2:#2f9e44;--bd:#e3e7e0;--tx:#1b2320;--bg:#fbfaf6;--amb:#e8890c;--red:#d6282b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;font-weight:500;font-size:14px;color:var(--tx);background:var(--bg);display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+.ic{display:inline-flex;vertical-align:middle;flex:none}
+.ic svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+a{color:var(--g);text-decoration:none;font-weight:700}
+/* sidebar */
+.side{background:#fff;border-right:1px solid var(--bd);padding:14px 8px;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--g)}
+.logo b{font-size:23px;letter-spacing:.04em;color:var(--gd);font-weight:800}
+.logo sup{font-size:8px;margin-left:-6px}
+.sub{font-size:11px;line-height:1.5;padding:12px 12px 14px;margin:2px 0 6px;border-bottom:1px solid var(--bd);font-weight:600}
+.nav a{display:flex;align-items:center;gap:14px;padding:0 14px;height:42px;border-radius:6px;color:#1c2420;font-weight:600;font-size:14px}
+.nav a.on{background:var(--g);color:#fff;font-weight:700}
+.nav a.sm{font-size:13px}
+/* top */
+.top{display:flex;align-items:center;gap:16px;padding:10px 22px;border-bottom:1px solid var(--bd);background:#fff}
+.search{flex:1;max-width:760px;height:34px;border:1px solid #cfd6d0;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#f8f8f6;color:#5a6560;font-weight:500}
+.search kbd{margin-left:auto;font:inherit;font-size:12px;border:1px solid #ccd;border-radius:4px;padding:1px 7px;background:#fff}
+.sp{flex:1}
+.bell{position:relative;margin-right:4px}
+.bell i{position:absolute;top:-8px;right:-8px;background:#e11;color:#fff;font:700 9px Inter;font-style:normal;width:15px;height:15px;border-radius:50%;display:grid;place-items:center}
+.vsep{width:1px;height:26px;background:var(--bd);margin:0 8px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center}
+.user{display:flex;align-items:center;gap:12px;font-weight:700}
+/* content */
+.main{padding:16px 14px 0 19px;display:flex;flex-direction:column;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:flex-start}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:14px;line-height:1.2}
+.demo{font-size:12px;font-weight:800;color:var(--gd);background:#dff0d4;padding:3px 9px;border-radius:5px;letter-spacing:0}
+.lead{margin-top:2px;font-size:15px;font-weight:500;color:#2b332f}
+.btns{display:flex;gap:14px;margin-top:6px}
+.btn{height:38px;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 20px;font-size:15px;font-weight:700;border:1px solid #cfd6d0;background:#fff;color:var(--tx);cursor:pointer;font-family:inherit}
+.btn.pr{background:var(--g);border-color:var(--g);color:#fff;box-shadow:0 2px 6px rgba(15,90,34,.25)}
+.card{background:#fff;border:1px solid var(--bd);border-radius:10px;box-shadow:0 1px 4px rgba(30,50,30,.06)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
+.stat{height:88px;display:flex;align-items:center;gap:18px;padding:0 20px;color:var(--g)}
+.stat small{display:block;font-size:15px;font-weight:600;color:#2b332f}
+.stat b{display:block;font-size:32px;font-weight:800;color:var(--tx);line-height:1.1;margin-top:2px}
+.filters{margin-top:24px;padding:20px 12px;display:flex;align-items:center;gap:14px}
+.fs{flex:1.9;height:36px;border:1px solid #cfd6d0;border-radius:8px;background:#f4f5f2;display:flex;align-items:center;gap:12px;padding:0 14px;color:#444;font-size:14px}
+.sel{height:36px;border:1px solid #cfd6d0;border-radius:8px;background:#fff;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:13.5px;font-weight:600;white-space:nowrap}
+.sel .ic:last-child{margin-left:6px}
+.reset{text-decoration:underline;font-size:14px;padding:0 6px}
+.tbl{margin-top:30px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{background:#f2f3f0;text-align:left;font-size:15px;font-weight:700;line-height:1.3;padding:12px 10px;height:64px}
+th small{font-weight:500;font-size:13.5px;color:#333}
+td{padding:10px;height:70px;border-bottom:1px solid #eceee9;font-size:14.5px;line-height:1.5}
+tr:last-child td{border-bottom:0}
+td b{font-size:16px;font-weight:700;display:block}
+td .d{color:#33403a;font-weight:500}
+td.tot{font-size:17px;font-weight:800}
+.cb{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:2px solid #555;border-radius:4px;background:#fff;cursor:pointer;display:block;margin-left:6px}
+.cb:checked{background:var(--g);border-color:var(--g)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:7px;font-size:14.5px;font-weight:600;min-width:72px}
+.pill:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.pill.ok{background:#e3f1d9;color:#1b7f2c}.pill.warn{background:#fdecd6;color:#d9770a}.pill.bad{background:#fbe0e0;color:#d12c2c}
+.pill.ok,.pill.warn,.pill.bad{color:var(--tx)}
+.pill.ok:before{background:#1f9d34}.pill.warn:before{background:#f08c0a}.pill.bad:before{background:#e3342f}
+.view{display:inline-flex;align-items:center;gap:10px;font-size:15px}
+.pg{display:flex;align-items:center;justify-content:space-between;margin-top:24px;font-size:15px;font-weight:500;color:#2b332f}
+.pg .r{display:flex;align-items:center;gap:12px}
+.pgb{min-width:34px;height:34px;border:1px solid #cfd6d0;border-radius:7px;background:#fff;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--tx);padding:0 6px;cursor:pointer;font-family:inherit}
+.pgb.on{background:var(--g);border-color:var(--g);color:#fff;font-weight:700}
+.pgb.pp{min-width:124px;margin-right:30px;display:flex;gap:14px;justify-content:center}
+.how{margin-top:26px;padding:0 18px;height:102px;display:flex;align-items:center;gap:0;position:relative;overflow:hidden;border:1px solid #d9e8cc;background:linear-gradient(90deg,#eef6e6,#e6f2dc 60%,#dbecce)}
+.how:after{content:"";position:absolute;right:-40px;bottom:-60px;width:260px;height:110px;background:radial-gradient(ellipse at 70% 60%,rgba(160,205,130,.55),transparent 70%);pointer-events:none}
+.how .t{display:flex;align-items:center;gap:16px;font-size:18px;font-weight:800;color:var(--gd);line-height:1.3;padding-right:20px;border-right:1px solid #cfdcc4;height:56px;margin-right:0;flex:none;width:200px;color:var(--g)}
+.how .t span{color:var(--gd)}
+.stp{display:flex;gap:12px;align-items:flex-start;padding:0 18px;border-right:1px solid #cfdcc4;height:56px;flex:1;position:relative;z-index:1}
+.stp:last-child{border-right:0}
+.stp i{font-style:normal;flex:none;width:28px;height:28px;border-radius:50%;background:#cfe5bd;color:var(--gd);display:grid;place-items:center;font-weight:800;font-size:14px;margin-top:4px}
+.stp b{display:block;font-size:15px;font-weight:700;margin-top:2px}
+.stp p{font-size:12.5px;line-height:1.5;color:#2b332f;font-weight:500;margin-top:2px}
+.note{display:flex;align-items:center;gap:10px;margin:22px 4px 0;color:#2b332f;font-size:13.5px;font-weight:500}
+.foot{margin-top:34px;border-top:1px solid var(--bd);padding:14px 5px 18px;display:flex;justify-content:space-between;color:#3d4642;font-size:13px}
+.foot span{margin-left:20px}
+@media (max-width:1100px){body{grid-template-columns:1fr}.side{display:none}.stats{grid-template-columns:1fr 1fr}.filters{flex-wrap:wrap}.tbl{overflow-x:auto}table{min-width:900px}.how{flex-wrap:wrap;height:auto;padding:16px}.pg{flex-wrap:wrap;gap:12px}}
+</style>
+</head>
+<body>
+<aside class="side">
+  <div class="logo"><i class="ic" data-i="leaf" data-s="30"></i><b>BILVA</b><sup>®</sup></div>
+  <div class="sub">BILVA ECOMMERCE ADMIN<br>BLW-S089</div>
+  <nav class="nav">
+    <a href="#"><i class="ic" data-i="home" data-s="19"></i>Dashboard</a>
+    <a class="on" href="#"><i class="ic" data-i="cart" data-s="19"></i>Orders</a>
+    <a href="#"><i class="ic" data-i="box" data-s="19"></i>Products</a>
+    <a href="#"><i class="ic" data-i="layers" data-s="19"></i>Inventory</a>
+    <a href="#"><i class="ic" data-i="tag" data-s="19"></i>Categories</a>
+    <a href="#"><i class="ic" data-i="cert" data-s="19"></i>Certificates</a>
+    <a href="#"><i class="ic" data-i="bars" data-s="19"></i>Metal Rates</a>
+    <a href="#"><i class="ic" data-i="price" data-s="19"></i>Pricing</a>
+    <a href="#"><i class="ic" data-i="users" data-s="19"></i>Customers</a>
+    <a class="sm" href="#"><i class="ic" data-i="bldg" data-s="19"></i>Corporate Enquiries</a>
+    <a href="#"><i class="ic" data-i="gear" data-s="19"></i>Settings</a>
+  </nav>
+</aside>
+
+<div>
+  <div class="top">
+    <div class="search"><i class="ic" data-i="search" data-s="18"></i>Search orders, customers, products, or order # ...<kbd>⌘ K</kbd></div>
+    <div class="sp"></div>
+    <div class="bell"><i class="ic" data-i="bell" data-s="22"></i><i>3</i></div>
+    <div class="vsep"></div>
+    <div class="user"><div class="av"><i class="ic" data-i="user" data-s="16"></i></div>Admin<i class="ic" data-i="chev" data-s="16"></i></div>
+  </div>
+
+  <div class="main">
+    <div class="head">
+      <div>
+        <h1>Orders <span class="demo">DEMO DATA</span></h1>
+        <p class="lead">Find, review and manage customer orders.</p>
+      </div>
+      <div class="btns">
+        <button class="btn"><i class="ic" data-i="dl" data-s="20"></i>Export orders</button>
+        <button class="btn pr"><i class="ic" data-i="plus" data-s="20"></i>Create order</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="card stat"><i class="ic" data-i="cart" data-s="30"></i><div><small>All orders</small><b>248</b></div></div>
+      <div class="card stat"><i class="ic" data-i="alert" data-s="30"></i><div><small>Needs action</small><b>12</b></div></div>
+      <div class="card stat"><i class="ic" data-i="box" data-s="30"></i><div><small>Ready to ship</small><b>7</b></div></div>
+      <div class="card stat"><i class="ic" data-i="check" data-s="30"></i><div><small>Completed</small><b>229</b></div></div>
+    </div>
+
+    <div class="card filters">
+      <div class="fs"><i class="ic" data-i="search" data-s="19"></i>Search order number, customer name, phone</div>
+      <div class="sel">Order status<i class="ic" data-i="chev" data-s="16"></i></div>
+      <div class="sel">Payment status<i class="ic" data-i="chev" data-s="16"></i></div>
+      <div class="sel"><i class="ic" data-i="cal" data-s="18"></i>Date range<i class="ic" data-i="chev" data-s="16"></i></div>
+      <div class="sel">More filters<i class="ic" data-i="chev" data-s="16"></i></div>
+      <a class="reset" href="#">Reset</a>
+    </div>
+
+    <div class="card tbl">
+      <table>
+        <thead><tr>
+          <th style="width:44px"><input class="cb" type="checkbox" aria-label="Select all"></th>
+          <th>Order #<br>Date</th><th>Customer /<br>Phone</th><th>Items<br><small>(Category)</small></th>
+          <th>Total<br><small>(₹)</small></th><th>Payment</th><th>Fulfilment</th><th>Action</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <div class="pg">
+      <span>Showing 1–8 of 248 orders</span>
+      <div class="r">
+        <button class="pgb pp">25 per page <i class="ic" data-i="chev" data-s="16"></i></button>
+        <button class="pgb"><i class="ic" data-i="cl" data-s="16"></i></button>
+        <button class="pgb on">1</button><button class="pgb">2</button><button class="pgb">3</button><button class="pgb">4</button><button class="pgb">5</button>
+        <span style="padding:0 6px">···</span><button class="pgb">31</button>
+        <button class="pgb"><i class="ic" data-i="cr" data-s="16"></i></button>
+      </div>
+    </div>
+
+    <div class="how card">
+      <div class="t"><i class="ic" data-i="book" data-s="32"></i><span>How to process orders</span></div>
+      <div class="stp"><i>1</i><div><b>Open order</b><p>Click “View” to see order details.</p></div></div>
+      <div class="stp"><i>2</i><div><b>Confirm payment</b><p>Verify or update payment status.</p></div></div>
+      <div class="stp"><i>3</i><div><b>Prepare shipment</b><p>Pack the items and mark as “Shipped”.</p></div></div>
+    </div>
+
+    <div class="note"><i class="ic" data-i="shield" data-s="18"></i>Changes are recorded in order history.</div>
+
+    <div class="foot"><div>© 2026 Bilva &nbsp;·&nbsp; Admin workspace</div><div><a href="#" style="color:inherit;font-weight:500">Help</a><span>·</span><a href="#" style="color:inherit;font-weight:500;margin-left:18px">Privacy</a><span>·</span><span style="margin-left:18px">Version 1.0</span></div></div>
+  </div>
+</div>
+
+<script>
+const P={
+home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+cart:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 7H6"/>',
+box:'<path d="M12 2.5 3.5 7v10l8.5 4.5 8.5-4.5V7z"/><path d="m3.5 7 8.5 4.5L20.5 7M12 11.5v10"/>',
+layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/>',
+tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
+cert:'<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/>',
+bars:'<path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/>',
+price:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.8"/><path d="M17 14c2.7 0 4.5 1.8 4.5 4.5"/>',
+bldg:'<rect x="5" y="3" width="11" height="18"/><path d="M16 9h3v12h-3M8 7h2M8 11h2M8 15h2"/>',
+gear:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.8 1.8M17.2 17.2 19 19M5 19l1.8-1.8M17.2 6.8 19 5"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+chev:'<path d="m6 9 6 6 6-6"/>',
+cl:'<path d="m15 5-7 7 7 7"/>',
+cr:'<path d="m9 5 7 7-7 7"/>',
+arr:'<path d="M4 12h16M14 6l6 6-6 6"/>',
+alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v5M12 17.5v.5"/>',
+dl:'<path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/>',
+plus:'<path d="M12 4v16M4 12h16"/>',
+check:'<circle cx="12" cy="12" r="9.5"/><path d="m7.5 12.5 3 3 6-6.5"/>',
+book:'<path d="M2 5c3-1 7-1 10 1.5C15 4 19 4 22 5v14c-3-1-7-1-10 1.5C9 18 5 18 2 19z"/><path d="M12 6.5V20.5"/>',
+shield:'<path d="M12 2.5 20 6v6c0 5-3.5 8.5-8 9.5C7.5 20.5 4 17 4 12V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+user:'<circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7" fill="currentColor"/>'
+};
+const LEAF='<svg viewBox="0 0 64 56" fill="currentColor" stroke="none"><path d="M32 0c9 9 12 19 9 31-5 5-13 5-18 0-3-12 0-22 9-31z"/><path d="M2 24c14-2 26 4 31 17-2 9-12 14-21 11C3 47 0 36 2 24z"/><path d="M62 24c-14-2-26 4-31 17 2 9 12 14 21 11 9-5 12-16 10-28z"/></svg>';
+function ic(el){const n=el.dataset.i,s=el.dataset.s||18;
+  if(n==='leaf'){el.innerHTML=LEAF.replace('<svg','<svg width="'+s+'" height="'+(s*.875)+'"');return}
+  el.innerHTML='<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24">'+P[n]+'</svg>'}
+const R=[
+['BLW102436','15 Nov 2026','Rohan Mehta','+91 98201 45678','Gold Coin','(5 g)','1,22,340','Paid','ok','New','warn'],
+['BLW102435','15 Nov 2026','Anita Desai','+91 98765 43210','Silver Bar','(100 g)','11,890','Pending','warn','Packing','ok'],
+['BLW102434','14 Nov 2026','Vikram Iyer','+91 98920 11223','Rudraksha','(5 Mukhi)','2,540','Paid','ok','Shipped','ok'],
+['BLW102433','14 Nov 2026','Neha Kulkarni','+91 98112 33445','Ruby Gemstone','(Loose Stone)','76,800','Paid','ok','Delivered','ok'],
+['BLW102432','13 Nov 2026','Suresh Gowda','+91 99660 77889','Gold Bar','(10 g)','1,23,450','Paid','ok','Shipped','ok'],
+['BLW102431','13 Nov 2026','Meera Shah','+91 98234 55667','Gifting Box','(Assorted)','4,990','Failed','bad','New','warn'],
+['BLW102430','12 Nov 2026','Arun Prakash','+91 98807 66554','Silver Coin','(50 g)','5,940','Paid','ok','Packing','ok'],
+['BLW102429','12 Nov 2026','Lakshmi Nair','+91 98901 22334','Sapphire','(Loose Stone)','49,300','Paid','ok','Shipped','ok']];
+document.getElementById('rows').innerHTML=R.map(r=>`<tr>
+<td><input class="cb" type="checkbox" aria-label="Select ${r[0]}"></td>
+<td><b>${r[0]}</b><span class="d">${r[1]}</span></td>
+<td><span style="font-weight:600;font-size:15px">${r[2]}</span><br><span class="d">${r[3]}</span></td>
+<td><span style="font-weight:600;font-size:15px">${r[4]}</span><br><span class="d" style="font-weight:600">${r[5]}</span></td>
+<td class="tot">₹${r[6]}</td>
+<td><span class="pill ${r[8]}">${r[7]}</span></td>
+<td><span class="pill ${r[10]}">${r[9]}</span></td>
+<td><a class="view" href="#">View <i class="ic" data-i="arr" data-s="16"></i></a></td></tr>`).join('');
+document.querySelectorAll('.ic[data-i]').forEach(ic);
+</script>
+</body>
+</html>
