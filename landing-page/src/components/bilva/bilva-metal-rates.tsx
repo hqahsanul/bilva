@@ -121,10 +121,10 @@ export function BilvaMetalRates({
                 </div>
 
                 <div className="flex items-baseline justify-center sm:justify-start gap-2 mt-0.5">
-                  <span className="font-serif text-[38px] sm:text-[44px] lg:text-[48px] font-bold text-[#0A2D23] leading-none">
+                  <span className="font-sans text-[15px] sm:text-[18px] font-bold tracking-[0.03em] text-[#0A2D23] leading-none">
                     ₹12,450
                   </span>
-                  <span className="font-sans text-[16px] sm:text-[18px] text-[#3E594E] font-medium">
+                  <span className="font-sans text-[15px] sm:text-[18px] text-[#3E594E] font-medium">
                     / gram
                   </span>
                 </div>
@@ -276,10 +276,10 @@ export function BilvaMetalRates({
                 </div>
 
                 <div className="flex items-baseline justify-center sm:justify-start gap-2 mt-0.5">
-                  <span className="font-serif text-[38px] sm:text-[44px] lg:text-[48px] font-bold text-[#0A2D23] leading-none">
+                  <span className="font-sans text-[15px] sm:text-[18px] font-bold tracking-[0.03em] text-[#0A2D23] leading-none">
                     ₹165
                   </span>
-                  <span className="font-sans text-[16px] sm:text-[18px] text-[#3E594E] font-medium">
+                  <span className="font-sans text-[15px] sm:text-[18px] text-[#3E594E] font-medium">
                     / gram
                   </span>
                 </div>

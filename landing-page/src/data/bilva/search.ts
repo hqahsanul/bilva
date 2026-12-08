@@ -28,15 +28,15 @@ export const SEARCH_PREVIEW_PRODUCTS = [
     id: "coin",
     label: "Illustrative product",
     href: LAKSHMI_GOLD_COIN_PATH,
-    image: "/images/bilva/bestseller-gold-coin-clean.webp",
-    alt: "Bilva gold coin",
+    image: "/images/bilva/how-it-works-coin.png",
+    alt: "Bilva 1g gold coin on travertine pedestal",
   },
   {
     id: "bar",
     label: "Illustrative product",
     href: GOLD_COINS_AND_BARS_PATH,
     image: "/images/bilva/bestseller-gold-bar.webp",
-    alt: "Bilva gold bar",
+    alt: "Artisan Bilva gold bar",
   },
 ] as const;
 
