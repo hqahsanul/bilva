@@ -3,19 +3,37 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { HOME_COLLECTIONS } from "@/data/bilva/collections";
+import { HOME_COLLECTIONS, type CollectionTile } from "@/data/bilva/collections";
 import { GOLD_COINS_AND_BARS_PATH } from "@/lib/bilva-collection-routes";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 
 import type { BilvaLandingPageProps } from "@/lib/bilva-landing-page-props";
+
+/** Prefer static layout/order so Corporate ↔ Premium swap is not overridden by stale CMS tiles. */
+function resolveCollectionTiles(
+  cmsTiles?: CollectionTile[] | null,
+): CollectionTile[] {
+  if (!cmsTiles?.length) return [...HOME_COLLECTIONS];
+  const byId = new Map(cmsTiles.map((tile) => [tile.id, tile]));
+  return HOME_COLLECTIONS.map((base) => {
+    const cms = byId.get(base.id);
+    if (!cms) return base;
+    return {
+      ...cms,
+      desktopCol: base.desktopCol,
+      desktopRow: base.desktopRow,
+      image: base.image || cms.image,
+      titleSize: base.titleSize,
+    };
+  });
+}
 
 export function BilvaCollectionsSection({
   data,
 }: {
   data?: BilvaLandingPageProps["collections"];
 } = {}) {
-  const collections =
-    data?.tiles && data.tiles.length > 0 ? data.tiles : [...HOME_COLLECTIONS];
+  const collections = resolveCollectionTiles(data?.tiles as CollectionTile[] | undefined);
   const eyebrow = data?.eyebrow ?? "CURATED WITH INTENTION";
   const title = data?.title ?? "Explore our collections";
   const subtitle =

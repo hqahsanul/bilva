@@ -286,21 +286,21 @@ export const DEMO_LANDING_SECTIONS: LandingSection[] = [
           "titleSize": "text-[18px] sm:text-[21px] lg:text-[22px]"
         },
         {
-          "id": "premium-gifting",
-          "title": "Premium gifting",
-          "href": "/gifting",
-          "image": "/images/bilva/brand/category-gifting.png",
-          "alt": "Gift box",
+          "id": "corporate-gifting",
+          "title": "Corporate gifting",
+          "href": "/corporate-gifting",
+          "image": "/images/bilva/brand/hero.png",
+          "alt": "Corporate gift set",
           "desktopCol": "lg:col-start-3 lg:col-end-5",
           "desktopRow": "lg:row-start-2 lg:row-end-4",
           "titleSize": "text-[20px] sm:text-[24px] lg:text-[26px]"
         },
         {
-          "id": "corporate-gifting",
-          "title": "Corporate gifting",
-          "href": "/corporate-gifting",
-          "image": "/images/bilva/brand/hero-gold-bars.png",
-          "alt": "Corporate gift set",
+          "id": "premium-gifting",
+          "title": "Premium gifting",
+          "href": "/gifting",
+          "image": "/images/bilva/brand/category-gifting.png",
+          "alt": "Gift box",
           "desktopCol": "lg:col-start-1 lg:col-end-3",
           "desktopRow": "lg:row-start-3 lg:row-end-4",
           "titleSize": "text-[20px] sm:text-[24px] lg:text-[26px]"
