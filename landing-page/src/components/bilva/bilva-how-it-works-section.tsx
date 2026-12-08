@@ -144,8 +144,8 @@ function ProductShowcaseCard({
         }}
       >
         <Image
-          src="/images/bilva/how-it-works-coin.png"
-          alt="Bilva 1g gold coin on travertine pedestal"
+          src="/images/bilva/how-it-works-gold-bar.jpg"
+          alt="Bilva Artisan Gold Bar 2 g"
           fill
           className="object-cover object-center"
           sizes={isDesktop ? "335px" : "100vw"}
@@ -181,15 +181,14 @@ function ProductShowcaseCard({
           style={
             isDesktop
               ? {
-                  fontSize: "calc(var(--u) * 2.75)",
+                  fontSize: "calc(var(--u) * 2.55)",
                   lineHeight: 1.15,
                   margin: "calc(var(--u) * 0.3) 0 calc(var(--u) * 1.6)",
-                  whiteSpace: "nowrap",
                 }
-              : { fontSize: "1.6rem", margin: "0.2em 0 0.85em" }
+              : { fontSize: "1.45rem", margin: "0.2em 0 0.85em" }
           }
         >
-          Gold Coin – 1g
+          Artisan Gold Bar
         </h4>
 
         <div
@@ -239,7 +238,7 @@ function ProductShowcaseCard({
                   : { fontSize: "1rem", marginTop: "0.25rem" }
               }
             >
-              1g
+              2g
             </b>
           </div>
         </div>
@@ -270,7 +269,7 @@ function ProductShowcaseCard({
               : { fontSize: "1rem", marginTop: "0.15em" }
           }
         >
-          ₹12,450
+          ₹24,900
         </p>
         <p
           className="text-[#555555]"
