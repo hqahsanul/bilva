@@ -2,7 +2,6 @@ import {
   GOLD_COINS_AND_BARS_PATH,
   GIFTING_PATH,
   LAKSHMI_GOLD_COIN_PATH,
-  LAKSHMI_SILVER_COIN_PATH,
   RUDRAKSH_COLLECTION_PATH,
   SILVER_COINS_AND_BARS_PATH,
 } from "@/lib/bilva-collection-routes";
@@ -26,18 +25,22 @@ export const SEARCH_CATEGORIES = [
 
 export const SEARCH_PREVIEW_PRODUCTS = [
   {
-    id: "coin",
-    label: "Illustrative product",
+    id: "search-preview-gold-coin-1g",
+    title: "Gold Coin – 1g",
+    subtitle: "24K (999) · 1 g",
+    price: "₹12,450",
     href: LAKSHMI_GOLD_COIN_PATH,
-    image: "/images/bilva/bestseller-gold-coin-clean.webp",
-    alt: "Bilva gold coin",
+    image: "/images/bilva/how-it-works-coin.png",
+    alt: "Bilva 1g gold coin on travertine pedestal",
   },
   {
-    id: "bar",
-    label: "Illustrative product",
-    href: LAKSHMI_SILVER_COIN_PATH,
+    id: "search-preview-artisan-gold-bar",
+    title: "Artisan Gold Bar",
+    subtitle: "24K (999) · 5 g",
+    price: "₹62,250",
+    href: GOLD_COINS_AND_BARS_PATH,
     image: "/images/bilva/bestseller-gold-bar.webp",
-    alt: "Bilva gold bar",
+    alt: "Artisan Gold Bar 5 g",
   },
 ] as const;
 

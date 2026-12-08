@@ -55,7 +55,7 @@ function useVisibleStoryCount() {
   return visible;
 }
 
-/** Customer stories carousel — middle card is taller; focus moves as you slide. */
+/** Customer stories carousel — fixed viewport; center card slightly taller. */
 export function BilvaConfidenceSection({
   data: _data,
 }: {
