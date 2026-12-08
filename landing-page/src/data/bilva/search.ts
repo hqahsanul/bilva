@@ -25,22 +25,18 @@ export const SEARCH_CATEGORIES = [
 
 export const SEARCH_PREVIEW_PRODUCTS = [
   {
-    id: "search-preview-gold-coin-1g",
-    title: "Gold Coin – 1g",
-    subtitle: "24K (999) · 1 g",
-    price: "₹12,450",
+    id: "coin",
+    label: "Illustrative product",
     href: LAKSHMI_GOLD_COIN_PATH,
-    image: "/images/bilva/how-it-works-coin.png",
-    alt: "Bilva 1g gold coin on travertine pedestal",
+    image: "/images/bilva/bestseller-gold-coin-clean.webp",
+    alt: "Bilva gold coin",
   },
   {
-    id: "search-preview-artisan-gold-bar",
-    title: "Artisan Gold Bar",
-    subtitle: "24K (999) · 5 g",
-    price: "₹62,250",
+    id: "bar",
+    label: "Illustrative product",
     href: GOLD_COINS_AND_BARS_PATH,
     image: "/images/bilva/bestseller-gold-bar.webp",
-    alt: "Artisan Gold Bar 5 g",
+    alt: "Bilva gold bar",
   },
 ] as const;
 
