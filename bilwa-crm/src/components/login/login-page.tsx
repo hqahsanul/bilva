@@ -36,11 +36,12 @@ export function LoginPage() {
     <div className="bilwa-login-page">
       <section className="bilwa-login-left">
         <header className="bilwa-login-brand">
-          <img src="/images/login/emblem.png" width={46} height={58} alt="" />
-          <div className="bilwa-login-brand-text">
-            <span className="bilwa-login-brand-name">SRI BILVA</span>
-            <span className="bilwa-login-brand-sub">JEWELS</span>
-          </div>
+          <img
+            src="/images/brand/sri-bilva-main-logo.png"
+            width={120}
+            height={120}
+            alt="Sri Bilva Jewels"
+          />
         </header>
 
         <main className="bilwa-login-main">

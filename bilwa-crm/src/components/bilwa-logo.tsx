@@ -1,37 +1,43 @@
 import * as React from "react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
+const MAIN_LOGO = "/images/brand/sri-bilva-main-logo.png";
+
 export interface BilwaLogoProps extends React.HTMLAttributes<HTMLDivElement> {
-  /** Size in pixels (both width and height). Defaults to 38. */
+  /** Height in pixels. Defaults to 48. */
   size?: number;
 }
 
 /**
- * Bilva mark — rounded square with a B.
+ * Sri Bilva Main Logo — used across CRM login, shell, and loading states.
  */
 export function BilwaLogo({
-  size = 38,
+  size = 48,
   className,
   style,
   ...props
 }: BilwaLogoProps) {
   return (
     <div
-      className={cn(
-        "relative flex shrink-0 select-none items-center justify-center rounded-[28%] bg-[#0B5C2E] text-white shadow-lg shadow-[#0B5C2E]/25 transition-transform",
-        className,
-      )}
+      className={cn("relative flex shrink-0 select-none items-center", className)}
       style={{
-        width: size,
         height: size,
+        width: "auto",
         ...style,
       }}
-      aria-label="Bilva Logo"
+      aria-label="Sri Bilva Jewels"
       {...props}
     >
-      <span className="font-display font-bold leading-none" style={{ fontSize: Math.round(size * 0.52) }}>
-        B
-      </span>
+      <Image
+        src={MAIN_LOGO}
+        alt="Sri Bilva Jewels"
+        width={size}
+        height={size}
+        className="h-full w-auto object-contain"
+        priority
+        unoptimized
+      />
     </div>
   );
 }

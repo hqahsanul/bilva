@@ -29,34 +29,13 @@
 .bilwa-login-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
 }
 
 .bilwa-login-brand img {
-  mix-blend-mode: multiply;
-}
-
-.bilwa-login-brand-text {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1;
-}
-
-.bilwa-login-brand-name {
-  font-family: var(--bilwa-serif);
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--bilwa-green-dark);
-}
-
-.bilwa-login-brand-sub {
-  margin-top: 5px;
-  font-family: var(--bilwa-serif);
-  font-size: 11px;
-  letter-spacing: 0.5em;
-  color: #b8901c;
+  display: block;
+  height: 72px;
+  width: auto;
+  object-fit: contain;
 }
 
 .bilwa-login-main {

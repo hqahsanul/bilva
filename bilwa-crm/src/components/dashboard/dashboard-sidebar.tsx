@@ -18,7 +18,7 @@ import {
   Tag,
   Users,
 } from "lucide-react";
-import { BilwaLeavesIcon } from "@/components/login/bilwa-leaves-icon";
+import { BilwaLogo } from "@/components/bilwa-logo";
 import { NAV_ITEMS } from "@/components/dashboard/dashboard-data";
 import { Button } from "@/components/ui/button";
 import {
@@ -75,17 +75,11 @@ export function DashboardSidebar({
       >
         <div
           className={cn(
-            "flex items-center text-[#0f5a22]",
-            collapsed ? "justify-center px-1" : "gap-2 px-2.5",
+            "flex items-center",
+            collapsed ? "justify-center px-1" : "px-2.5",
           )}
         >
-          <BilwaLeavesIcon width={30} height={26} fill="currentColor" />
-          {!collapsed ? (
-            <span className="text-[23px] font-extrabold tracking-[0.04em] text-[#0b3d17]">
-              BILVA
-              <sup className="ml-0.5 text-[9px] font-extrabold">®</sup>
-            </span>
-          ) : null}
+          <BilwaLogo size={collapsed ? 40 : 64} />
         </div>
 
         {!collapsed ? (
