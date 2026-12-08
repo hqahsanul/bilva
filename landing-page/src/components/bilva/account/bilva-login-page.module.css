@@ -183,39 +183,6 @@
   box-shadow: 0 0 0 3px rgb(11 122 120 / 0.15);
 }
 
-.channelTabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.4rem;
-  margin: 0 0 1.1rem;
-  padding: 0.3rem;
-  border-radius: 8px;
-  background: #efe7d8;
-}
-
-.channelTab,
-.channelTabActive {
-  min-height: 2.35rem;
-  border: 0;
-  border-radius: 6px;
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.channelTab {
-  background: transparent;
-  color: var(--lg-muted);
-}
-
-.channelTabActive {
-  background: #fffdf8;
-  color: var(--lg-teal-dark);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
-}
-
 .countryCode {
   display: flex;
   align-items: center;
@@ -266,10 +233,10 @@
 .submitBtn {
   margin-top: 1.375rem;
   width: 100%;
-  min-height: 3.25rem;
+  min-height: 3.35rem;
   border: 0;
-  border-radius: 5px;
-  background: linear-gradient(180deg, #0f8582, var(--lg-teal-dark));
+  border-radius: 999px;
+  background: var(--lg-teal);
   color: var(--bilva-white);
   font-family: var(--bilva-font-sans);
   font-size: 1.125rem;
@@ -279,11 +246,11 @@
   justify-content: center;
   gap: 0.625rem;
   cursor: pointer;
-  transition: filter 150ms ease;
+  transition: filter 150ms ease, background-color 150ms ease;
 }
 
 .submitBtn:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.06);
 }
 
 .submitBtn:focus-visible {
@@ -295,7 +262,7 @@
   display: flex;
   align-items: center;
   gap: 1.25rem;
-  margin: 1.25rem 0 1rem;
+  margin: 1.35rem 0 1rem;
   color: #555555;
   font-size: 0.9375rem;
 }
@@ -308,7 +275,9 @@
   background: #d9cdb6;
 }
 
-.switchBtn {
+.altChannelBtn,
+.switchBtn,
+.modeSwitch {
   display: block;
   width: 100%;
   background: transparent;
@@ -325,7 +294,15 @@
   cursor: pointer;
 }
 
-.switchBtn:focus-visible {
+.modeSwitch {
+  margin-top: 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.altChannelBtn:focus-visible,
+.switchBtn:focus-visible,
+.modeSwitch:focus-visible {
   outline: 2px solid var(--lg-teal);
   outline-offset: 2px;
   border-radius: 4px;

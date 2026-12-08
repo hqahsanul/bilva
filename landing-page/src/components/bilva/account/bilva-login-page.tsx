@@ -49,6 +49,7 @@ export function BilvaLoginPage() {
 
   useEffect(() => {
     setStep("identity");
+    setChannel("phone");
     setCodeValue("");
     setErrorMessage("");
   }, [mode]);
@@ -60,9 +61,11 @@ export function BilvaLoginPage() {
   const focusInput = () => window.setTimeout(() => inputRef.current?.focus(), 0);
 
   const switchChannel = (next: CustomerAuthChannel) => {
-    if (next === channel || !isIdentityStep) return;
+    if (next === channel) return;
     setChannel(next);
     setErrorMessage("");
+    setStep("identity");
+    setCodeValue("");
     focusInput();
   };
 
@@ -211,36 +214,17 @@ export function BilvaLoginPage() {
               <div className={styles["cardRule"]} aria-hidden="true" />
               <p className={styles["sub"]}>
                 {isIdentityStep
-                  ? mode === "signup"
-                    ? "Create an account with your mobile number or email."
-                    : "Sign in with your mobile number or email."
+                  ? isPhone
+                    ? mode === "signup"
+                      ? "Create an account with your mobile number."
+                      : "Sign in with your mobile number."
+                    : mode === "signup"
+                      ? "Create an account with your email."
+                      : "Sign in with your email."
                   : isNameStep
                     ? "What should we call you?"
                     : otpSubtitle}
               </p>
-
-              {isIdentityStep ? (
-                <div className={styles["channelTabs"]} role="tablist" aria-label="Sign-in method">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={isPhone}
-                    className={isPhone ? styles["channelTabActive"] : styles["channelTab"]}
-                    onClick={() => switchChannel("phone")}
-                  >
-                    {card.channelMobileLabel}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={!isPhone}
-                    className={!isPhone ? styles["channelTabActive"] : styles["channelTab"]}
-                    onClick={() => switchChannel("email")}
-                  >
-                    {card.channelEmailLabel}
-                  </button>
-                </div>
-              ) : null}
 
               <form onSubmit={handleSubmit} aria-labelledby={cardHeadingId} noValidate>
                 <label htmlFor={inputId} className={styles["label"]}>
@@ -319,7 +303,20 @@ export function BilvaLoginPage() {
                 </button>
               </form>
 
-              {!isIdentityStep ? (
+              {isIdentityStep ? (
+                <>
+                  <div className={styles["orRow"]} role="separator" aria-label={card.orLabel}>
+                    <span>{card.orLabel}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={styles["altChannelBtn"]}
+                    onClick={() => switchChannel(isPhone ? "email" : "phone")}
+                  >
+                    {isPhone ? card.continueWithEmail : card.continueWithMobile}
+                  </button>
+                </>
+              ) : (
                 <button type="button" onClick={goBack} className={styles["switchBtn"]}>
                   {step === "otp" && mode === "signup"
                     ? "Change name"
@@ -327,14 +324,14 @@ export function BilvaLoginPage() {
                       ? card.changeNumberLabel
                       : card.changeEmailLabel}
                 </button>
-              ) : (
-                <Link
-                  href={mode === "signup" ? LOGIN_PATH : `${LOGIN_PATH}?mode=signup`}
-                  className={styles["switchBtn"]}
-                >
-                  {mode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}
-                </Link>
               )}
+
+              <Link
+                href={mode === "signup" ? LOGIN_PATH : `${LOGIN_PATH}?mode=signup`}
+                className={styles["modeSwitch"]}
+              >
+                {mode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}
+              </Link>
 
               <div className={styles["notice"]}>
                 <ShieldCheck

@@ -8,9 +8,7 @@ export const LOGIN_DATA = {
 
   card: {
     heading: "Welcome to Bilva",
-    subtitle: "Sign in or create an account with your mobile number or email.",
-    channelMobileLabel: "Mobile",
-    channelEmailLabel: "Email",
+    subtitle: "Sign in or create an account with your mobile number.",
     mobileLabel: "Mobile number",
     emailLabel: "Email address",
     countryCode: "+91",
@@ -18,7 +16,10 @@ export const LOGIN_DATA = {
     emailPlaceholder: "name@example.com",
     mobileError: "Please enter a valid 10-digit mobile number.",
     emailError: "Please enter a valid email address.",
-    submitLabel: "Send code",
+    submitLabel: "Continue with OTP",
+    orLabel: "or",
+    continueWithEmail: "Continue with email",
+    continueWithMobile: "Continue with mobile number",
     otpSubtitleWhatsApp: "Enter the 6-digit code sent on WhatsApp.",
     otpSubtitleEmail: "Enter the 6-digit code sent to your email.",
     otpLabel: "One-time code",
