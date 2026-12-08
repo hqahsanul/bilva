@@ -9,7 +9,7 @@ import {
   logger,
 } from "./lib/index.js";
 import { buildApp } from "./app.js";
-import { ensureContentDefaults, importLandingMedia } from "./lib/crm/content-bootstrap.js";
+import { ensureContentDefaults, importLandingMedia, syncPublicMediaUrls } from "./lib/crm/content-bootstrap.js";
 import { pollOpenDeliveries } from "./lib/crm/delivery-partner.js";
 
 const start = async () => {
@@ -30,6 +30,9 @@ const start = async () => {
   );
   await importLandingMedia().catch((err) =>
     logger.warn("landing media import failed", { err: (err as Error).message }),
+  );
+  await syncPublicMediaUrls().catch((err) =>
+    logger.warn("landing media URL sync failed", { err: (err as Error).message }),
   );
 
   const app = buildApp();

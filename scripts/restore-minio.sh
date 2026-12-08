@@ -82,7 +82,41 @@ docker exec -e BILVA_MINIO_USER="$USER_NAME" -e BILVA_MINIO_PASS="$PASS" "$CONTA
   sh -c 'mc alias set local http://127.0.0.1:9000 "$BILVA_MINIO_USER" "$BILVA_MINIO_PASS" >/dev/null'
 docker exec "$CONTAINER" sh -c "rm -rf /tmp/bilva-minio-restore && mkdir -p /tmp/bilva-minio-restore"
 docker cp "$BACKUP/." "$CONTAINER:/tmp/bilva-minio-restore"
-docker exec "$CONTAINER" sh -c "rm -f /tmp/bilva-minio-restore/backup-manifest.json"
-docker exec -e "BILVA_MINIO_BUCKET=$BUCKET" "$CONTAINER" \
-  sh -c 'mc mirror --overwrite --remove /tmp/bilva-minio-restore "local/$BILVA_MINIO_BUCKET"'
-echo "Restore finished. Bucket '$BUCKET' matches backups/minio/latest."
+
+listing="$(docker exec "$CONTAINER" sh -c 'ls -R /tmp/bilva-minio-restore')"
+while IFS= read -r -d '' file; do
+  base="$(basename "$file")"
+  [ "$base" = "backup-manifest.json" ] && continue
+  case "$listing" in
+    *"$base"*) ;;
+    *)
+      echo "MinIO cannot see '$base' inside the container. Restore stopped so the bucket was not changed." >&2
+      exit 1
+      ;;
+  esac
+done < <(find "$BACKUP" -type f -print0)
+
+summary="$(docker exec -e "BILVA_MINIO_BUCKET=$BUCKET" "$CONTAINER" \
+  sh -c 'mc mirror --quiet --json --overwrite --remove --exclude "backup-manifest.json" /tmp/bilva-minio-restore "local/$BILVA_MINIO_BUCKET"' \
+  | tail -n 1)"
+case "$summary" in
+  *'"status":"success"'*) ;;
+  *)
+    echo "MinIO restore failed: $summary" >&2
+    exit 1
+    ;;
+esac
+
+remote="$(docker exec -e "BILVA_MINIO_BUCKET=$BUCKET" "$CONTAINER" \
+  sh -c 'mc ls --recursive "local/$BILVA_MINIO_BUCKET"' | grep -c . || true)"
+if [ "$remote" -lt "$count" ]; then
+  echo "Restore finished but bucket '$BUCKET' has $remote object(s); the backup has $count." >&2
+  exit 1
+fi
+
+transferred="$(printf '%s' "$summary" | sed -n 's/.*"transferred":\([0-9]*\).*/\1/p')"
+if [ "${transferred:-0}" -eq 0 ]; then
+  echo "Bucket '$BUCKET' already matches the backup ($count objects). Nothing new was copied."
+else
+  echo "Restored $count object(s) into bucket '$BUCKET' ($transferred bytes copied)."
+fi

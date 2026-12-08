@@ -183,4 +183,89 @@ export async function importLandingMedia() {
     await nav.save();
     logger.info("landing media import: menu images moved to object storage", { images: changed });
   }
+
+  await syncPublicMediaUrls();
+}
+
+/**
+ * Replace stored localhost MinIO URLs with the current S3_PUBLIC_URL so browsers on the
+ * public site do not request images from the visitor's own machine.
+ */
+export async function syncPublicMediaUrls() {
+  const publicBase = (env.S3_PUBLIC_URL || "").replace(/\/$/, "");
+  if (!publicBase || /localhost|127\.0\.0\.1/i.test(publicBase)) {
+    logger.warn("S3_PUBLIC_URL is missing or still points at localhost; menu images will break on the public site");
+    return;
+  }
+
+  const oldBases = Array.from(
+    new Set([
+      `http://localhost:8900/${env.S3_BUCKET}`,
+      `http://127.0.0.1:8900/${env.S3_BUCKET}`,
+      `http://localhost:${process.env["MINIO_PORT"] || "8900"}/${env.S3_BUCKET}`,
+      `http://127.0.0.1:${process.env["MINIO_PORT"] || "8900"}/${env.S3_BUCKET}`,
+    ].map((b) => b.replace(/\/$/, "")).filter((b) => b !== publicBase)),
+  );
+
+  const rewriteString = (value: string): string => {
+    for (const old of oldBases) {
+      if (value === old || value.startsWith(`${old}/`)) {
+        return `${publicBase}${value.slice(old.length)}`;
+      }
+    }
+    return value;
+  };
+
+  const rewriteValue = (value: unknown): { next: unknown; changed: boolean } => {
+    if (typeof value === "string") {
+      const next = rewriteString(value);
+      return { next, changed: next !== value };
+    }
+    if (Array.isArray(value)) {
+      let changed = false;
+      const next = value.map((item) => {
+        const result = rewriteValue(item);
+        changed = changed || result.changed;
+        return result.next;
+      });
+      return { next, changed };
+    }
+    if (value && typeof value === "object") {
+      let changed = false;
+      const next: Record<string, unknown> = {};
+      for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+        const result = rewriteValue(item);
+        changed = changed || result.changed;
+        next[key] = result.next;
+      }
+      return { next, changed };
+    }
+    return { next: value, changed: false };
+  };
+
+  let sections = 0;
+  const docs = await BilwaLandingSectionModel.find({});
+  for (const doc of docs) {
+    const result = rewriteValue(doc.payload ?? {});
+    if (!result.changed) continue;
+    doc.payload = result.next as Record<string, unknown>;
+    doc.markModified("payload");
+    await doc.save();
+    sections += 1;
+  }
+
+  let files = 0;
+  const media = await FileModel.find({ key: { $exists: true, $ne: "" }, deletedAt: null }).select("_id key url");
+  for (const file of media) {
+    if (!file.key) continue;
+    const url = buildPublicUrl(file.key);
+    if (file.url === url) continue;
+    file.url = url;
+    await file.save();
+    files += 1;
+  }
+
+  if (sections || files) {
+    logger.info("landing media public URLs synced", { sections, files, publicBase });
+  }
 }
