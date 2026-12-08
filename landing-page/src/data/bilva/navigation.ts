@@ -56,7 +56,7 @@ const weightChips = (base: string, weights: string[], featuredWeights: string[] 
     ...(featuredWeights.includes(w) ? { featured: true } : {}),
   }));
 
-const GOLD_FEATURED_WEIGHTS = ["1 g", "2 g", "5 g", "10 g", "20 g"];
+const GOLD_FEATURED_WEIGHTS = ["50 mg", "100 mg", "200 mg", "300 mg"];
 
 /** Built-in menu — used when the API is unreachable or has no menu configured. */
 export const NAV_MENU_DEFAULT: NavMenuItem[] = [

@@ -13,7 +13,7 @@ const weightChips = (base: string, weights: string[], featuredWeights: string[] 
   }));
 
 /** Gold weights shown by default in the menu; the rest sit behind "Show more". */
-const GOLD_FEATURED_WEIGHTS = ["1 g", "2 g", "5 g", "10 g", "20 g"];
+const GOLD_FEATURED_WEIGHTS = ["50 mg", "100 mg", "200 mg", "300 mg"];
 
 const GOLD = "/gold-silver/gold-coins-and-bars";
 const SILVER = "/gold-silver/silver-coins-and-bars";

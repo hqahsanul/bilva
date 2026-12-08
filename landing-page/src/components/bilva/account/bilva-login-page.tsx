@@ -8,12 +8,17 @@ import { ArrowRight, ShieldCheck } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { LOGIN_PATH } from "@/lib/bilva-collection-routes";
 import { safeReturnPath } from "@/lib/bilva-auth-routes";
-import { signupCustomer, startCustomerOtp, verifyCustomerOtp } from "@/lib/bilva-customer-session";
+import {
+  signupCustomer,
+  startCustomerOtp,
+  verifyCustomerOtp,
+  type CustomerAuthChannel,
+} from "@/lib/bilva-customer-session";
 import { useCustomerSession } from "@/lib/bilva-customer-session-context";
 import { LOGIN_DATA } from "@/data/bilva/login";
 import styles from "./bilva-login-page.module.css";
 
-type Step = "mobile" | "name" | "otp";
+type Step = "identity" | "name" | "otp";
 type Mode = "signin" | "signup";
 
 export function BilvaLoginPage() {
@@ -29,18 +34,21 @@ export function BilvaLoginPage() {
   const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const [step, setStep] = useState<Step>("mobile");
+  const [channel, setChannel] = useState<CustomerAuthChannel>("phone");
+  const [step, setStep] = useState<Step>("identity");
   const [mobileValue, setMobileValue] = useState("");
+  const [emailValue, setEmailValue] = useState("");
   const [nameValue, setNameValue] = useState("");
   const [codeValue, setCodeValue] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const isMobileStep = step === "mobile";
+  const isIdentityStep = step === "identity";
   const isNameStep = step === "name";
+  const isPhone = channel === "phone";
 
   useEffect(() => {
-    setStep("mobile");
+    setStep("identity");
     setCodeValue("");
     setErrorMessage("");
   }, [mode]);
@@ -51,15 +59,22 @@ export function BilvaLoginPage() {
 
   const focusInput = () => window.setTimeout(() => inputRef.current?.focus(), 0);
 
+  const switchChannel = (next: CustomerAuthChannel) => {
+    if (next === channel || !isIdentityStep) return;
+    setChannel(next);
+    setErrorMessage("");
+    focusInput();
+  };
+
   const goBack = () => {
     setErrorMessage("");
     setCodeValue("");
     if (step === "otp" && mode === "signup") {
       setStep("name");
     } else if (step === "name") {
-      setStep("mobile");
+      setStep("identity");
     } else {
-      setStep("mobile");
+      setStep("identity");
     }
     focusInput();
   };
@@ -68,30 +83,52 @@ export function BilvaLoginPage() {
     e.preventDefault();
     if (submitting) return;
 
-    if (isMobileStep) {
-      const digits = mobileValue.replace(/\D/g, "");
-      if (digits.length < 10) {
-        setErrorMessage(card.mobileError);
-        inputRef.current?.focus();
-        return;
+    if (isIdentityStep) {
+      if (isPhone) {
+        const digits = mobileValue.replace(/\D/g, "");
+        if (digits.length < 10) {
+          setErrorMessage(card.mobileError);
+          inputRef.current?.focus();
+          return;
+        }
+      } else {
+        const email = emailValue.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setErrorMessage(card.emailError);
+          inputRef.current?.focus();
+          return;
+        }
       }
+
       setSubmitting(true);
       setErrorMessage("");
       try {
-        const started = await startCustomerOtp(digits.slice(-10));
+        const started = await startCustomerOtp(
+          isPhone
+            ? { channel: "phone", phone: mobileValue.replace(/\D/g, "").slice(-10) }
+            : { channel: "email", email: emailValue.trim() },
+        );
         if (mode === "signin" && !started.exists) {
-          setErrorMessage("No account for this number. Create an account to continue.");
+          setErrorMessage(
+            isPhone
+              ? "No account for this number. Create an account to continue."
+              : "No account for this email. Create an account to continue.",
+          );
           return;
         }
         if (mode === "signup" && started.exists) {
-          setErrorMessage("This number already has an account. Sign in instead.");
+          setErrorMessage(
+            isPhone
+              ? "This number already has an account. Sign in instead."
+              : "This email already has an account. Sign in instead.",
+          );
           return;
         }
         setStep(mode === "signup" ? "name" : "otp");
         setCodeValue("");
         focusInput();
       } catch (err) {
-        setErrorMessage(err instanceof Error ? err.message : card.mobileError);
+        setErrorMessage(err instanceof Error ? err.message : isPhone ? card.mobileError : card.emailError);
         inputRef.current?.focus();
       } finally {
         setSubmitting(false);
@@ -121,11 +158,13 @@ export function BilvaLoginPage() {
     setSubmitting(true);
     setErrorMessage("");
     try {
-      const phone = mobileValue.replace(/\D/g, "").slice(-10);
+      const identity = isPhone
+        ? { channel: "phone" as const, phone: mobileValue.replace(/\D/g, "").slice(-10) }
+        : { channel: "email" as const, email: emailValue.trim() };
       if (mode === "signup") {
-        await signupCustomer(phone, code, nameValue.trim());
+        await signupCustomer({ ...identity, code, name: nameValue.trim() });
       } else {
-        await verifyCustomerOtp(phone, code);
+        await verifyCustomerOtp({ ...identity, code });
       }
       router.push(nextHref);
     } catch (err) {
@@ -138,11 +177,13 @@ export function BilvaLoginPage() {
 
   if (ready && user) return null;
 
+  const identityLabel = isPhone ? card.mobileLabel : card.emailLabel;
+  const otpSubtitle = isPhone ? card.otpSubtitleWhatsApp : card.otpSubtitleEmail;
+
   return (
     <section className={styles["page"]} aria-labelledby={cardHeadingId}>
       <div className={BILVA_SITE_SHELL_CLASS}>
         <div className={styles["split"]}>
-          {/* Left hero panel */}
           <div className={styles["hero"]}>
             <div className={styles["heroImgWrap"]} aria-hidden="true">
               <Image
@@ -162,7 +203,6 @@ export function BilvaLoginPage() {
             </div>
           </div>
 
-          {/* Right sign-in panel */}
           <div className={styles["panel"]}>
             <div className={styles["card"]}>
               <h1 id={cardHeadingId} className={styles["cardTitle"]}>
@@ -170,37 +210,79 @@ export function BilvaLoginPage() {
               </h1>
               <div className={styles["cardRule"]} aria-hidden="true" />
               <p className={styles["sub"]}>
-                {isMobileStep
+                {isIdentityStep
                   ? mode === "signup"
-                    ? "Create an account with your mobile number."
-                    : "Sign in with your mobile number."
+                    ? "Create an account with your mobile number or email."
+                    : "Sign in with your mobile number or email."
                   : isNameStep
                     ? "What should we call you?"
-                    : card.otpSubtitle}
+                    : otpSubtitle}
               </p>
+
+              {isIdentityStep ? (
+                <div className={styles["channelTabs"]} role="tablist" aria-label="Sign-in method">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isPhone}
+                    className={isPhone ? styles["channelTabActive"] : styles["channelTab"]}
+                    onClick={() => switchChannel("phone")}
+                  >
+                    {card.channelMobileLabel}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={!isPhone}
+                    className={!isPhone ? styles["channelTabActive"] : styles["channelTab"]}
+                    onClick={() => switchChannel("email")}
+                  >
+                    {card.channelEmailLabel}
+                  </button>
+                </div>
+              ) : null}
 
               <form onSubmit={handleSubmit} aria-labelledby={cardHeadingId} noValidate>
                 <label htmlFor={inputId} className={styles["label"]}>
-                  {isMobileStep ? card.mobileLabel : isNameStep ? "Full name" : card.otpLabel}
+                  {isIdentityStep ? identityLabel : isNameStep ? "Full name" : card.otpLabel}
                 </label>
 
                 <div className={styles["field"]}>
-                  {isMobileStep ? <span className={styles["countryCode"]}>{card.countryCode}</span> : null}
+                  {isIdentityStep && isPhone ? (
+                    <span className={styles["countryCode"]}>{card.countryCode}</span>
+                  ) : null}
                   <input
                     ref={inputRef}
                     id={inputId}
-                    name={isMobileStep ? "mobile" : isNameStep ? "name" : "code"}
-                    type={isNameStep ? "text" : "tel"}
-                    inputMode={isNameStep ? "text" : "numeric"}
-                    autoComplete={isMobileStep ? "tel-national" : isNameStep ? "name" : "one-time-code"}
-                    maxLength={isMobileStep ? 15 : isNameStep ? 80 : 6}
-                    placeholder={
-                      isMobileStep ? card.mobilePlaceholder : isNameStep ? "Your name" : card.otpPlaceholder
+                    name={isIdentityStep ? (isPhone ? "mobile" : "email") : isNameStep ? "name" : "code"}
+                    type={isIdentityStep ? (isPhone ? "tel" : "email") : isNameStep ? "text" : "tel"}
+                    inputMode={isIdentityStep ? (isPhone ? "numeric" : "email") : isNameStep ? "text" : "numeric"}
+                    autoComplete={
+                      isIdentityStep
+                        ? isPhone
+                          ? "tel-national"
+                          : "email"
+                        : isNameStep
+                          ? "name"
+                          : "one-time-code"
                     }
-                    value={isMobileStep ? mobileValue : isNameStep ? nameValue : codeValue}
+                    maxLength={isIdentityStep ? (isPhone ? 15 : 120) : isNameStep ? 80 : 6}
+                    placeholder={
+                      isIdentityStep
+                        ? isPhone
+                          ? card.mobilePlaceholder
+                          : card.emailPlaceholder
+                        : isNameStep
+                          ? "Your name"
+                          : card.otpPlaceholder
+                    }
+                    value={
+                      isIdentityStep ? (isPhone ? mobileValue : emailValue) : isNameStep ? nameValue : codeValue
+                    }
                     onChange={(e) => {
-                      if (isMobileStep) {
-                        setMobileValue(e.target.value);
+                      if (isIdentityStep) {
+                        if (isPhone) setMobileValue(e.target.value);
+                        else setEmailValue(e.target.value);
                       } else if (isNameStep) {
                         setNameValue(e.target.value);
                       } else {
@@ -225,7 +307,7 @@ export function BilvaLoginPage() {
                   <span>
                     {submitting
                       ? card.verifyingLabel
-                      : isMobileStep
+                      : isIdentityStep
                         ? card.submitLabel
                         : isNameStep
                           ? "Continue"
@@ -237,9 +319,13 @@ export function BilvaLoginPage() {
                 </button>
               </form>
 
-              {!isMobileStep ? (
+              {!isIdentityStep ? (
                 <button type="button" onClick={goBack} className={styles["switchBtn"]}>
-                  {step === "otp" && mode === "signup" ? "Change name" : card.changeNumberLabel}
+                  {step === "otp" && mode === "signup"
+                    ? "Change name"
+                    : isPhone
+                      ? card.changeNumberLabel
+                      : card.changeEmailLabel}
                 </button>
               ) : (
                 <Link
@@ -259,9 +345,13 @@ export function BilvaLoginPage() {
                 />
                 <span className={styles["noticeSep"]} aria-hidden="true" />
                 <span>
-                  {mode === "signup"
-                    ? "Your account is created only after the code is verified."
-                    : "We sign you in only after the code is verified."}
+                  {isPhone
+                    ? mode === "signup"
+                      ? "We send a WhatsApp code. Your account is created only after it is verified."
+                      : "We send a WhatsApp code and sign you in only after it is verified."
+                    : mode === "signup"
+                      ? "We send an email code. Your account is created only after it is verified."
+                      : "We send an email code and sign you in only after it is verified."}
                 </span>
               </div>
 

@@ -134,7 +134,11 @@ export function BilvaMyAccountPage() {
               Welcome, {user?.name || "there"}
             </h1>
             <p className={styles["heroSub"]}>
-              {user?.phone ? `Signed in as ${user.phone}.` : hero.subtitle}
+              {user?.phone
+                ? `Signed in as ${user.phone}.`
+                : user?.email
+                  ? `Signed in as ${user.email}.`
+                  : hero.subtitle}
             </p>
             <Link href={hero.exploreHref} className={styles["exploreLink"]}>
               <span>{hero.exploreLabel}</span>

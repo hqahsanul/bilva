@@ -183,6 +183,39 @@
   box-shadow: 0 0 0 3px rgb(11 122 120 / 0.15);
 }
 
+.channelTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  margin: 0 0 1.1rem;
+  padding: 0.3rem;
+  border-radius: 8px;
+  background: #efe7d8;
+}
+
+.channelTab,
+.channelTabActive {
+  min-height: 2.35rem;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.channelTab {
+  background: transparent;
+  color: var(--lg-muted);
+}
+
+.channelTabActive {
+  background: #fffdf8;
+  color: var(--lg-teal-dark);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
 .countryCode {
   display: flex;
   align-items: center;

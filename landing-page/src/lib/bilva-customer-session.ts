@@ -16,8 +16,11 @@ export type CustomerUser = {
   id: string;
   name: string;
   phone: string | null;
+  email: string | null;
   role: string;
 };
+
+export type CustomerAuthChannel = "phone" | "email";
 
 export type CustomerSession = {
   accessToken: string;
@@ -138,6 +141,7 @@ function sessionFromAuthPayload(data: TokenPayload): CustomerSession {
       id: user.id,
       name: user.name,
       phone: user.phone ?? null,
+      email: user.email ?? null,
       role: user.role || "shopper",
     },
   };
@@ -166,32 +170,50 @@ async function fetchMe(token: string): Promise<CustomerUser> {
     id: data.id,
     name: data.name,
     phone: data.phone ?? null,
+    email: data.email ?? null,
     role: data.role || "shopper",
   };
 }
 
-/** Ask whether this number already has an account. Does not create a session. */
-export async function startCustomerOtp(mobileDigits: string): Promise<{ maskedPhone: string; exists: boolean }> {
-  return postJson<{ ok: boolean; maskedPhone: string; exists: boolean }>("/auth/customer/start", {
-    phone: mobileDigits,
-  });
+export type CustomerOtpStart = {
+  exists: boolean;
+  channel: CustomerAuthChannel;
+  delivery: "whatsapp" | "email";
+  maskedPhone?: string;
+  maskedEmail?: string;
+};
+
+/** Ask whether this phone/email already has an account. Does not create a session. */
+export async function startCustomerOtp(input: {
+  channel: CustomerAuthChannel;
+  phone?: string;
+  email?: string;
+}): Promise<CustomerOtpStart> {
+  return postJson<CustomerOtpStart & { ok: boolean }>("/auth/customer/start", input);
 }
 
 /** Verify the code for an existing account and store the session. */
-export async function verifyCustomerOtp(mobileDigits: string, code: string): Promise<CustomerSession> {
-  const data = await postJson<TokenPayload>("/auth/customer/verify", { phone: mobileDigits, code });
+export async function verifyCustomerOtp(input: {
+  channel: CustomerAuthChannel;
+  phone?: string;
+  email?: string;
+  code: string;
+}): Promise<CustomerSession> {
+  const data = await postJson<TokenPayload>("/auth/customer/verify", input);
   const session = sessionFromAuthPayload(data);
   saveCustomerSession(session);
   return session;
 }
 
 /** Create an account after the code matches, then store the session. */
-export async function signupCustomer(mobileDigits: string, code: string, name: string): Promise<CustomerSession> {
-  const data = await postJson<TokenPayload>("/auth/customer/signup", {
-    phone: mobileDigits,
-    code,
-    name,
-  });
+export async function signupCustomer(input: {
+  channel: CustomerAuthChannel;
+  phone?: string;
+  email?: string;
+  code: string;
+  name: string;
+}): Promise<CustomerSession> {
+  const data = await postJson<TokenPayload>("/auth/customer/signup", input);
   const session = sessionFromAuthPayload(data);
   saveCustomerSession(session);
   return session;

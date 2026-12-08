@@ -36,10 +36,7 @@ import type { BilvaNavCmsPayload } from "@/lib/bilva-landing-page-props";
 import { useBilvaNavCms } from "@/lib/bilva-nav-context";
 
 // Width and divider placement for the three link columns, matching the original mega-menu layout.
-/**
- * Chip group (e.g. weights). When some chips are `featured`, only those show until the visitor
- * expands the group; the expansion happens in place. Groups without featured chips show every chip.
- */
+/** Chip group (e.g. weights): first 4 (or marked featured) until the visitor expands to see all. */
 function NavChipGroup({
   group,
   variant,
@@ -50,9 +47,9 @@ function NavChipGroup({
   onNavigate: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const featured = group.chips.filter((c) => c.featured);
-  const collapsible = featured.length > 0 && featured.length < group.chips.length;
-  const visible = collapsible && !expanded ? featured : group.chips;
+  const preview = group.chips.slice(0, 4);
+  const collapsible = group.chips.length > 4;
+  const visible = collapsible && !expanded ? preview : group.chips;
   const toggle = collapsible ? (
     <button
       type="button"
@@ -64,7 +61,7 @@ function NavChipGroup({
           : "mt-1 block cursor-pointer pl-2 py-0.5 text-[13px] font-medium text-[#387C71] underline underline-offset-2"
       }
     >
-      {expanded ? "Show less" : "Show more"}
+      {expanded ? "Show less" : "Show all"}
     </button>
   ) : null;
 

@@ -257,9 +257,9 @@ services:
       RESEND_FROM: ${RESEND_FROM:-Bilva <noreply@bilwa.com>}
       LANDING_ASSETS_DIR: /app/landing-public
       # Temporary customer sign-in code (landing site) until real OTP delivery is wired.
-      CUSTOMER_STATIC_OTP: ${CUSTOMER_STATIC_OTP:-123456}
+      CUSTOMER_STATIC_OTP: ${CUSTOMER_STATIC_OTP:-000000}
       # Admin (CRM) sign-in step 1 code. Authenticator (TOTP) step stays dynamic. Dev default only.
-      ADMIN_STATIC_OTP: ${ADMIN_STATIC_OTP:-123456}
+      ADMIN_STATIC_OTP: ${ADMIN_STATIC_OTP:-000000}
     volumes:
       # Menu images are copied from here into MinIO on first boot.
       - ./landing-page/public:/app/landing-public:ro

@@ -16,15 +16,14 @@ import {
 } from "../lib/index.js";
 
 /**
- * Customer (shopper) sign-in and sign-up on the landing site: mobile number + one-time code.
+ * Customer (shopper) sign-in and sign-up on the landing site.
+ *
+ * Channels:
+ * - phone → one-time code delivered via WhatsApp (static `CUSTOMER_STATIC_OTP` for now)
+ * - email → one-time code delivered by email (same static code until real OTP is wired)
  *
  * A session is issued only after the code matches. Sign-in never creates an account.
  * Sign-up creates the shopper, then issues the session.
- *
- * The code is currently a static value from `CUSTOMER_STATIC_OTP`. Replace the comparison
- * with a real OTP provider later; the session rules stay the same.
- *
- * Logout reuses `POST /auth/logout`, which revokes the refresh token for any signed-in user.
  */
 export const customerAuthRouter = Router();
 
@@ -37,9 +36,16 @@ const toE164 = (raw: string): string | null => {
   return /^\d{10}$/.test(national) ? `${IN_COUNTRY_CODE}${national}` : null;
 };
 
+const normalizeEmail = (raw: string): string | null => {
+  const email = raw.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  if (email.endsWith("@customers.bilwa.local")) return null;
+  return email;
+};
+
 const requireOtpConfigured = (): string => {
   if (!env.CUSTOMER_STATIC_OTP) {
-    throw ApiError.businessRule("Mobile sign-in is not available right now.");
+    throw ApiError.businessRule("Customer sign-in is not available right now.");
   }
   return env.CUSTOMER_STATIC_OTP;
 };
@@ -50,9 +56,55 @@ const codesMatch = (given: string, expected: string) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
-const phoneBody = z.object({ phone: z.string().min(10).max(20) });
+const channelSchema = z.enum(["phone", "email"]);
 
-const issueShopperSession = async (user: { _id: unknown; pub_id: string; name: string; phone?: string | null; role: string }) => {
+const startBody = z
+  .object({
+    channel: channelSchema.default("phone"),
+    phone: z.string().min(10).max(20).optional(),
+    email: z.string().min(3).max(120).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.channel === "phone" && !value.phone) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid 10-digit mobile number.", path: ["phone"] });
+    }
+    if (value.channel === "email" && !value.email) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid email address.", path: ["email"] });
+    }
+  });
+
+const verifyBody = z
+  .object({
+    channel: channelSchema.default("phone"),
+    phone: z.string().min(10).max(20).optional(),
+    email: z.string().min(3).max(120).optional(),
+    code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
+  })
+  .superRefine((value, ctx) => {
+    if (value.channel === "phone" && !value.phone) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid 10-digit mobile number.", path: ["phone"] });
+    }
+    if (value.channel === "email" && !value.email) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid email address.", path: ["email"] });
+    }
+  });
+
+const signupBody = verifyBody.and(
+  z.object({
+    name: z.string().trim().min(2, "Enter your name").max(80),
+  }),
+);
+
+type ShopperUser = {
+  _id: unknown;
+  pub_id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  role: string;
+};
+
+const issueShopperSession = async (user: ShopperUser) => {
   const accessToken = signAccess({ sub: user.pub_id, role: "shopper" });
   const refreshTokenId = newId("rti");
   const refreshToken = signRefresh({ sub: user.pub_id, jti: refreshTokenId });
@@ -60,38 +112,81 @@ const issueShopperSession = async (user: { _id: unknown; pub_id: string; name: s
     { _id: user._id },
     { $push: { refreshTokenIds: refreshTokenId }, $set: { lastLoginAt: new Date() } },
   );
+  const email =
+    user.email && !String(user.email).endsWith("@customers.bilwa.local") ? user.email : null;
   return {
     access_token: accessToken,
     accessToken,
     refresh_token: refreshToken,
     refreshToken,
     expires_in: env.JWT_ACCESS_TTL,
-    user: { id: user.pub_id, name: user.name, phone: user.phone ?? null, role: "shopper" },
+    user: {
+      id: user.pub_id,
+      name: user.name,
+      phone: user.phone ?? null,
+      email,
+      role: "shopper",
+    },
   };
+};
+
+const resolvePhone = (raw?: string) => {
+  const phone = raw ? toE164(raw) : null;
+  if (!phone) throw ApiError.badRequest("Enter a valid 10-digit mobile number.");
+  return phone;
+};
+
+const resolveEmail = (raw?: string) => {
+  const email = raw ? normalizeEmail(raw) : null;
+  if (!email) throw ApiError.badRequest("Enter a valid email address.");
+  return email;
 };
 
 customerAuthRouter.post(
   "/start",
   rateLimit({ bucket: "customer-otp-start", windowSeconds: 60, max: 10 }),
-  validate({ body: phoneBody }),
+  validate({ body: startBody }),
   asyncHandler(async (req, res) => {
     requireOtpConfigured();
-    const phone = toE164((req.body as z.infer<typeof phoneBody>).phone);
-    if (!phone) throw ApiError.badRequest("Enter a valid 10-digit mobile number.");
+    const body = req.body as z.infer<typeof startBody>;
+    const channel = body.channel ?? "phone";
+
+    if (channel === "email") {
+      const email = resolveEmail(body.email);
+      const existing = await UserModel.findOne({ email }).select("role").lean();
+      if (existing && existing.role !== "shopper") {
+        throw ApiError.forbidden("This email cannot be used for customer sign-in.");
+      }
+      const [local, domain] = email.split("@");
+      const maskedLocal =
+        local.length <= 2 ? `${local[0] ?? "*"}*` : `${local.slice(0, 2)}${"•".repeat(Math.min(local.length - 2, 6))}`;
+      res.json({
+        ok: true,
+        step: "otp",
+        channel: "email",
+        delivery: "email",
+        exists: existing?.role === "shopper",
+        maskedEmail: `${maskedLocal}@${domain}`,
+      });
+      return;
+    }
+
+    const phone = resolvePhone(body.phone);
     const existing = await UserModel.findOne({ phone }).select("role").lean();
+    if (existing && existing.role !== "shopper") {
+      throw ApiError.forbidden("This number cannot be used for customer sign-in.");
+    }
+    // WhatsApp Authentication template will send the OTP here once Cloud API is wired.
     res.json({
       ok: true,
       step: "otp",
+      channel: "phone",
+      delivery: "whatsapp",
       exists: existing?.role === "shopper",
       maskedPhone: `${IN_COUNTRY_CODE} •••••• ${phone.slice(-4)}`,
     });
   }),
 );
-
-const verifyBody = z.object({
-  phone: z.string().min(10).max(20),
-  code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
-});
 
 customerAuthRouter.post(
   "/verify",
@@ -99,26 +194,32 @@ customerAuthRouter.post(
   validate({ body: verifyBody }),
   asyncHandler(async (req, res) => {
     const expected = requireOtpConfigured();
-    const { phone: rawPhone, code } = req.body as z.infer<typeof verifyBody>;
-    const phone = toE164(rawPhone);
-    if (!phone) throw ApiError.badRequest("Enter a valid 10-digit mobile number.");
-    if (!codesMatch(code, expected)) throw ApiError.unauthorized("That code is not correct. Please try again.");
-
-    const user = await UserModel.findOne({ phone });
-    if (!user) {
-      throw ApiError.notFound("No account for this number. Create an account to continue.");
+    const body = req.body as z.infer<typeof verifyBody>;
+    if (!codesMatch(body.code, expected)) {
+      throw ApiError.unauthorized("That code is not correct. Please try again.");
     }
+
+    const channel = body.channel ?? "phone";
+    if (channel === "email") {
+      const email = resolveEmail(body.email);
+      const user = await UserModel.findOne({ email });
+      if (!user) throw ApiError.notFound("No account for this email. Create an account to continue.");
+      if (user.role !== "shopper") {
+        throw ApiError.forbidden("This email cannot be used for customer sign-in.");
+      }
+      res.json(await issueShopperSession(user));
+      return;
+    }
+
+    const phone = resolvePhone(body.phone);
+    const user = await UserModel.findOne({ phone });
+    if (!user) throw ApiError.notFound("No account for this number. Create an account to continue.");
     if (user.role !== "shopper") {
       throw ApiError.forbidden("This number cannot be used for customer sign-in.");
     }
-
     res.json(await issueShopperSession(user));
   }),
 );
-
-const signupBody = verifyBody.extend({
-  name: z.string().trim().min(2, "Enter your name").max(80),
-});
 
 customerAuthRouter.post(
   "/signup",
@@ -127,12 +228,35 @@ customerAuthRouter.post(
   asyncHandler(async (req, res) => {
     const expected = requireOtpConfigured();
     const body = req.body as z.infer<typeof signupBody>;
-    const phone = toE164(body.phone);
-    if (!phone) throw ApiError.badRequest("Enter a valid 10-digit mobile number.");
     if (!codesMatch(body.code, expected)) {
       throw ApiError.unauthorized("That code is not correct. Please try again.");
     }
 
+    const channel = body.channel ?? "phone";
+    const name = body.name.trim();
+
+    if (channel === "email") {
+      const email = resolveEmail(body.email);
+      const existing = await UserModel.findOne({ email });
+      if (existing?.role === "shopper") {
+        throw ApiError.conflict("This email already has an account. Sign in instead.");
+      }
+      if (existing) {
+        throw ApiError.forbidden("This email cannot be used to create an account.");
+      }
+
+      const user = await UserModel.create({
+        email,
+        name,
+        role: "shopper",
+        authProvider: "email",
+        emailVerifiedAt: new Date(),
+      });
+      res.status(201).json(await issueShopperSession(user));
+      return;
+    }
+
+    const phone = resolvePhone(body.phone);
     const existing = await UserModel.findOne({ phone });
     if (existing?.role === "shopper") {
       throw ApiError.conflict("This number already has an account. Sign in instead.");
@@ -145,7 +269,7 @@ customerAuthRouter.post(
     const user = await UserModel.create({
       email: `phone-${digits}@customers.bilwa.local`,
       phone,
-      name: body.name.trim(),
+      name,
       role: "shopper",
       authProvider: "phone",
       emailVerifiedAt: new Date(),
@@ -163,6 +287,14 @@ customerAuthRouter.get(
   asyncHandler(async (req, res) => {
     const user = await UserModel.findOne({ pub_id: req.user!.sub }).lean();
     if (!user) throw ApiError.unauthorized("Session user not found");
-    res.json({ id: user.pub_id, name: user.name, phone: user.phone ?? null, role: user.role });
+    const email =
+      user.email && !String(user.email).endsWith("@customers.bilwa.local") ? user.email : null;
+    res.json({
+      id: user.pub_id,
+      name: user.name,
+      phone: user.phone ?? null,
+      email,
+      role: user.role,
+    });
   }),
 );

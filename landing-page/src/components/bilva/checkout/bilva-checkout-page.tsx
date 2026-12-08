@@ -115,10 +115,10 @@ export function BilvaCheckoutPage() {
       mobileRef.current?.focus();
       return;
     }
-    void startCustomerOtp(phoneNumber)
+    void startCustomerOtp({ channel: "phone", phone: phoneNumber })
       .then(() => {
         setOtpMessage({
-          text: `Enter the code for ${countryCode} ${phoneNumber}.`,
+          text: `Enter the WhatsApp code for ${countryCode} ${phoneNumber}.`,
           tone: "ok",
         });
         setCooldownSeconds(30);
@@ -153,7 +153,7 @@ export function BilvaCheckoutPage() {
     }
     void (async () => {
       try {
-        const started = await startCustomerOtp(phoneNumber);
+        const started = await startCustomerOtp({ channel: "phone", phone: phoneNumber });
         if (!started.exists) {
           setOtpMessage({
             text: "No account for this number. Create an account, then come back to checkout.",
@@ -161,7 +161,7 @@ export function BilvaCheckoutPage() {
           });
           return;
         }
-        await verifyCustomerOtp(phoneNumber, code);
+        await verifyCustomerOtp({ channel: "phone", phone: phoneNumber, code });
         setOtpMessage({
           text: "Signed in. Continuing to delivery…",
           tone: "ok",
