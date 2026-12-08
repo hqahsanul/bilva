@@ -2,8 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Clock } from "lucide-react";
-
 import { GOLD_COINS_AND_BARS_PATH } from "@/lib/bilva-collection-routes";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { cn } from "@/lib/utils";
@@ -62,34 +60,24 @@ export function BilvaMetalRates({
         {/* ========================================================================= */}
         {/* 1. SECTION HEADER & INTELLIGENCE STATUS                                   */}
         {/* ========================================================================= */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5 sm:mb-6">
-          <div>
-            {/* Kicker / Eyebrow with gold horizontal trailing rule */}
-            <div className="flex items-center gap-3 mb-2">
-              <span className="text-[11px] sm:text-[12px] font-sans font-semibold tracking-[0.22em] text-[#A67C44] uppercase">
-                {sectionEyebrow}
-              </span>
-              <span className="w-16 sm:w-20 h-[1px] bg-[#C5A059]/70 inline-block" />
-            </div>
-
-            {/* Main Headline */}
-            <h2 className="font-serif text-[36px] sm:text-[44px] lg:text-[48px] leading-[1.1] tracking-[-0.015em] text-[#0A2D23] font-bold">
-              {sectionTitle}
-            </h2>
-
-            {/* Subtitle */}
-            <p className="font-sans text-[15px] sm:text-[16.5px] text-[#355046] font-medium mt-1">
-              {sectionSubtitle}
-            </p>
+        <div className="mb-5 sm:mb-6">
+          {/* Kicker / Eyebrow with gold horizontal trailing rule */}
+          <div className="flex items-center gap-3 mb-2">
+            <span className="text-[11px] sm:text-[12px] font-sans font-semibold tracking-[0.22em] text-[#A67C44] uppercase">
+              {sectionEyebrow}
+            </span>
+            <span className="w-16 sm:w-20 h-[1px] bg-[#C5A059]/70 inline-block" />
           </div>
 
-          {/* Timestamp */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0 pb-1 w-full lg:w-auto">
-            <div className="inline-flex items-center gap-1.5 text-[12.5px] sm:text-[13px] font-sans font-semibold text-[#233D33]">
-              <Clock size={15} className="text-[#2F473D]" />
-              <span>Example: 13 Nov, 10:30 AM</span>
-            </div>
-          </div>
+          {/* Main Headline */}
+          <h2 className="font-serif text-[36px] sm:text-[44px] lg:text-[48px] leading-[1.1] tracking-[-0.015em] text-[#0A2D23] font-bold">
+            {sectionTitle}
+          </h2>
+
+          {/* Subtitle */}
+          <p className="font-sans text-[15px] sm:text-[16.5px] text-[#355046] font-medium mt-1">
+            {sectionSubtitle}
+          </p>
         </div>
 
         {/* ========================================================================= */}
