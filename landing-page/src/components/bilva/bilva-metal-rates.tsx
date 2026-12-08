@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Clock, Radio } from "lucide-react";
+import { Clock } from "lucide-react";
 
 import { GOLD_COINS_AND_BARS_PATH } from "@/lib/bilva-collection-routes";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
@@ -83,22 +83,8 @@ export function BilvaMetalRates({
             </p>
           </div>
 
-          {/* Right Badges */}
+          {/* Timestamp */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0 pb-1 w-full lg:w-auto">
-            {/* Status Pill */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#DCEBE3] border border-[#C6DDD1]">
-              <span className="flex items-center text-[#14473B]">
-                <Radio size={13} className="animate-pulse" />
-              </span>
-              <span className="text-[11px] sm:text-[12px] font-sans font-bold tracking-wider text-[#14473B] uppercase">
-                ILLUSTRATIVE DATA • NOT LIVE
-              </span>
-            </div>
-
-            {/* Divider */}
-            <span className="text-[#C5D5CC] hidden sm:inline-block">|</span>
-
-            {/* Timestamp */}
             <div className="inline-flex items-center gap-1.5 text-[12.5px] sm:text-[13px] font-sans font-semibold text-[#233D33]">
               <Clock size={15} className="text-[#2F473D]" />
               <span>Example: 13 Nov, 10:30 AM</span>

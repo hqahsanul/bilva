@@ -22,7 +22,6 @@ export const METAL_RATES_META = {
   eyebrow: "TRANSPARENCY IN EVERY GRAM",
   headline: "Today’s precious metal rates",
   subcopy: "Market intelligence to help you make an informed buying decision.",
-  statusLabel: "ILLUSTRATIVE DATA • NOT LIVE",
   timestampLabel: "Example: 13 Nov, 10:30 AM",
   caption: "Sample rates for design preview",
   comparedPrefix: "Compared with yesterday:",
