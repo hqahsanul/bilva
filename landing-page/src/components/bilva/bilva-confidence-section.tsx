@@ -55,7 +55,7 @@ function useVisibleStoryCount() {
   return visible;
 }
 
-/** Customer stories carousel — confidence details panel is hidden. */
+/** Customer stories carousel — middle card is taller; focus moves as you slide. */
 export function BilvaConfidenceSection({
   data: _data,
 }: {
@@ -64,6 +64,8 @@ export function BilvaConfidenceSection({
   const visibleCount = useVisibleStoryCount();
   const maxSlide = Math.max(0, CONFIDENCE_REVIEWS.length - visibleCount);
   const [slide, setSlide] = useState(0);
+  const focusOffset = Math.floor((visibleCount - 1) / 2);
+  const focusedIndex = slide + focusOffset;
 
   useEffect(() => {
     setSlide((current) => Math.min(current, maxSlide));
@@ -101,6 +103,7 @@ export function BilvaConfidenceSection({
               >
                 {CONFIDENCE_STORIES.headline}
               </h2>
+              <span className={styles["storiesHeadlineRule"]} aria-hidden />
               <p className={styles["storiesLede"]}>{CONFIDENCE_STORIES.lede}</p>
               <Link href={CONFIDENCE_STORIES.ctaHref} className={styles["storiesCta"]}>
                 {CONFIDENCE_STORIES.ctaLabel}
@@ -111,29 +114,36 @@ export function BilvaConfidenceSection({
             <div className={styles["storiesCarousel"]}>
               <div className={styles["storyViewport"]}>
                 <div className={styles["storyTrack"]} style={trackStyle}>
-                  {CONFIDENCE_REVIEWS.map((card) => (
-                    <figure key={card.name} className={styles["storyCard"]}>
-                      <div className={styles["storyPhoto"]}>
-                        <Image
-                          src={card.imageSrc}
-                          alt={card.imageAlt}
-                          fill
-                          className="object-cover object-top"
-                          sizes="(max-width: 767px) 85vw, (max-width: 1023px) 40vw, 18vw"
-                        />
-                      </div>
-                      <div className={styles["storyBody"]}>
-                        <blockquote className={styles["storyQuote"]}>
-                          “{card.quote}”
-                        </blockquote>
-                        <span className={styles["storyRule"]} aria-hidden />
-                        <figcaption className={styles["storyCaption"]}>
-                          <p className={styles["storyName"]}>{card.name}</p>
-                          <p className={styles["storyRole"]}>{card.role}</p>
-                        </figcaption>
-                      </div>
-                    </figure>
-                  ))}
+                  {CONFIDENCE_REVIEWS.map((card, index) => {
+                    const isFocus = index === focusedIndex;
+                    return (
+                      <figure
+                        key={card.name}
+                        className={cn(styles["storyCard"], isFocus && styles["storyCardFocus"])}
+                        data-focus={isFocus ? "true" : undefined}
+                      >
+                        <div className={styles["storyPhoto"]}>
+                          <Image
+                            src={card.imageSrc}
+                            alt={card.imageAlt}
+                            fill
+                            className="object-cover object-top"
+                            sizes="(max-width: 767px) 85vw, (max-width: 1099px) 40vw, 18vw"
+                          />
+                        </div>
+                        <div className={styles["storyBody"]}>
+                          <blockquote className={styles["storyQuote"]}>
+                            “{card.quote}”
+                          </blockquote>
+                          <span className={styles["storyRule"]} aria-hidden />
+                          <figcaption className={styles["storyCaption"]}>
+                            <p className={styles["storyName"]}>{card.name}</p>
+                            <p className={styles["storyRole"]}>{card.role}</p>
+                          </figcaption>
+                        </div>
+                      </figure>
+                    );
+                  })}
                 </div>
               </div>
 
