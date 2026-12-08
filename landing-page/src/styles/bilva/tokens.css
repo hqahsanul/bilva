@@ -43,11 +43,11 @@
   --bilva-font-serif: "Newsreader", Georgia, "Times New Roman", serif;
   --bilva-font-sans: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* Layout */
-  --bilva-shell-max: 88rem; /* 80rem + 10% */
-  --bilva-shell-pad-x: 1rem;
-  --bilva-shell-pad-x-sm: 2rem;
-  --bilva-shell-pad-x-lg: 3rem;
+  /* Layout — +5% content width, tighter side gutters */
+  --bilva-shell-max: 92.4rem; /* 88rem + 5% */
+  --bilva-shell-pad-x: 0.95rem;
+  --bilva-shell-pad-x-sm: 1.9rem;
+  --bilva-shell-pad-x-lg: 2.85rem;
   --bilva-radius-sm: 4px;
   --bilva-radius-md: 6px;
   --bilva-radius-lg: 14px;

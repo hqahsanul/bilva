@@ -91,7 +91,7 @@ export function BilvaMetalRates({
               {/* Embossed Gold Coin */}
               <div className="relative w-24 h-24 sm:w-28 sm:h-28 lg:w-30 lg:h-30 shrink-0 drop-shadow-md mx-auto sm:mx-0">
                 <Image
-                  src="/images/bilva/gold-coin-24k-master.png"
+                  src="/images/bilva/rates-gold-coin.png"
                   alt="Bilva Gold 24K 999 Coin"
                   fill
                   className="object-contain"
@@ -246,7 +246,7 @@ export function BilvaMetalRates({
               {/* Embossed Silver Coin */}
               <div className="relative w-24 h-24 sm:w-28 sm:h-28 lg:w-30 lg:h-30 shrink-0 drop-shadow-md mx-auto sm:mx-0">
                 <Image
-                  src="/images/bilva/silver-coin-999-master.png"
+                  src="/images/bilva/rates-silver-coin.png"
                   alt="Bilva Silver 999 Coin"
                   fill
                   className="object-contain"

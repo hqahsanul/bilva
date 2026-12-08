@@ -2,8 +2,10 @@ import React from "react";
 import Image from "next/image";
 
 /** Full standard logo — navbar / hero brand. */
-const STANDARD_LOGO = "/assets/logo/sri-bilwa-logo.svg";
-/** Emblem mark — favicon + footer. */
+const STANDARD_LOGO = "/assets/logo/sri-bilva-main-logo.png";
+/** Mono gold logo — footer (dark backgrounds). */
+const FOOTER_LOGO = "/assets/logo/sri-bilva-mono-gold.png";
+/** Emblem mark — favicon. */
 const FAVICON_LOGO = "/assets/logo/sri-bilwa-favicon.svg";
 
 interface BilvaLogoProps {
@@ -30,23 +32,15 @@ export function BilvaLogo({ variant = "navbar", className = "", size = "md" }: B
 
   if (variant === "footer") {
     return (
-      <div className={`inline-flex items-center gap-3 select-none ${className}`}>
+      <div className={`inline-flex items-center select-none ${className}`}>
         <Image
-          src={FAVICON_LOGO}
+          src={FOOTER_LOGO}
           alt="Sri Bilva Jewels"
-          width={72}
-          height={72}
-          className="h-14 w-14 sm:h-16 sm:w-16 object-contain shrink-0"
+          width={220}
+          height={220}
+          className="h-16 w-auto sm:h-[4.5rem] md:h-20 object-contain"
           unoptimized
         />
-        <div className="flex flex-col leading-none">
-          <span className="font-serif text-[22px] sm:text-[24px] tracking-[0.08em] text-white font-medium">
-            SRI BILVA
-          </span>
-          <span className="font-sans text-[11px] sm:text-[12px] tracking-[0.28em] text-[#C5A059] uppercase mt-1">
-            JEWELS
-          </span>
-        </div>
       </div>
     );
   }
