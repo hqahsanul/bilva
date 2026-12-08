@@ -43,8 +43,7 @@ function useVisibleStoryCount() {
 
   useEffect(() => {
     const update = () => {
-      // Desktop peeks a third card (~2.45); slide math uses fully visible cards.
-      if (window.matchMedia("(min-width: 1024px)").matches) setVisible(2);
+      if (window.matchMedia("(min-width: 1100px)").matches) setVisible(3);
       else if (window.matchMedia("(min-width: 768px)").matches) setVisible(2);
       else setVisible(1);
     };
