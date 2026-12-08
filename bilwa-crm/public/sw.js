@@ -1,5 +1,5 @@
 const CACHE_NAME = "bilwa-shell-v1";
-const APP_SHELL = ["/", "/icons/icon.svg"];
+const APP_SHELL = ["/", "/favicon.png", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
@@ -36,8 +36,8 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "Bilva";
   const options = {
     body: payload.body || "You have a new opportunity.",
-    icon: payload.icon || "/icons/icon.svg",
-    badge: payload.badge || "/icons/icon.svg",
+    icon: payload.icon || "/icons/icon-192.png",
+    badge: payload.badge || "/favicon.png",
     tag: payload.tag || "bilwa-notification",
     data: { url: payload.url || "/dashboard" },
   };
