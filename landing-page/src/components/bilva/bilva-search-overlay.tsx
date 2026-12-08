@@ -85,7 +85,7 @@ export function BilvaSearchOverlay({
               if (e.key === "Enter") onSubmit?.();
             }}
             placeholder="Search gold coins, silver bars, rudraksh…"
-            className="min-w-0 flex-1 bg-transparent font-serif text-[15px] font-medium text-[#0A2D23] caret-[#0A2D23] placeholder:font-normal placeholder:text-[#849B90] focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent font-serif text-[17px] font-semibold text-[#0A2D23] caret-[#0A2D23] placeholder:font-medium placeholder:text-[#849B90] focus:outline-none"
             autoFocus
             autoComplete="off"
             aria-label="Search query"
@@ -104,7 +104,7 @@ export function BilvaSearchOverlay({
         <button
           type="button"
           onClick={onSubmit}
-          className="shrink-0 rounded-[6px] bg-[#0B6B5C] px-5 py-2 font-sans text-[13px] font-medium text-white transition-colors hover:bg-[#095548]"
+          className="shrink-0 rounded-[6px] bg-[#0B6B5C] px-5 py-2.5 font-sans text-[15px] font-semibold text-white transition-colors hover:bg-[#095548]"
         >
           Search
         </button>
@@ -112,13 +112,13 @@ export function BilvaSearchOverlay({
 
       <div className="mt-3.5 flex flex-col gap-4 border-t border-[#EFEAE2] pt-3 lg:flex-row lg:gap-0">
         <SearchColumn title="Suggested searches">
-          <ul className="space-y-1.5 text-[12.5px] text-[#333333]">
+          <ul className="space-y-2 text-[15px] font-medium text-[#222222]">
             {suggestionList.map((item) => (
               <li key={item}>
                 <button
                   type="button"
                   onClick={() => onQueryChange(item)}
-                  className="text-left transition-colors hover:text-[#387C71] hover:underline"
+                  className="text-left font-medium transition-colors hover:text-[#387C71] hover:underline"
                 >
                   {item}
                 </button>
@@ -128,13 +128,13 @@ export function BilvaSearchOverlay({
         </SearchColumn>
 
         <SearchColumn title="Matching categories" bordered className="lg:w-[26%]">
-          <ul className="space-y-1.5 text-[12.5px] text-[#333333]">
+          <ul className="space-y-2 text-[15px] font-medium text-[#222222]">
             {categoryList.map((item) => (
               <li key={item.label}>
                 <Link
                   href={item.href}
                   onClick={onClose}
-                  className="transition-colors hover:text-[#387C71] hover:underline"
+                  className="font-medium transition-colors hover:text-[#387C71] hover:underline"
                 >
                   {item.label}
                 </Link>
@@ -151,11 +151,11 @@ export function BilvaSearchOverlay({
                   <Image src={product.image} alt={product.alt} fill className="object-cover" sizes="52px" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11.5px] text-[#555555]">{product.label}</p>
+                  <p className="text-[13.5px] font-medium text-[#444444]">{product.label}</p>
                   <Link
                     href={product.href}
                     onClick={onClose}
-                    className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-medium transition-colors hover:underline"
+                    className="mt-0.5 inline-flex items-center gap-1 text-[13.5px] font-semibold transition-colors hover:underline"
                     style={{ color: TEAL }}
                   >
                     View product details
@@ -172,7 +172,7 @@ export function BilvaSearchOverlay({
         <Link
           href={displayQuery ? `${SEARCH_PATH}?q=${encodeURIComponent(displayQuery)}` : SEARCH_PATH}
           onClick={onClose}
-          className="inline-flex items-center gap-1 font-sans text-[12px] font-semibold transition-opacity hover:opacity-85"
+          className="inline-flex items-center gap-1 font-sans text-[14px] font-semibold transition-opacity hover:opacity-85"
           style={{ color: TEAL }}
         >
           {displayQuery ? `View all results for ${displayQuery}` : "View all results"}
@@ -198,8 +198,8 @@ function SearchColumn({
     <div
       className={`lg:w-[22%] lg:pr-3 ${bordered ? "lg:border-l lg:border-[#EFEAE2] lg:pl-4" : ""} ${className}`}
     >
-      <h4 className="font-serif text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#387C71]">{title}</h4>
-      <div className="mt-1 mb-2 h-px w-[min(100%,6rem)] bg-[#E8DFD0]" />
+      <h4 className="font-serif text-[13.5px] font-bold uppercase tracking-[0.06em] text-[#387C71]">{title}</h4>
+      <div className="mt-1.5 mb-2.5 h-px w-[min(100%,6rem)] bg-[#E8DFD0]" />
       {children}
     </div>
   );
