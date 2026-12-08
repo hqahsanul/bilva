@@ -43,7 +43,8 @@ function useVisibleStoryCount() {
 
   useEffect(() => {
     const update = () => {
-      if (window.matchMedia("(min-width: 1024px)").matches) setVisible(3);
+      // Desktop peeks a third card (~2.45); slide math uses fully visible cards.
+      if (window.matchMedia("(min-width: 1024px)").matches) setVisible(2);
       else if (window.matchMedia("(min-width: 768px)").matches) setVisible(2);
       else setVisible(1);
     };
@@ -127,9 +128,9 @@ export function BilvaConfidenceSection({
                           “{card.quote}”
                         </blockquote>
                         <span className={styles["storyRule"]} aria-hidden />
-                        <figcaption>
-                          <div className={styles["storyName"]}>{card.name}</div>
-                          <div className={styles["storyRole"]}>{card.role}</div>
+                        <figcaption className={styles["storyCaption"]}>
+                          <p className={styles["storyName"]}>{card.name}</p>
+                          <p className={styles["storyRole"]}>{card.role}</p>
                         </figcaption>
                       </div>
                     </figure>

@@ -36,7 +36,7 @@ import type { BilvaNavCmsPayload } from "@/lib/bilva-landing-page-props";
 import { useBilvaNavCms } from "@/lib/bilva-nav-context";
 
 // Width and divider placement for the three link columns, matching the original mega-menu layout.
-/** Chip group (e.g. weights): first 4 (or marked featured) until the visitor expands to see all. */
+/** Chip group (e.g. weights): show up to 4; only use Show all when there are more than 4. */
 function NavChipGroup({
   group,
   variant,
@@ -47,8 +47,9 @@ function NavChipGroup({
   onNavigate: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const preview = group.chips.slice(0, 4);
-  const collapsible = group.chips.length > 4;
+  const maxPlain = 4;
+  const preview = group.chips.slice(0, maxPlain);
+  const collapsible = group.chips.length > maxPlain;
   const visible = collapsible && !expanded ? preview : group.chips;
   const toggle = collapsible ? (
     <button

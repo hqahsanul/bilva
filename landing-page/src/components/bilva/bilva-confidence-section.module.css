@@ -121,9 +121,8 @@
   line-height: 1.55;
 }
 
-/* —— Customer stories carousel (Luxury Customer Stories) —— */
+/* —— Customer stories carousel (matches design mock) —— */
 .storiesRoot {
-  --stories-u: 1cqw;
   --stories-gap: 1rem;
   --stories-visible: 1;
   container-type: inline-size;
@@ -137,14 +136,15 @@
 @media (min-width: 768px) {
   .storiesRoot {
     --stories-visible: 2;
-    --stories-gap: 1.1rem;
+    --stories-gap: 1rem;
   }
 }
 
 @media (min-width: 1024px) {
   .storiesRoot {
-    --stories-visible: 3;
-    --stories-gap: 1.15rem;
+    /* ~2.45 so the third card peeks, as in the mock */
+    --stories-visible: 2.45;
+    --stories-gap: 1.1rem;
     padding: 2.25rem 0 3.25rem;
   }
 }
@@ -156,32 +156,32 @@
 .storiesPanel {
   position: relative;
   border-radius: clamp(1.75rem, 3.2cqw, 2.75rem);
-  background: #032820;
-  padding: clamp(1.75rem, 3.2cqw, 2.75rem) clamp(1.25rem, 2.6cqw, 2.35rem)
-    clamp(1.35rem, 2.4cqw, 2rem);
+  background: #1c3329;
+  padding: clamp(1.85rem, 3.2cqw, 2.85rem) clamp(1.35rem, 2.8cqw, 2.5rem)
+    clamp(1.45rem, 2.4cqw, 2.1rem);
   box-shadow: 0 18px 48px rgb(0 0 0 / 0.18);
 }
 
 .quoteBadge {
   position: absolute;
-  top: -0.85rem;
+  top: -0.9rem;
   left: clamp(1.25rem, 2.8cqw, 2.4rem);
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.85rem;
+  height: 2.85rem;
   border-radius: 999px;
-  background: #f3e6d4;
-  color: #032820;
+  background: #f4eadc;
+  color: #1c3329;
   box-shadow: 0 6px 16px rgb(0 0 0 / 0.16);
 }
 
 @media (min-width: 1024px) {
   .quoteBadge {
-    top: -1.05rem;
-    width: 3.15rem;
-    height: 3.15rem;
+    top: -1.1rem;
+    width: 3.2rem;
+    height: 3.2rem;
   }
 }
 
@@ -198,13 +198,16 @@
 
 @media (min-width: 1024px) {
   .storiesGrid {
-    grid-template-columns: minmax(15rem, 0.88fr) minmax(0, 1.95fr);
+    grid-template-columns: minmax(14rem, 0.92fr) minmax(0, 1.9fr);
     gap: clamp(1.5rem, 2.8cqw, 2.75rem);
     align-items: stretch;
   }
 }
 
 .storiesCopy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   padding-top: 0.85rem;
   max-width: 22rem;
 }
@@ -229,17 +232,18 @@
 
 .storiesLede {
   margin: 1.1rem 0 0;
-  font-size: clamp(0.95rem, 1.5cqw, 1.08rem);
-  line-height: 1.6;
-  color: color-mix(in srgb, #f5f0e6 78%, transparent);
+  font-size: clamp(0.95rem, 1.5cqw, 1.05rem);
+  line-height: 1.65;
+  color: color-mix(in srgb, #f5f0e6 82%, transparent);
 }
 
 .storiesCta {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
+  align-self: flex-start;
   margin-top: 1.55rem;
-  padding: 0.8rem 1.4rem;
+  padding: 0.8rem 1.45rem;
   border: 1.5px solid #c9a24c;
   border-radius: 999px;
   font-size: 0.98rem;
@@ -256,7 +260,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: 1.2rem;
   height: 100%;
 }
 
@@ -267,6 +271,7 @@
 
 .storyTrack {
   display: flex;
+  align-items: stretch;
   gap: var(--stories-gap);
   transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
@@ -278,7 +283,6 @@
     calc((100% - (var(--stories-visible) - 1) * var(--stories-gap)) / var(--stories-visible));
   display: flex;
   flex-direction: column;
-  aspect-ratio: 3 / 4.35;
   background: #f6eee2;
   border-radius: 1.15rem;
   overflow: hidden;
@@ -287,50 +291,58 @@
 
 .storyPhoto {
   position: relative;
-  flex: 0 0 50%;
-  min-height: 0;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1 / 1.02;
   background: #e5d7c3;
 }
 
 .storyBody {
   display: flex;
   flex-direction: column;
-  flex: 0 0 50%;
-  min-height: 0;
-  justify-content: center;
-  padding: clamp(1rem, 1.8cqw, 1.35rem) clamp(1rem, 1.7cqw, 1.3rem)
-    clamp(1.05rem, 1.8cqw, 1.4rem);
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 1.15rem 1.15rem 1.3rem;
 }
 
 .storyQuote {
   margin: 0;
   font-family: var(--bilva-font-serif);
   font-style: italic;
-  font-size: clamp(1.05rem, 1.85cqw, 1.28rem);
-  line-height: 1.38;
+  font-size: clamp(0.98rem, 1.45cqw, 1.12rem);
+  line-height: 1.45;
   color: #16382c;
+  overflow-wrap: anywhere;
 }
 
 .storyRule {
   display: block;
   width: 1.85rem;
   height: 1.5px;
-  margin-top: clamp(0.85rem, 1.4cqw, 1.15rem);
+  margin-top: 0.95rem;
+  flex: none;
   background: #c9a24c;
 }
 
+.storyCaption {
+  margin-top: 0.7rem;
+}
+
 .storyName {
-  margin-top: 0.75rem;
+  margin: 0;
   font-family: var(--bilva-font-serif);
   font-weight: 600;
-  font-size: clamp(1.05rem, 1.6cqw, 1.2rem);
+  font-size: clamp(1rem, 1.45cqw, 1.12rem);
+  line-height: 1.25;
   color: #0f2f24;
 }
 
 .storyRole {
-  margin-top: 0.2rem;
-  font-size: clamp(0.82rem, 1.2cqw, 0.92rem);
-  color: color-mix(in srgb, #16382c 58%, transparent);
+  margin: 0.2rem 0 0;
+  font-size: clamp(0.82rem, 1.15cqw, 0.9rem);
+  line-height: 1.3;
+  color: color-mix(in srgb, #16382c 62%, transparent);
 }
 
 .storiesNav {
@@ -339,17 +351,17 @@
   justify-content: flex-end;
   gap: 0.85rem;
   margin-top: auto;
-  padding-top: 0.35rem;
+  padding-top: 0.2rem;
 }
 
 .navBtn {
   display: grid;
   place-items: center;
-  width: 3.1rem;
-  height: 3.1rem;
+  width: 3rem;
+  height: 3rem;
   border-radius: 999px;
   background: #f3e6d4;
-  color: #032820;
+  color: #1c3329;
   transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
@@ -383,11 +395,11 @@
   height: 0.5rem;
   padding: 0;
   border-radius: 999px;
-  background: color-mix(in srgb, #f6eee2 42%, transparent);
+  background: color-mix(in srgb, #f6eee2 38%, transparent);
   transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
 .navDotActive {
-  background: #c9a24c;
-  transform: scale(1.18);
+  background: #f6eee2;
+  transform: scale(1.15);
 }

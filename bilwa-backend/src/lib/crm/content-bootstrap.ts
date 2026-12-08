@@ -64,12 +64,31 @@ export async function ensureContentDefaults() {
       if (item && typeof item === "object" && Array.isArray((item as { bottomLinks?: unknown }).bottomLinks)) {
         for (const link of (item as { bottomLinks: unknown[] }).bottomLinks) retarget(link);
       }
+      // Weight chips: show at most 4 for Silver so the menu does not need Show all.
+      if (item && typeof item === "object" && Array.isArray((item as { columns?: unknown[] }).columns)) {
+        for (const col of (item as { columns: unknown[] }).columns) {
+          if (!col || typeof col !== "object") continue;
+          const groups = (col as { chipGroups?: unknown[] }).chipGroups;
+          if (!Array.isArray(groups)) continue;
+          for (const group of groups) {
+            if (!group || typeof group !== "object") continue;
+            const label = typeof (group as { label?: unknown }).label === "string"
+              ? String((group as { label: string }).label).toLowerCase()
+              : "";
+            const chips = (group as { chips?: unknown[] }).chips;
+            if (label.includes("silver") && Array.isArray(chips) && chips.length > 4) {
+              (group as { chips: unknown[] }).chips = chips.slice(0, 4);
+              changed = true;
+            }
+          }
+        }
+      }
     }
     if (changed) {
       nav.payload = { ...(nav.payload as object), menu };
       nav.markModified("payload");
       await nav.save();
-      logger.info("content bootstrap: corporate gifting menu opens the signature page");
+      logger.info("content bootstrap: nav menu links and silver weights updated");
     }
   }
 

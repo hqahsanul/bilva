@@ -94,7 +94,7 @@ export const NAV_MENU_DEFAULT: NavMenuItem[] = [
               "1 g", "2 g", "5 g", "10 g", "20 g", "50 g", "100 g",
             ], GOLD_FEATURED_WEIGHTS),
           },
-          { label: "Silver", chips: weightChips(SILVER_COINS_AND_BARS_PATH, ["5 g", "10 g", "20 g", "50 g", "100 g"]) },
+          { label: "Silver", chips: weightChips(SILVER_COINS_AND_BARS_PATH, ["5 g", "10 g", "20 g", "50 g"]) },
         ],
       },
     ],
