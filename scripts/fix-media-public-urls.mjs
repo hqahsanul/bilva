@@ -1,57 +1,71 @@
 #!/usr/bin/env node
 /**
  * Rewrite stored localhost MinIO URLs to the public host.
- * Usage on the server (API container running):
- *   bilwa start backend   # after S3_PUBLIC_URL is set
- * or one-shot:
- *   docker exec -e S3_PUBLIC_URL=http://37.27.0.200:8900/bilwa bilwa-backend \
- *     node -e "..."  (prefer: copy this script)
  *
- * From repo root with Node + MONGO_URI:
+ * On the server (API container running):
+ *   docker cp scripts/fix-media-public-urls.mjs bilwa-backend:/tmp/fix-media-public-urls.mjs
+ *   docker exec -e SEED_IN_CONTAINER=1 -e S3_PUBLIC_URL=http://37.27.0.200:8900/bilwa \
+ *     bilwa-backend node /tmp/fix-media-public-urls.mjs
+ *
+ * From repo root with Node:
  *   node scripts/fix-media-public-urls.mjs
  */
-import { readFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import mongoose from "mongoose";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const publicBase = (process.env.S3_PUBLIC_URL || "http://37.27.0.200:8900/bilwa").replace(/\/$/, "");
-const bucket = process.env.S3_BUCKET || "bilwa";
+const inContainer = process.env.SEED_IN_CONTAINER === "1";
+const requireFromBackend = inContainer
+  ? createRequire("/app/package.json")
+  : createRequire(
+      path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), "bilwa-backend", "package.json"),
+    );
+const mongoose = requireFromBackend("mongoose");
 
-function readEnv(key) {
-  try {
-    const text = readFileSync(resolve(root, ".env"), "utf8");
-    for (const line of text.split(/\r?\n/)) {
-      const trim = line.trim();
-      if (!trim || trim.startsWith("#") || !trim.startsWith(`${key}=`)) continue;
-      let val = trim.slice(key.length + 1).trim();
-      if (
-        (val.startsWith('"') && val.endsWith('"')) ||
-        (val.startsWith("'") && val.endsWith("'"))
-      ) {
-        val = val.slice(1, -1);
-      }
-      return val;
+const ROOT = inContainer ? "" : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function loadEnvFile(filePath) {
+  if (!fs.existsSync(filePath)) return {};
+  const out = {};
+  for (const raw of fs.readFileSync(filePath, "utf8").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const i = line.indexOf("=");
+    if (i < 0) continue;
+    let val = line.slice(i + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
     }
-  } catch {
-    /* ignore */
+    out[line.slice(0, i).trim()] = val;
   }
-  return "";
+  return out;
 }
 
-const mongoUri =
-  process.env.MONGO_URI ||
-  (process.env.SEED_IN_CONTAINER === "1"
-    ? `mongodb://${process.env.MONGO_ROOT_USER || "bilwa"}:${process.env.MONGO_ROOT_PASSWORD || "bilwa_mongo_change_me"}@mongo:27017/${process.env.MONGO_DB || "bilwa_crm"}?authSource=admin`
-    : "") ||
-  (() => {
-    const user = readEnv("MONGO_ROOT_USER") || "bilwa";
-    const pass = readEnv("MONGO_ROOT_PASSWORD") || "bilwa_mongo_change_me";
-    const db = readEnv("MONGO_DB") || "bilwa_crm";
-    const port = readEnv("MONGO_PORT") || "8270";
-    return `mongodb://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@127.0.0.1:${port}/${db}?authSource=admin`;
-  })();
+function buildMongoUri(env) {
+  if (env.MONGO_URI && String(env.MONGO_URI).trim()) return String(env.MONGO_URI).trim();
+  const user = env.MONGO_ROOT_USER || "bilwa";
+  const pass = env.MONGO_ROOT_PASSWORD || "bilwa_mongo_change_me";
+  const db = env.MONGO_DB || "bilwa_crm";
+  const host = inContainer ? "mongo" : env.MONGO_HOST || "127.0.0.1";
+  const port = inContainer ? "27017" : env.MONGO_PORT || "8270";
+  return `mongodb://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@${host}:${port}/${db}?authSource=admin`;
+}
+
+const env = inContainer
+  ? process.env
+  : {
+      ...loadEnvFile(path.join(ROOT, ".env.example")),
+      ...loadEnvFile(path.join(ROOT, ".env")),
+      ...process.env,
+    };
+
+const publicBase = String(env.S3_PUBLIC_URL || "http://37.27.0.200:8900/bilwa").replace(/\/$/, "");
+const bucket = env.S3_BUCKET || "bilwa";
+const mongoUri = buildMongoUri(env);
 
 const oldBases = [
   `http://localhost:8900/${bucket}`,
