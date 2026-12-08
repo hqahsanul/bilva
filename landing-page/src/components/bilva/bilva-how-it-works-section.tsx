@@ -144,7 +144,7 @@ function ProductShowcaseCard({
         }}
       >
         <Image
-          src="/images/bilva/how-it-works-gold-bar.jpg"
+          src="/images/bilva/how-it-works-product.png"
           alt="Bilva Artisan Gold Bar 2 g"
           fill
           className="object-cover object-center"

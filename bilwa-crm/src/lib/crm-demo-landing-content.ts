@@ -169,7 +169,7 @@ export const DEMO_LANDING_SECTIONS: LandingSection[] = [
           "secondaryCtaText": "Our heritage",
           "secondaryCtaHref": "/#legacy-trust",
           "upNextTitle": "The art of silver",
-          "imageSrc": "/images/bilva/brand/hero-gold-bars.png",
+          "imageSrc": "/images/bilva/brand/hero.png",
           "imageAlt": "Sri Bilva 999 fine gold bars in a velvet presentation case",
           "seriesTag": "SIGNATURE SERIES"
         },

@@ -228,38 +228,11 @@ export function BilvaCollectionsSection({
             </div>
           </Link>
 
-          {/* Card 5: Corporate gifting (Full width banner on tablet) */}
-          <Link
-            href={collections[5].href}
-            aria-label={`Explore ${collections[5].title} collection`}
-            className="col-span-2 group relative block w-full aspect-[16/7] overflow-hidden rounded-[2px] bg-[#0A2D23] cursor-pointer shadow-xs hover:shadow-lg"
-          >
-            <Image
-              src={collections[5].image}
-              alt={collections[5].alt}
-              fill
-              className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.05]"
-              sizes="100vw"
-            />
-            <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#02281F] via-[#02281F]/75 to-transparent pointer-events-none" />
-            <div className="absolute inset-x-0 bottom-0 p-5 z-10 flex flex-col justify-end">
-              <h3 className="font-serif text-[24px] font-semibold text-white tracking-[-0.01em] leading-tight">
-                {collections[5].title}
-              </h3>
-              <div className="inline-flex items-center gap-1.5 font-sans text-[13px] text-white/90 group-hover:text-white mt-1.5">
-                <span>Explore collection</span>
-                <span className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-white/60 text-white text-[11px] group-hover:border-white group-hover:bg-white group-hover:text-[#0A2D23] transition-all">
-                  ↗
-                </span>
-              </div>
-            </div>
-          </Link>
-
-          {/* Card 6: Premium gifting (Full width banner on tablet) */}
+          {/* Card 5: Corporate gifting (swapped into tall/right slot; full width on tablet) */}
           <Link
             href={collections[4].href}
             aria-label={`Explore ${collections[4].title} collection`}
-            className="col-span-2 group relative block w-full aspect-[16/7.5] overflow-hidden rounded-[2px] bg-[#0A2D23] cursor-pointer shadow-xs hover:shadow-lg"
+            className="col-span-2 group relative block w-full aspect-[16/7] overflow-hidden rounded-[2px] bg-[#0A2D23] cursor-pointer shadow-xs hover:shadow-lg"
           >
             <Image
               src={collections[4].image}
@@ -272,6 +245,33 @@ export function BilvaCollectionsSection({
             <div className="absolute inset-x-0 bottom-0 p-5 z-10 flex flex-col justify-end">
               <h3 className="font-serif text-[24px] font-semibold text-white tracking-[-0.01em] leading-tight">
                 {collections[4].title}
+              </h3>
+              <div className="inline-flex items-center gap-1.5 font-sans text-[13px] text-white/90 group-hover:text-white mt-1.5">
+                <span>Explore collection</span>
+                <span className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-white/60 text-white text-[11px] group-hover:border-white group-hover:bg-white group-hover:text-[#0A2D23] transition-all">
+                  ↗
+                </span>
+              </div>
+            </div>
+          </Link>
+
+          {/* Card 6: Premium gifting (swapped into bottom banner slot) */}
+          <Link
+            href={collections[5].href}
+            aria-label={`Explore ${collections[5].title} collection`}
+            className="col-span-2 group relative block w-full aspect-[16/7.5] overflow-hidden rounded-[2px] bg-[#0A2D23] cursor-pointer shadow-xs hover:shadow-lg"
+          >
+            <Image
+              src={collections[5].image}
+              alt={collections[5].alt}
+              fill
+              className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+              sizes="100vw"
+            />
+            <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#02281F] via-[#02281F]/75 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 p-5 z-10 flex flex-col justify-end">
+              <h3 className="font-serif text-[24px] font-semibold text-white tracking-[-0.01em] leading-tight">
+                {collections[5].title}
               </h3>
               <div className="inline-flex items-center gap-1.5 font-sans text-[13px] text-white/90 group-hover:text-white mt-1.5">
                 <span>Explore collection</span>
