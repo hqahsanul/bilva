@@ -367,38 +367,38 @@ export function BilvaNavbar({
             </Link>
 
             {/* Right utilities: Search | Account | Wishlist | Bag */}
-            <div className="flex items-center gap-2.5 sm:gap-3.5 text-[#0A2D23]">
+            <div className="flex items-center gap-3 sm:gap-4 text-[#0A2D23]">
               {/* Search */}
               <button
                 ref={searchTriggerRef}
                 type="button"
                 onClick={openSearch}
-                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 sm:gap-2 rounded-md px-1 py-1 font-sans text-[13.5px] sm:text-[14.5px] font-medium transition-colors ${
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-2 sm:gap-2.5 rounded-md px-1 py-1 font-sans text-[16px] sm:text-[17px] font-medium tracking-[0.02em] transition-colors ${
                   isSearchOpen ? "text-[#0A2D23]" : "text-[#0A2D23] hover:text-[#A67C44]"
                 }`}
                 aria-label="Search"
                 aria-expanded={isSearchOpen}
                 aria-haspopup="dialog"
               >
-                <Search size={18} strokeWidth={1.6} aria-hidden />
+                <Search size={22} strokeWidth={1.6} aria-hidden />
                 <span className="hidden sm:inline">Search</span>
               </button>
 
-              <span className="hidden h-5 w-px bg-[#C5A059]/80 sm:block" aria-hidden />
+              <span className="hidden h-6 w-px bg-[#C5A059]/80 sm:block" aria-hidden />
 
               {/* Account / User — My Bilva menu + logout */}
               <div ref={accountAnchorRef} className="relative">
                 <button
                   type="button"
                   onClick={toggleAccount}
-                  className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 sm:gap-2 rounded-md px-1 py-1 font-sans text-[13.5px] sm:text-[14.5px] font-medium transition-colors ${
+                  className={`inline-flex min-h-11 cursor-pointer items-center gap-2 sm:gap-2.5 rounded-md px-1 py-1 font-sans text-[16px] sm:text-[17px] font-medium tracking-[0.02em] transition-colors ${
                     isAccountOpen ? "text-[#0A2D23]" : "text-[#0A2D23] hover:text-[#A67C44]"
                   }`}
                   aria-label="Account menu"
                   aria-expanded={isAccountOpen}
                   aria-haspopup="menu"
                 >
-                  <User size={18} strokeWidth={1.6} aria-hidden />
+                  <User size={22} strokeWidth={1.6} aria-hidden />
                   <span className="hidden max-w-[9rem] truncate sm:inline">{ready && user ? user.name : "Account"}</span>
                 </button>
                 {isAccountOpen ? (
@@ -488,7 +488,7 @@ export function BilvaNavbar({
                 <button
                   type="button"
                   onClick={toggleWishlist}
-                  className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border transition-colors ${
+                  className={`flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border transition-colors ${
                     isWishlistOpen
                       ? "border-[#A67C44] bg-[#F7F1E6] text-[#0A2D23]"
                       : "border-[#C5A059] text-[#0A2D23] hover:border-[#A67C44] hover:bg-[#FAF6EF]"
@@ -502,7 +502,7 @@ export function BilvaNavbar({
                   aria-haspopup="dialog"
                 >
                   <Heart
-                    size={18}
+                    size={22}
                     strokeWidth={1.6}
                     className={wishlistItems.length > 0 ? "fill-[#0A2D23]/10" : undefined}
                   />
@@ -523,7 +523,7 @@ export function BilvaNavbar({
                 <button
                   type="button"
                   onClick={toggleBag}
-                  className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border transition-colors ${
+                  className={`relative flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border transition-colors ${
                     isBagOpen
                       ? "border-[#A67C44] bg-[#F7F1E6] text-[#0A2D23]"
                       : "border-[#C5A059] text-[#0A2D23] hover:border-[#A67C44] hover:bg-[#FAF6EF]"
@@ -532,8 +532,8 @@ export function BilvaNavbar({
                   aria-expanded={isBagOpen}
                   aria-haspopup="dialog"
                 >
-                  <ShoppingBag size={18} strokeWidth={1.6} />
-                  <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#C5A059] px-1 font-sans text-[10px] font-semibold leading-none text-white">
+                  <ShoppingBag size={22} strokeWidth={1.6} />
+                  <span className="absolute -right-1 -top-1 flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-[#C5A059] px-1 font-sans text-[11px] font-semibold leading-none text-white">
                     {bagCount > 9 ? "9+" : bagCount}
                   </span>
                 </button>
