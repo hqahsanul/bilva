@@ -36,7 +36,7 @@ export const SEARCH_PREVIEW_PRODUCTS = [
     label: "Illustrative product",
     href: GOLD_COINS_AND_BARS_PATH,
     image: "/images/bilva/bestseller-gold-bar.webp",
-    alt: "Artisan Bilva gold bar",
+    alt: "Bilva Artisan Gold Bar on pedestal",
   },
 ] as const;
 

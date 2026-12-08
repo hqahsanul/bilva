@@ -262,11 +262,12 @@ function ProductShowcaseCard({
           style={
             isDesktop
               ? {
-                  fontSize: "calc(var(--u) * 3.4)",
+                  /* Match purity / weight value size (24K (999)) */
+                  fontSize: "calc(var(--u) * 1.65)",
                   lineHeight: 1.15,
                   marginTop: "calc(var(--u) * 0.2)",
                 }
-              : { fontSize: "2.1rem", marginTop: "0.15em" }
+              : { fontSize: "1rem", marginTop: "0.15em" }
           }
         >
           ₹12,450
