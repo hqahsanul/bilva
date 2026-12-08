@@ -48,7 +48,7 @@ export const CONFIDENCE_STORIES = {
 
 /**
  * Customer stories carousel slides.
- * Portraits are standalone photos (not cropped from the design mock).
+ * Portraits are Indian-origin subjects stored under /images/bilva/stories/.
  */
 export const CONFIDENCE_REVIEWS: readonly ConfidenceReview[] = [
   {
@@ -56,8 +56,7 @@ export const CONFIDENCE_REVIEWS: readonly ConfidenceReview[] = [
       "The piece felt exactly as promised — elegant, genuine and beautifully presented.",
     name: "Ananya R.",
     role: "Collector",
-    imageSrc:
-      "https://images.unsplash.com/photo-1607746882042-944635dfe10e?auto=format&fit=crop&w=800&q=80",
+    imageSrc: "/images/bilva/stories/ananya.jpg",
     imageAlt: "Ananya R., Bilva collector",
   },
   {
@@ -65,40 +64,35 @@ export const CONFIDENCE_REVIEWS: readonly ConfidenceReview[] = [
       "Pricing was clear, and the experience felt dependable from enquiry to delivery.",
     name: "Karthik M.",
     role: "Family Purchase",
-    imageSrc:
-      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80",
+    imageSrc: "/images/bilva/stories/karthik.jpg",
     imageAlt: "Karthik M., family purchase",
   },
   {
     quote: "A meaningful gift, presented with care and backed by trust.",
     name: "Meera S.",
     role: "Gift Buyer",
-    imageSrc:
-      "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=800&q=80",
+    imageSrc: "/images/bilva/stories/meera.jpg",
     imageAlt: "Meera S., gift buyer",
   },
   {
     quote: "They helped us choose with patience — the kind of care you remember.",
     name: "Rohit & Naina",
     role: "Wedding Gift",
-    imageSrc:
-      "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=800&q=80",
+    imageSrc: "/images/bilva/stories/wedding.jpg",
     imageAlt: "Rohit and Naina, wedding gift",
   },
   {
     quote: "Clear guidance on purity and weight made the decision feel easy.",
     name: "Priya K.",
     role: "First Gold Coin",
-    imageSrc:
-      "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=800&q=80",
+    imageSrc: "/images/bilva/stories/priya.jpg",
     imageAlt: "Priya K., first gold coin",
   },
   {
     quote: "A quiet, considered purchase — exactly how precious things should feel.",
     name: "Arjun D.",
     role: "Returning Customer",
-    imageSrc:
-      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80",
+    imageSrc: "/images/bilva/stories/arjun.jpg",
     imageAlt: "Arjun D., returning customer",
   },
 ];

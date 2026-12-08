@@ -310,8 +310,8 @@
   flex-direction: column;
   flex: 1 1 auto;
   justify-content: center;
-  min-height: 13.5rem;
-  padding: 1.45rem 1.2rem 1.55rem;
+  min-height: 15rem;
+  padding: 1.65rem 1.25rem 1.75rem;
   box-sizing: border-box;
 }
 
