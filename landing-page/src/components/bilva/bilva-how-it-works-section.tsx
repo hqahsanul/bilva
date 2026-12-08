@@ -467,7 +467,7 @@ export function BilvaHowItWorksSection({
                   num={step.num}
                   title={step.title}
                   description={step.description}
-                  align={step.placement === "s3" || step.placement === "s4" ? "right" : "left"}
+                  align="left"
                 />
               </li>
             ))}

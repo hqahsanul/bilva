@@ -350,24 +350,28 @@ export function BilvaNavbar({
       {/* 2. MAIN HEADER (Tier 1 + Tier 2) */}
       <header className="w-full bg-[#FAF8F5] border-b border-[#EAE6DF] relative">
         <div className={frameClass}>
-          {/* TIER 1: Exact BILVA Logo (Left) + Minimalist Icons (Right) */}
-          <div className="flex items-center justify-between h-[72px] sm:h-[80px] md:h-[86px]">
+          {/* TIER 1: Mobile = centered logo; Desktop = logo left + utilities right */}
+          <div className="relative flex items-center justify-between h-[72px] sm:h-[80px] md:h-[86px]">
             {/* Mobile hamburger */}
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-2.5 -ml-1 min-h-11 min-w-11 flex items-center justify-center text-[#0A2D23] lg:hidden hover:opacity-75 focus:outline-none cursor-pointer"
+              className="relative z-10 p-2.5 -ml-1 min-h-11 min-w-11 flex items-center justify-center text-[#0A2D23] lg:hidden hover:opacity-75 focus:outline-none cursor-pointer"
               aria-label="Toggle navigation menu"
             >
               {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
 
-            {/* Exact BILVA Logo (Golden 3-leaf emblem + BILVA wordmark) */}
-            <Link href={brandHref} className="mr-auto flex items-center cursor-pointer" aria-label={brandLabel}>
+            {/* Exact BILVA Logo — centered on mobile, left on desktop */}
+            <Link
+              href={brandHref}
+              className="absolute left-1/2 top-1/2 z-[1] flex -translate-x-1/2 -translate-y-1/2 items-center cursor-pointer lg:static lg:left-auto lg:top-auto lg:z-auto lg:mr-auto lg:translate-x-0 lg:translate-y-0"
+              aria-label={brandLabel}
+            >
               <BilvaLogo variant="navbar" />
             </Link>
 
             {/* Right utilities: Search | Account | Wishlist | Bag */}
-            <div className="flex items-center gap-3 sm:gap-4 text-[#0A2D23]">
+            <div className="relative z-10 ml-auto flex items-center gap-3 sm:gap-4 text-[#0A2D23]">
               {/* Search */}
               <button
                 ref={searchTriggerRef}
