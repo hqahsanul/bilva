@@ -498,7 +498,7 @@ export function SiteContentPage() {
       setLabelDraft("");
       setSortDraft("0");
     }
-  }, [selected?.id, selected?.updatedAt]);
+  }, [selected]);
 
   async function onSeed() {
     const ok = window.confirm(

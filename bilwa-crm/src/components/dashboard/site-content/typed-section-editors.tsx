@@ -606,12 +606,14 @@ function SkuPicker({
     return () => window.clearTimeout(t);
   }, [skuQuery]);
 
+  const skusKey = skus.join("|");
   useEffect(() => {
     let cancelled = false;
+    const skuList = skusKey ? skusKey.split("|") : [];
     void (async () => {
       const next: Record<string, { name: string; price?: number; image?: string }> = {};
       await Promise.all(
-        skus.map(async (sku) => {
+        skuList.map(async (sku) => {
           try {
             const product = (await getProduct(sku)) as ProductRowWithPhotos;
             const photos = product.photos ?? [];
@@ -628,7 +630,7 @@ function SkuPicker({
     return () => {
       cancelled = true;
     };
-  }, [skus.join("|")]);
+  }, [skusKey]);
 
   const moveSku = (from: number, dir: -1 | 1) => {
     const to = from + dir;
