@@ -24,59 +24,46 @@ function weightsFor(metal: MetalOption): readonly WeightOption[] {
   return metal === "gold" ? GOLD_WEIGHTS : SILVER_WEIGHTS;
 }
 
-/** Four bars, small to large. Gold and silver share the frame; labels differ. */
-const BAR_HOTSPOTS: {
-  x: string;
-  y: string;
-  w: string;
-  h: string;
-  size: string;
-  pos: string;
-}[] = [
-  {
-    x: "22.866450%",
-    y: "51.171875%",
-    w: "12.182410%",
-    h: "29.589844%",
-    size: "820.855615% 337.953795%",
-    pos: "26.038576% 72.676838%",
-  },
-  {
-    x: "37.719870%",
-    y: "37.304688%",
-    w: "14.397394%",
-    h: "37.304688%",
-    size: "694.570136% 268.062827%",
-    pos: "44.063927% 59.501558%",
-  },
-  {
-    x: "54.853420%",
-    y: "26.269531%",
-    w: "16.742671%",
-    h: "41.601562%",
-    size: "597.276265% 240.375587%",
-    pos: "65.884194% 44.983278%",
-  },
-  {
-    x: "73.811075%",
-    y: "11.914062%",
-    w: "19.934853%",
-    h: "49.511719%",
-    size: "501.633987% 201.972387%",
-    pos: "92.188771% 23.597679%",
-  },
+/** Percent of the photo, small bar → large bar. Measured on each PNG so the enlarge covers the full bar, including the leaf frame. */
+type BarBox = { x: number; y: number; w: number; h: number };
+
+const GOLD_BARS: readonly BarBox[] = [
+  { x: 22.7, y: 50.8, w: 14.0, h: 32.6 },
+  { x: 36.6, y: 37.2, w: 15.6, h: 40.0 },
+  { x: 53.2, y: 25.2, w: 19.0, h: 44.8 },
+  { x: 72.0, y: 12.1, w: 21.4, h: 52.0 },
 ];
+
+const SILVER_BARS: readonly BarBox[] = [
+  { x: 27.1, y: 49.2, w: 13.2, h: 35.2 },
+  { x: 39.5, y: 37.5, w: 15.5, h: 41.4 },
+  { x: 54.3, y: 26.5, w: 18.5, h: 46.8 },
+  { x: 72.5, y: 12.6, w: 22.4, h: 54.2 },
+];
+
+function barFrame(box: BarBox) {
+  return {
+    left: `${box.x}%`,
+    top: `${box.y}%`,
+    width: `${box.w}%`,
+    height: `${box.h}%`,
+    backgroundSize: `${10000 / box.w}% ${10000 / box.h}%`,
+    backgroundPosition: `${(box.x / (100 - box.w)) * 100}% ${(box.y / (100 - box.h)) * 100}%`,
+  };
+}
 
 function BarScene({
   src,
   alt,
   active,
   weights,
+  bars,
 }: {
   src: string;
   alt: string;
   active: WeightOption | null;
   weights: readonly WeightOption[];
+  bars: readonly BarBox[];
 }) {
   return (
     <div
@@ -86,7 +73,7 @@ function BarScene({
       {/* 5% zoom-out. Bars scale with the photo so hotspots stay aligned. */}
       <div className="absolute inset-0 origin-center scale-95">
       <img src={src} alt={alt} className="block h-full w-full" draggable={false} />
-      {BAR_HOTSPOTS.map((bar, index) => {
+      {bars.map((bar, index) => {
         const on = active != null && active === weights[index];
         return (
           <div
@@ -94,15 +81,10 @@ function BarScene({
             aria-hidden
             className="pointer-events-none absolute"
             style={{
-              left: bar.x,
-              top: bar.y,
-              width: bar.w,
-              height: bar.h,
+              ...barFrame(bar),
               backgroundImage: `url("${src}")`,
-              backgroundSize: bar.size,
-              backgroundPosition: bar.pos,
               backgroundRepeat: "no-repeat",
-              clipPath: "inset(0 round 19% / 11%)",
+              clipPath: "inset(0 round 10% / 6.5%)",
               opacity: on ? 1 : 0,
               transform: on ? "scale(1.13)" : "scale(1)",
               transformOrigin: "center",
@@ -223,6 +205,7 @@ export function BilvaSmallDenominations({
               alt={sceneAlt}
               active={selectedWeight}
               weights={weightChoices}
+              bars={selectedMetal === "gold" ? GOLD_BARS : SILVER_BARS}
             />
             <div className="absolute bottom-8 right-3 z-20 min-w-[170px] rounded-[10px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-3.5 shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-md">
               <SelectedSizeCard
@@ -248,6 +231,7 @@ export function BilvaSmallDenominations({
               alt={sceneAlt}
               active={selectedWeight}
               weights={weightChoices}
+              bars={selectedMetal === "gold" ? GOLD_BARS : SILVER_BARS}
             />
               <div className="pointer-events-auto absolute bottom-4 right-4 z-20 min-w-[210px] rounded-[12px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:bottom-5 sm:right-5 sm:min-w-[230px] sm:p-5">
                 <SelectedSizeCard
