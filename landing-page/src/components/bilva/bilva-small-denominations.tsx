@@ -111,7 +111,7 @@ export function BilvaSmallDenominations({
               alt={sceneAlt}
               fill
               sizes="100vw"
-              className="object-cover object-center transition-opacity duration-500"
+              className="origin-center scale-[1.12] object-cover object-center transition-opacity duration-500"
               priority
             />
             <div className="absolute bottom-8 right-3 z-20 min-w-[170px] rounded-[10px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-3.5 shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-md">
@@ -138,7 +138,7 @@ export function BilvaSmallDenominations({
               alt={sceneAlt}
               fill
               sizes="66vw"
-              className="object-cover object-[center_42%] transition-opacity duration-500"
+              className="origin-center scale-[1.12] object-cover object-[center_42%] transition-opacity duration-500"
               priority
             />
             <div className="pointer-events-auto absolute bottom-8 right-5 z-20 min-w-[210px] rounded-[12px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:right-6 sm:min-w-[230px] sm:p-5">
@@ -238,9 +238,13 @@ export function BilvaSmallDenominations({
             </div>
         </div>
 
-        <p className="mt-6 select-text text-center font-serif text-[17px] italic tracking-wide text-[#0A2D23] sm:mt-8 sm:text-[19px]">
-          Small in size. Lasting in meaning.
-        </p>
+        <div className="mt-8 flex select-text items-center justify-center gap-4 sm:mt-10 sm:gap-6">
+          <span className="h-px w-16 bg-[#C5A059] sm:w-28 md:w-40" aria-hidden />
+          <p className="shrink-0 text-center font-serif text-[17px] italic tracking-wide text-[#0A2D23] sm:text-[19px]">
+            Small in size. Lasting in meaning.
+          </p>
+          <span className="h-px w-16 bg-[#C5A059] sm:w-28 md:w-40" aria-hidden />
+        </div>
       </div>
     </section>
   );
