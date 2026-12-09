@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
@@ -24,31 +24,57 @@ function weightsFor(metal: MetalOption): readonly WeightOption[] {
   return metal === "gold" ? GOLD_WEIGHTS : SILVER_WEIGHTS;
 }
 
-/** Percent of the photo, small bar → large bar. Measured on each PNG so the enlarge covers the full bar, including the leaf frame. */
-type BarBox = { x: number; y: number; w: number; h: number };
+/** Pixel boxes on the original photos. Corners are top-left, top-right, bottom-right, bottom-left. */
+type Corners = [number, number, number, number];
+type BarGeom = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rx: Corners;
+  ry: Corners;
+};
+type MetalScene = { width: number; height: number; bars: readonly BarGeom[] };
 
-const GOLD_BARS: readonly BarBox[] = [
-  { x: 22.7, y: 50.8, w: 14.0, h: 32.6 },
-  { x: 36.6, y: 37.2, w: 15.6, h: 40.0 },
-  { x: 53.2, y: 25.2, w: 19.0, h: 44.8 },
-  { x: 72.0, y: 12.1, w: 21.4, h: 52.0 },
-];
+const GOLD_SCENE: MetalScene = {
+  width: 1535,
+  height: 1024,
+  bars: [
+    { x: 351, y: 524, w: 188, h: 304, rx: [46, 45, 43, 44], ry: [48, 45, 46, 45] },
+    { x: 580, y: 382, w: 220, h: 382, rx: [57, 53, 53, 54], ry: [53, 55, 55, 53] },
+    { x: 842, y: 269, w: 257, h: 427, rx: [66, 60, 62, 60], ry: [62, 62, 61, 60] },
+    { x: 1132, y: 122, w: 308, h: 508, rx: [74, 70, 71, 70], ry: [73, 70, 70, 68] },
+  ],
+};
 
-const SILVER_BARS: readonly BarBox[] = [
-  { x: 27.1, y: 49.2, w: 13.2, h: 35.2 },
-  { x: 39.5, y: 37.5, w: 15.5, h: 41.4 },
-  { x: 54.3, y: 26.5, w: 18.5, h: 46.8 },
-  { x: 72.5, y: 12.6, w: 22.4, h: 54.2 },
-];
+const SILVER_SCENE: MetalScene = {
+  width: 1536,
+  height: 1024,
+  bars: [
+    { x: 436, y: 516, w: 172, h: 329, rx: [37, 35, 32, 35], ry: [38, 37, 35, 36] },
+    { x: 626, y: 396, w: 209, h: 392, rx: [49, 48, 45, 47], ry: [48, 49, 46, 47] },
+    { x: 853, y: 283, w: 253, h: 450, rx: [55, 52, 51, 52], ry: [53, 52, 53, 54] },
+    { x: 1131, y: 140, w: 320, h: 529, rx: [70, 67, 67, 65], ry: [68, 68, 68, 67] },
+  ],
+};
 
-function barFrame(box: BarBox) {
+function pct(n: number, d: number) {
+  return `${(n / d) * 100}%`;
+}
+
+function overlayStyle(scene: MetalScene, bar: BarGeom): CSSProperties {
+  const { width: W, height: H } = scene;
+  const { x, y, w, h, rx, ry } = bar;
+  const clip = `inset(0 round ${rx.map((r) => pct(r, w)).join(" ")} / ${ry.map((r) => pct(r, h)).join(" ")})`;
   return {
-    left: `${box.x}%`,
-    top: `${box.y}%`,
-    width: `${box.w}%`,
-    height: `${box.h}%`,
-    backgroundSize: `${10000 / box.w}% ${10000 / box.h}%`,
-    backgroundPosition: `${(box.x / (100 - box.w)) * 100}% ${(box.y / (100 - box.h)) * 100}%`,
+    left: pct(x, W),
+    top: pct(y, H),
+    width: pct(w, W),
+    height: pct(h, H),
+    backgroundSize: `${pct(W, w)} ${pct(H, h)}`,
+    backgroundPosition: `${pct(x, W - w)} ${pct(y, H - h)}`,
+    clipPath: clip,
+    WebkitClipPath: clip,
   };
 }
 
@@ -57,45 +83,47 @@ function BarScene({
   alt,
   active,
   weights,
-  bars,
+  scene,
 }: {
   src: string;
   alt: string;
   active: WeightOption | null;
   weights: readonly WeightOption[];
-  bars: readonly BarBox[];
+  scene: MetalScene;
 }) {
   return (
     <div
       className="relative w-full overflow-hidden bg-[#FAF7F2]"
-      style={{ aspectRatio: "1535 / 1024" }}
+      style={{ aspectRatio: `${scene.width} / ${scene.height}` }}
     >
-      {/* 5% zoom-out. Bars scale with the photo so hotspots stay aligned. */}
-      <div className="absolute inset-0 origin-center scale-95">
-      <img src={src} alt={alt} className="block h-full w-full" draggable={false} />
-      {bars.map((bar, index) => {
+      <img
+        src={src}
+        alt={alt}
+        width={scene.width}
+        height={scene.height}
+        className="block h-full w-full"
+        draggable={false}
+      />
+      {scene.bars.map((bar, index) => {
         const on = active != null && active === weights[index];
         return (
           <div
             key={weights[index] ?? index}
             aria-hidden
-            className="pointer-events-none absolute"
+            className="bilva-bar-overlay pointer-events-none absolute bg-no-repeat"
             style={{
-              ...barFrame(bar),
+              ...overlayStyle(scene, bar),
               backgroundImage: `url("${src}")`,
-              backgroundRepeat: "no-repeat",
-              clipPath: "inset(0 round 10% / 6.5%)",
               opacity: on ? 1 : 0,
               transform: on ? "scale(1.13)" : "scale(1)",
-              transformOrigin: "center",
+              transformOrigin: "center bottom",
               transition:
-                "transform .65s cubic-bezier(.22,1,.36,1), opacity .35s",
-              zIndex: on ? 2 : 0,
+                "transform 650ms cubic-bezier(.22,1,.36,1), opacity 350ms ease",
+              zIndex: on ? 2 : 1,
             }}
           />
         );
       })}
-      </div>
     </div>
   );
 }
@@ -189,6 +217,11 @@ export function BilvaSmallDenominations({
       className="relative w-full select-none overflow-hidden bg-[#FAF7F2] pt-10 pb-6 text-[#0A2D23] sm:pt-12 sm:pb-8 lg:pt-14 lg:pb-10"
       aria-labelledby="small-denominations-heading"
     >
+      <style>{`
+        @media (prefers-reduced-motion: reduce) {
+          .bilva-bar-overlay { transition: none !important; transform: none !important; }
+        }
+      `}</style>
       <div className={BILVA_SITE_SHELL_CLASS}>
         {/*
           Slanted join: photo’s left edge runs from upper-right down toward the copy
@@ -205,7 +238,7 @@ export function BilvaSmallDenominations({
               alt={sceneAlt}
               active={selectedWeight}
               weights={weightChoices}
-              bars={selectedMetal === "gold" ? GOLD_BARS : SILVER_BARS}
+              scene={selectedMetal === "gold" ? GOLD_SCENE : SILVER_SCENE}
             />
             <div className="absolute bottom-8 right-3 z-20 min-w-[170px] rounded-[10px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-3.5 shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-md">
               <SelectedSizeCard
@@ -217,7 +250,7 @@ export function BilvaSmallDenominations({
             </div>
           </div>
 
-          {/* Desktop photo — diagonal left edge, zoomed out inside the clip */}
+          {/* Desktop photo — diagonal left edge. The photo itself is not scaled. */}
           <div
             className="absolute inset-y-0 right-0 z-0 hidden items-center overflow-hidden lg:flex"
             style={{
@@ -231,7 +264,7 @@ export function BilvaSmallDenominations({
               alt={sceneAlt}
               active={selectedWeight}
               weights={weightChoices}
-              bars={selectedMetal === "gold" ? GOLD_BARS : SILVER_BARS}
+              scene={selectedMetal === "gold" ? GOLD_SCENE : SILVER_SCENE}
             />
               <div className="pointer-events-auto absolute bottom-4 right-4 z-20 min-w-[210px] rounded-[12px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:bottom-5 sm:right-5 sm:min-w-[230px] sm:p-5">
                 <SelectedSizeCard
