@@ -99,39 +99,16 @@ export function BilvaSmallDenominations({
           Desktop canvas: one composition — cream left / photo right.
           Photo is pinned to the right 58% so the fabric edge reads like the Figma soft join.
         */}
-        <div className="relative w-full lg:aspect-[16/10] lg:min-h-[640px]">
-          {/* RIGHT photo — full bleed, no mat. Fills the panel edge to edge. */}
-          <div
-            className="absolute inset-y-0 right-0 z-0 hidden overflow-hidden lg:block"
-            style={{ width: "58%" }}
-          >
-            <Image
-              key={sceneSrc}
-              src={sceneSrc}
-              alt={sceneAlt}
-              fill
-              sizes="58vw"
-              className="object-cover object-center transition-opacity duration-500"
-              priority
-            />
-            <div className="pointer-events-auto absolute bottom-6 right-5 z-20 min-w-[210px] rounded-[12px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:bottom-8 sm:right-6 sm:min-w-[230px] sm:p-5">
-              <SelectedSizeCard
-                coinName={coinName}
-                purityText={purityText}
-                piecesHref={piecesHref}
-              />
-            </div>
-          </div>
-
-          {/* Mobile photo — full bleed, card on the image */}
-          <div className="relative mb-6 block h-[280px] overflow-hidden sm:mb-8 sm:h-[380px] lg:hidden">
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-6 xl:gap-8">
+          {/* Mobile photo — full artwork, zoomed out, card on the image */}
+          <div className="relative order-first aspect-[3/2] w-full overflow-hidden bg-[#FAF7F2] lg:hidden">
             <Image
               key={`m-${sceneSrc}`}
               src={sceneSrc}
               alt={sceneAlt}
               fill
               sizes="100vw"
-              className="object-cover object-center transition-opacity duration-500"
+              className="origin-center scale-[0.72] object-contain object-center transition-opacity duration-500"
               priority
             />
             <div className="absolute bottom-3 right-3 z-20 min-w-[170px] rounded-[10px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-3.5 shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-md">
@@ -144,9 +121,7 @@ export function BilvaSmallDenominations({
             </div>
           </div>
 
-          {/* Content grid */}
-          <div className="relative z-10 grid h-full grid-cols-1 items-center lg:grid-cols-12">
-            <div className="flex max-w-[420px] flex-col justify-center lg:col-span-5 lg:py-6 lg:pr-6">
+            <div className="flex max-w-[420px] flex-col justify-center lg:col-span-5 lg:py-4 lg:pr-2">
               <div className="mb-2.5 flex items-center gap-3 sm:mb-3">
                 <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.22em] text-[#A67C44] sm:text-[11.5px]">
                   {eyebrow}
@@ -233,9 +208,25 @@ export function BilvaSmallDenominations({
               </div>
             </div>
 
-            {/* Spacer aligns with photo column */}
-            <div className="pointer-events-none hidden lg:col-span-7 lg:block" aria-hidden />
-          </div>
+            {/* Full artwork (3:2). scale shows the whole scene, zoomed out, on the page cream. */}
+            <div className="relative hidden aspect-[3/2] w-full overflow-hidden bg-[#FAF7F2] lg:col-span-7 lg:block">
+              <Image
+                key={sceneSrc}
+                src={sceneSrc}
+                alt={sceneAlt}
+                fill
+                sizes="58vw"
+                className="origin-center scale-[0.7] object-contain object-center transition-opacity duration-500"
+                priority
+              />
+              <div className="absolute bottom-2 right-2 z-20 min-w-[210px] rounded-[12px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:bottom-4 sm:right-3 sm:min-w-[230px] sm:p-5">
+                <SelectedSizeCard
+                  coinName={coinName}
+                  purityText={purityText}
+                  piecesHref={piecesHref}
+                />
+              </div>
+            </div>
         </div>
 
         <p className="mt-6 select-text text-center font-serif text-[17px] italic tracking-wide text-[#0A2D23] sm:mt-8 sm:text-[19px]">
