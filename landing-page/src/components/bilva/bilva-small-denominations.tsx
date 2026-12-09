@@ -42,8 +42,8 @@ function MetalIcon({ metal }: { metal: MetalOption }) {
 }
 
 /**
- * Start Small — matches Figma: cream editorial left + lifestyle photo right
- * (soft fabric edge in the asset), Gold default / Silver swap, photos zoomed out 25%.
+ * Start Small — Figma: cream copy left, photo full-bleed on the right
+ * (no mat). Gold default / Silver swaps the photo. Size card sits on the image.
  */
 export function BilvaSmallDenominations({
   data,
@@ -99,40 +99,42 @@ export function BilvaSmallDenominations({
           Desktop canvas: one composition — cream left / photo right.
           Photo is pinned to the right 58% so the fabric edge reads like the Figma soft join.
         */}
-        <div className="relative w-full lg:aspect-[16/10] lg:min-h-[620px] lg:max-h-[740px]">
-          {/* RIGHT photo panel (desktop) */}
+        <div className="relative w-full lg:aspect-[16/10] lg:min-h-[640px]">
+          {/* RIGHT photo — full bleed, no mat. Fills the panel edge to edge. */}
           <div
-            className="pointer-events-none absolute inset-y-0 right-0 z-0 hidden overflow-hidden bg-[#C5CBB8] lg:block"
+            className="absolute inset-y-0 right-0 z-0 hidden overflow-hidden lg:block"
             style={{ width: "58%" }}
           >
-            {/* Zoom out 25%: scale 0.75 inside overflow clip, sage fill in margins */}
-            <div className="absolute inset-0 origin-center scale-75">
-              <Image
-                key={sceneSrc}
-                src={sceneSrc}
-                alt={sceneAlt}
-                fill
-                sizes="58vw"
-                className="object-cover object-[center_45%] transition-opacity duration-500"
-                priority
+            <Image
+              key={sceneSrc}
+              src={sceneSrc}
+              alt={sceneAlt}
+              fill
+              sizes="58vw"
+              className="object-cover object-center transition-opacity duration-500"
+              priority
+            />
+            <div className="pointer-events-auto absolute bottom-6 right-5 z-20 min-w-[210px] rounded-[12px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:bottom-8 sm:right-6 sm:min-w-[230px] sm:p-5">
+              <SelectedSizeCard
+                coinName={coinName}
+                purityText={purityText}
+                piecesHref={piecesHref}
               />
             </div>
           </div>
 
-          {/* Mobile photo first */}
-          <div className="relative mb-6 block h-[260px] overflow-hidden bg-[#C5CBB8] sm:mb-8 sm:h-[340px] lg:hidden">
-            <div className="absolute inset-0 origin-center scale-75">
-              <Image
-                key={`m-${sceneSrc}`}
-                src={sceneSrc}
-                alt={sceneAlt}
-                fill
-                sizes="100vw"
-                className="object-cover object-[center_40%] transition-opacity duration-500"
-                priority
-              />
-            </div>
-            <div className="absolute bottom-3 right-3 z-20 min-w-[170px] rounded-[10px] border border-[#C5A059]/60 bg-[#FAF8F5]/95 p-3.5 shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-md">
+          {/* Mobile photo — full bleed, card on the image */}
+          <div className="relative mb-6 block h-[280px] overflow-hidden sm:mb-8 sm:h-[380px] lg:hidden">
+            <Image
+              key={`m-${sceneSrc}`}
+              src={sceneSrc}
+              alt={sceneAlt}
+              fill
+              sizes="100vw"
+              className="object-cover object-center transition-opacity duration-500"
+              priority
+            />
+            <div className="absolute bottom-3 right-3 z-20 min-w-[170px] rounded-[10px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-3.5 shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-md">
               <SelectedSizeCard
                 coinName={coinName}
                 purityText={purityText}
@@ -233,15 +235,6 @@ export function BilvaSmallDenominations({
 
             {/* Spacer aligns with photo column */}
             <div className="pointer-events-none hidden lg:col-span-7 lg:block" aria-hidden />
-          </div>
-
-          {/* Desktop SELECTED SIZE */}
-          <div className="absolute bottom-8 right-5 z-20 hidden min-w-[210px] rounded-[12px] border border-[#C5A059]/60 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:bottom-10 sm:right-6 sm:min-w-[230px] sm:p-5 lg:block xl:right-8">
-            <SelectedSizeCard
-              coinName={coinName}
-              purityText={purityText}
-              piecesHref={piecesHref}
-            />
           </div>
         </div>
 
