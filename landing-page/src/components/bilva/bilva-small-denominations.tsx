@@ -96,22 +96,25 @@ export function BilvaSmallDenominations({
     >
       <div className={BILVA_SITE_SHELL_CLASS}>
         {/*
-          Desktop canvas: one composition — cream left / photo right.
-          Photo is pinned to the right 58% so the fabric edge reads like the Figma soft join.
+          Slanted join: photo’s left edge runs from upper-right down toward the copy
+          (wider at the bottom), matching the Figma diagonal.
         */}
-        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-6 xl:gap-8">
-          {/* Mobile photo — full artwork, zoomed out, card on the image */}
-          <div className="relative order-first aspect-[3/2] w-full overflow-hidden bg-[#FAF7F2] lg:hidden">
+        <div className="relative lg:min-h-[600px]">
+          {/* Mobile photo with a slanted bottom edge */}
+          <div
+            className="relative mb-6 aspect-[3/2] w-full overflow-hidden bg-[#FAF7F2] lg:hidden"
+            style={{ clipPath: "polygon(0 0, 100% 0, 100% 86%, 0 100%)" }}
+          >
             <Image
               key={`m-${sceneSrc}`}
               src={sceneSrc}
               alt={sceneAlt}
               fill
               sizes="100vw"
-              className="origin-center scale-[0.72] object-contain object-center transition-opacity duration-500"
+              className="object-cover object-center transition-opacity duration-500"
               priority
             />
-            <div className="absolute bottom-3 right-3 z-20 min-w-[170px] rounded-[10px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-3.5 shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-md">
+            <div className="absolute bottom-8 right-3 z-20 min-w-[170px] rounded-[10px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-3.5 shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-md">
               <SelectedSizeCard
                 coinName={coinName}
                 purityText={purityText}
@@ -121,7 +124,33 @@ export function BilvaSmallDenominations({
             </div>
           </div>
 
-            <div className="flex max-w-[420px] flex-col justify-center lg:col-span-5 lg:py-4 lg:pr-2">
+          {/* Desktop photo — diagonal left edge, zoomed out inside the clip */}
+          <div
+            className="absolute inset-y-0 right-0 z-0 hidden overflow-hidden lg:block"
+            style={{
+              width: "66%",
+              clipPath: "polygon(18% 0, 100% 0, 100% 100%, 0% 100%)",
+            }}
+          >
+            <Image
+              key={sceneSrc}
+              src={sceneSrc}
+              alt={sceneAlt}
+              fill
+              sizes="66vw"
+              className="object-cover object-[center_42%] transition-opacity duration-500"
+              priority
+            />
+            <div className="pointer-events-auto absolute bottom-8 right-5 z-20 min-w-[210px] rounded-[12px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:right-6 sm:min-w-[230px] sm:p-5">
+              <SelectedSizeCard
+                coinName={coinName}
+                purityText={purityText}
+                piecesHref={piecesHref}
+              />
+            </div>
+          </div>
+
+            <div className="relative z-10 flex max-w-[420px] flex-col justify-center lg:min-h-[600px] lg:w-[42%] lg:py-6 lg:pr-6">
               <div className="mb-2.5 flex items-center gap-3 sm:mb-3">
                 <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.22em] text-[#A67C44] sm:text-[11.5px]">
                   {eyebrow}
@@ -205,26 +234,6 @@ export function BilvaSmallDenominations({
                 <p className="mt-2.5 font-sans text-[11px] italic text-[#5A7369]">
                   Available weights vary by metal and design.
                 </p>
-              </div>
-            </div>
-
-            {/* Full artwork (3:2). scale shows the whole scene, zoomed out, on the page cream. */}
-            <div className="relative hidden aspect-[3/2] w-full overflow-hidden bg-[#FAF7F2] lg:col-span-7 lg:block">
-              <Image
-                key={sceneSrc}
-                src={sceneSrc}
-                alt={sceneAlt}
-                fill
-                sizes="58vw"
-                className="origin-center scale-[0.7] object-contain object-center transition-opacity duration-500"
-                priority
-              />
-              <div className="absolute bottom-2 right-2 z-20 min-w-[210px] rounded-[12px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:bottom-4 sm:right-3 sm:min-w-[230px] sm:p-5">
-                <SelectedSizeCard
-                  coinName={coinName}
-                  purityText={purityText}
-                  piecesHref={piecesHref}
-                />
               </div>
             </div>
         </div>
