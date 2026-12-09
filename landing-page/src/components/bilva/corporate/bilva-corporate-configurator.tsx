@@ -8,6 +8,7 @@ import {
   type CorporateGiftingPageData,
 } from "@/data/bilva/corporate-gifting";
 import { BilvaCorporateEnquiryPage } from "@/components/bilva/corporate/bilva-corporate-enquiry-page";
+import type { FormChromePayload } from "@/lib/bilva-landing-chrome-server";
 
 // Clean bespoke SVG line icons matching the reference image exactly
 function PackagingIcon() {
@@ -74,6 +75,7 @@ interface BilvaCorporateConfiguratorProps {
   data?: CorporateGiftingPageData;
   /** When true, right column shows the full enquiry form (corporate signature). */
   embedEnquiry?: boolean;
+  enquiryChrome?: FormChromePayload | null;
   onRequestQuote?: (config: {
     quantity: string;
     finish: string;
@@ -86,6 +88,7 @@ interface BilvaCorporateConfiguratorProps {
 export function BilvaCorporateConfigurator({
   data = CORPORATE_GIFTING_DATA,
   embedEnquiry = false,
+  enquiryChrome = null,
   onRequestQuote,
   onSpeakSpecialist,
 }: BilvaCorporateConfiguratorProps) {
@@ -183,7 +186,7 @@ export function BilvaCorporateConfigurator({
 
             {embedEnquiry ? (
               <div id="enquiry" className="min-w-0 scroll-mt-24">
-                <BilvaCorporateEnquiryPage embedded />
+                <BilvaCorporateEnquiryPage embedded chrome={enquiryChrome} />
               </div>
             ) : (
               <div className="flex flex-col justify-between border border-[#CCD0B8] bg-[#DEE0CB] p-6 sm:p-7 lg:p-8">

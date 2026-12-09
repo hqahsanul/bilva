@@ -60,7 +60,7 @@ export function catalogToGoldCollectionProduct(
 export function shelfProductsToGoldCollection(
   products?: CatalogProductCard[] | null,
 ): GoldCollectionProduct[] | null {
-  if (!products?.length) return null;
+  if (products == null) return null;
   return products.map(catalogToGoldCollectionProduct);
 }
 
@@ -70,7 +70,12 @@ export function mergeMetalCollectionConfig(
   shelf?: ProductShelfCms | null,
 ): MetalCollectionPageConfig {
   const hero = mergeHeroChrome(config.hero, chrome);
-  const shelfProducts = shelfProductsToGoldCollection(shelf?.products);
+  // No CMS shelf → static catalogue. CMS shelf with products (even []) wins.
+  // products omitted/undefined on shelf → treat as API failure / use static.
+  const shelfProducts =
+    shelf != null && shelf.products !== undefined
+      ? shelfProductsToGoldCollection(shelf.products) ?? []
+      : null;
   return {
     ...config,
     hero,

@@ -44,8 +44,9 @@ export function BilvaBestSellers({
 }: {
   data?: BilvaLandingPageProps["bestSellers"];
 } = {}) {
+  // `products` present (even []) means CMS shelf — do not swap in mock catalogue.
   const products =
-    data?.products && data.products.length > 0
+    data?.products !== undefined
       ? data.products
       : buildDefaultBestSellerProducts();
   const eyebrow = data?.eyebrow ?? "CUSTOMER FAVOURITES";
@@ -54,6 +55,7 @@ export function BilvaBestSellers({
   const viewAllHref = data?.viewAllHref ?? BEST_SELLERS_PATH;
   const viewAllLabel = data?.viewAllLabel ?? "View all best sellers";
   const [activeSlide, setActiveSlide] = useState(0);
+  // Hooks below must run unconditionally — empty CMS shelf renders null after hooks.
   const { has: isWishlisted, toggle: toggleWishlistItem } = useBilvaWishlist();
   const { add: addToBag, has: isInBag, remove: removeFromBag } = useBilvaBag();
   const { show: showToast } = useBilvaToast();
@@ -141,6 +143,8 @@ export function BilvaBestSellers({
     container.addEventListener("scroll", syncActiveFromScroll, { passive: true });
     return () => container.removeEventListener("scroll", syncActiveFromScroll);
   }, [getCards]);
+
+  if (!products.length) return null;
 
   return (
     <section

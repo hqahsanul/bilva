@@ -32,13 +32,25 @@ function HeartButton() {
 
 export function BilvaLakshmiGoldRelated({
   relatedTitle,
+  relatedEyebrow,
+  relatedIntro,
+  relatedExploreLabel,
+  relatedExploreHref,
   products,
 }: {
   relatedTitle?: string;
+  relatedEyebrow?: string;
+  relatedIntro?: string;
+  relatedExploreLabel?: string;
+  relatedExploreHref?: string;
   products?: CatalogProductCard[] | null;
 } = {}) {
   const { related } = LAKSHMI_GOLD_COIN_DATA;
   const title = relatedTitle?.trim() || related.title;
+  const eyebrow = relatedEyebrow?.trim() || related.eyebrow;
+  const intro = relatedIntro?.trim() || related.intro;
+  const exploreLabel = relatedExploreLabel?.trim() || related.explore;
+  const exploreHref = relatedExploreHref?.trim() || GOLD_COINS_AND_BARS_PATH;
   const items =
     products?.length ?
       products.map((product, index) => ({
@@ -62,14 +74,14 @@ export function BilvaLakshmiGoldRelated({
             <div>
               <p className="flex items-center gap-2.5 font-sans text-[11px] font-semibold uppercase tracking-[0.22em] text-[#143028]">
                 <span className="inline-block h-px w-5 bg-[#143028]" />
-                {related.eyebrow}
+                {eyebrow}
               </p>
               <h2 className="mt-2 font-serif text-[clamp(2.15rem,3.5vw,2.85rem)] font-medium leading-[1.05] text-[#143028]">{title}</h2>
-              <p className="mt-2 font-sans text-[15px] text-[#6A736C]">{related.intro}</p>
+              <p className="mt-2 font-sans text-[15px] text-[#6A736C]">{intro}</p>
             </div>
             <div className="flex items-center gap-3 pb-1">
-              <Link href={GOLD_COINS_AND_BARS_PATH} className="inline-flex items-center gap-1.5 border-b border-[#C4A15A] pb-0.5 font-sans text-[14.5px] font-medium text-[#143028]">
-                {related.explore}
+              <Link href={exploreHref} className="inline-flex items-center gap-1.5 border-b border-[#C4A15A] pb-0.5 font-sans text-[14.5px] font-medium text-[#143028]">
+                {exploreLabel}
                 <ArrowRight size={15} />
               </Link>
               <button type="button" aria-label="Previous pieces" className="ml-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#D5CFC4] text-[#143028]">

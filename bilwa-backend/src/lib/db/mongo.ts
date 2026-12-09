@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
-import { ensureTicketIndexes } from "./ensure-ticket-indexes.js";
 import { logger } from "../logger/index.js";
 
 let connecting: Promise<typeof mongoose> | null = null;
@@ -24,35 +23,8 @@ export const connectMongo = async (): Promise<typeof mongoose> => {
 
   await connecting;
   connecting = null;
-  await migrateTicketIndexes();
   return mongoose;
 };
-
-/** A dropped Mongo socket during first boot must not exit the process. */
-async function migrateTicketIndexes(): Promise<void> {
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      if (mongoose.connection.readyState !== 1) {
-        await mongoose.connect(env.MONGO_URI, {
-          dbName: env.MONGO_DB,
-          serverSelectionTimeoutMS: 10000,
-          maxPoolSize: 25,
-          minPoolSize: 2,
-        });
-      }
-      await ensureTicketIndexes();
-      return;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      if (attempt === 3) {
-        logger.warn("ticket index migration skipped", { err: message });
-        return;
-      }
-      logger.warn("ticket index migration retrying", { attempt, err: message });
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-    }
-  }
-}
 
 export const disconnectMongo = async () => {
   if (mongoose.connection.readyState !== 0) {

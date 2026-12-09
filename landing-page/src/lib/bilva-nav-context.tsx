@@ -2,18 +2,30 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import type { BilvaNavCmsPayload } from "@/lib/bilva-landing-page-props";
+import type { BilvaSearchOverlayCms } from "@/lib/bilva-search-overlay-types";
 
-const BilvaNavCmsContext = createContext<BilvaNavCmsPayload | null>(null);
+export type BilvaGlobalCms = {
+  nav: BilvaNavCmsPayload | null;
+  searchOverlay: BilvaSearchOverlayCms | null;
+};
 
-/** Site-wide menu from the CRM, loaded once in the root layout. */
+const BilvaNavCmsContext = createContext<BilvaGlobalCms>({
+  nav: null,
+  searchOverlay: null,
+});
+
+/** Site-wide chrome from the CRM, loaded once in the root layout. */
 export function BilvaNavCmsProvider({
   value,
   children,
 }: {
-  value: BilvaNavCmsPayload | null;
+  value: BilvaGlobalCms;
   children: ReactNode;
 }) {
   return <BilvaNavCmsContext.Provider value={value}>{children}</BilvaNavCmsContext.Provider>;
 }
 
-export const useBilvaNavCms = () => useContext(BilvaNavCmsContext);
+export const useBilvaGlobalCms = () => useContext(BilvaNavCmsContext);
+
+/** @deprecated Prefer useBilvaGlobalCms().nav */
+export const useBilvaNavCms = () => useContext(BilvaNavCmsContext).nav;

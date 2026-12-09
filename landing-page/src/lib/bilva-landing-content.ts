@@ -28,12 +28,17 @@ export async function fetchLandingContent(
   try {
     const res = await fetch(
       `${apiBase()}/landing/content?page=${encodeURIComponent(pageKey)}`,
-      { next: { revalidate: 30 } },
+      {
+        next: {
+          revalidate: 30,
+          tags: ["landing-content", `landing-content:${pageKey}`],
+        },
+      },
     );
     if (!res.ok) return null;
     const body = (await res.json()) as { items?: LandingSectionDto[] };
+    // Empty array means API is up but no sections — do not treat as total failure.
     const items = body.items ?? [];
-    if (!items.length) return null;
     return items
       .slice()
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
@@ -50,12 +55,16 @@ export async function fetchCatalogProducts(
   try {
     const res = await fetch(
       `${apiBase()}/catalog/products?skus=${encodeURIComponent(clean.join(","))}`,
-      { next: { revalidate: 30 } },
+      {
+        next: {
+          revalidate: 30,
+          tags: ["catalog-products"],
+        },
+      },
     );
     if (!res.ok) return null;
     const body = (await res.json()) as { items?: CatalogProductCard[] };
-    const items = body.items ?? [];
-    return items.length ? items : null;
+    return body.items ?? [];
   } catch {
     return null;
   }

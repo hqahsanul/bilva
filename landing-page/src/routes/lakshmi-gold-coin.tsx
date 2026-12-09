@@ -24,6 +24,10 @@ export default function LakshmiGoldCoinPage({
       <BilvaLakshmiGoldReviews />
       <BilvaLakshmiGoldRelated
         relatedTitle={pdp?.relatedTitle}
+        relatedEyebrow={pdp?.relatedEyebrow}
+        relatedIntro={pdp?.relatedIntro}
+        relatedExploreLabel={pdp?.relatedExploreLabel}
+        relatedExploreHref={pdp?.relatedExploreHref}
         products={relatedProducts ?? undefined}
       />
       <BilvaFooter showPreFooterCta={false} data={footer ?? undefined} />

@@ -61,6 +61,17 @@ const Schema = z.object({
   /** Landing-page `public` folder; menu images under /images are copied into object storage on boot. */
   LANDING_ASSETS_DIR: z.string().min(1).optional(),
 
+  /**
+   * When set, CRM landing-content writes POST to this URL so Next can `revalidateTag`.
+   * Example: http://landing:8000/api/revalidate
+   */
+  LANDING_REVALIDATE_URL: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.string().url().optional(),
+  ),
+  /** Shared secret for landing revalidate route (`x-revalidate-secret` / body.secret). */
+  LANDING_REVALIDATE_SECRET: z.string().min(8).optional(),
+
   CORS_ORIGIN: z.string().default("*"),
   RATE_LIMIT_DISABLED: z
     .union([z.literal("true"), z.literal("false")])

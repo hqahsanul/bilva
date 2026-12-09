@@ -24,10 +24,18 @@ export function BilvaSignatureCollection({
   const sectionSubcopy = data?.subtitle ?? SIGNATURE_SECTION.subcopy;
   const exploreAllHref = data?.viewAllHref ?? SIGNATURE_SECTION.exploreAllHref;
   const exploreAllLabel = data?.viewAllLabel ?? SIGNATURE_SECTION.exploreAllLabel;
-  const featured = data?.signatureProducts?.featured ?? SIGNATURE_FEATURED;
-  const stack = data?.signatureProducts?.stack ?? SIGNATURE_STACK;
+  // undefined = no CMS shelf (use static). null = CMS shelf with no catalog products.
+  const featured =
+    data?.signatureProducts === null
+      ? null
+      : (data?.signatureProducts?.featured ?? SIGNATURE_FEATURED);
+  const stack =
+    data?.signatureProducts === null
+      ? []
+      : (data?.signatureProducts?.stack ?? SIGNATURE_STACK);
 
   const { has: isWishlisted, toggle: toggleWishlistItem } = useBilvaWishlist();
+  if (!featured) return null;
   const featuredSaved = isWishlisted(featured.id);
 
   return (

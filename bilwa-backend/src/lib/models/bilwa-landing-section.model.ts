@@ -24,6 +24,13 @@ export const BILWA_LANDING_PAGE_KEYS = [
   "pdp-lakshmi-gold",
   "pdp-lakshmi-silver",
   "pdp-five-mukhi",
+  "bag",
+  "wishlist",
+  "checkout",
+  "my-account",
+  "login",
+  "corporate-enquiry",
+  "gifting-enquiry",
 ] as const;
 
 export const BILWA_LANDING_SECTION_TYPES = [
@@ -41,6 +48,9 @@ export const BILWA_LANDING_SECTION_TYPES = [
   "rich_page",
   "list_page_chrome",
   "pdp_chrome",
+  "search_overlay",
+  "form_chrome",
+  "commerce_chrome",
 ] as const;
 
 const BilwaLandingSectionSchema = new Schema(

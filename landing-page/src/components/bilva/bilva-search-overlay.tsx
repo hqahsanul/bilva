@@ -11,12 +11,9 @@ import {
   SEARCH_PREVIEW_PRODUCTS,
   SEARCH_SUGGESTIONS,
 } from "@/data/bilva/search";
+import type { BilvaSearchOverlayCms } from "@/lib/bilva-search-overlay-types";
 
 const TEAL = "#387C71";
-
-const SUGGESTED_SEARCHES = SEARCH_SUGGESTIONS;
-const MATCHING_CATEGORIES = SEARCH_CATEGORIES;
-const PREVIEW_PRODUCTS = SEARCH_PREVIEW_PRODUCTS;
 
 function matchQuery(query: string, text: string) {
   const q = query.trim().toLowerCase();
@@ -29,6 +26,7 @@ export type BilvaSearchOverlayProps = {
   onQueryChange: (value: string) => void;
   onClose: () => void;
   onSubmit?: () => void;
+  data?: BilvaSearchOverlayCms | null;
 };
 
 export function BilvaSearchOverlay({
@@ -36,25 +34,60 @@ export function BilvaSearchOverlay({
   onQueryChange,
   onClose,
   onSubmit,
+  data,
 }: BilvaSearchOverlayProps) {
   const trimmed = query.trim();
   const displayQuery = trimmed;
 
+  const suggestionsBase = useMemo(
+    () =>
+      data?.suggestions?.length ? data.suggestions.map(String) : [...SEARCH_SUGGESTIONS],
+    [data?.suggestions],
+  );
+  const categoriesBase = useMemo(
+    () =>
+      data?.categories?.length
+        ? data.categories.map((c) => ({ label: String(c.label), href: String(c.href) }))
+        : [...SEARCH_CATEGORIES],
+    [data?.categories],
+  );
+  const previewProducts = useMemo(
+    () =>
+      data?.previewProducts?.length
+        ? data.previewProducts.map((p) => ({
+            id: String(p.id),
+            label: String(p.label),
+            href: String(p.href),
+            image: String(p.image),
+            alt: String(p.alt),
+          }))
+        : [...SEARCH_PREVIEW_PRODUCTS],
+    [data?.previewProducts],
+  );
+
+  const placeholder =
+    data?.placeholder ?? "Search gold coins, silver bars, rudraksh…";
+  const suggestionsTitle = data?.suggestionsTitle ?? "Suggested searches";
+  const categoriesTitle = data?.categoriesTitle ?? "Matching categories";
+  const previewTitle = data?.previewTitle ?? "Product preview";
+  const viewProductLabel = data?.viewProductLabel ?? "View product details";
+  const viewAllLabel = data?.viewAllLabel ?? "View all results";
+
   const suggestions = useMemo(
-    () => SUGGESTED_SEARCHES.filter((item) => matchQuery(query, item)),
-    [query]
+    () => suggestionsBase.filter((item) => matchQuery(query, item)),
+    [query, suggestionsBase],
   );
 
   const categories = useMemo(
-    () => MATCHING_CATEGORIES.filter((item) => matchQuery(query, item.label)),
-    [query]
+    () => categoriesBase.filter((item) => matchQuery(query, item.label)),
+    [query, categoriesBase],
   );
 
   const showEmptyHints = trimmed.length === 0;
   const suggestionList =
-    showEmptyHints ? SUGGESTED_SEARCHES : suggestions.length ? suggestions : SUGGESTED_SEARCHES;
+    showEmptyHints ? suggestionsBase : suggestions.length ? suggestions : suggestionsBase;
   const categoryList =
-    showEmptyHints ? MATCHING_CATEGORIES : categories.length ? categories : MATCHING_CATEGORIES;
+    showEmptyHints ? categoriesBase : categories.length ? categories : categoriesBase;
 
   return (
     <div
@@ -84,7 +117,7 @@ export function BilvaSearchOverlay({
             onKeyDown={(e) => {
               if (e.key === "Enter") onSubmit?.();
             }}
-            placeholder="Search gold coins, silver bars, rudraksh…"
+            placeholder={placeholder}
             className="min-w-0 flex-1 bg-transparent font-sans text-[17px] font-medium tracking-[0.02em] text-[#0A2D23] caret-[#0A2D23] placeholder:font-medium placeholder:text-[#849B90] focus:outline-none xl:text-[18px]"
             autoFocus
             autoComplete="off"
@@ -111,7 +144,7 @@ export function BilvaSearchOverlay({
       </div>
 
       <div className="mt-4 flex flex-col gap-5 border-t border-[#EFEAE2] pt-4 lg:flex-row lg:gap-0">
-        <SearchColumn title="Suggested searches">
+        <SearchColumn title={suggestionsTitle}>
           <ul className="space-y-2.5 font-sans text-[17px] font-medium tracking-[0.02em] text-[#283832] xl:text-[18px]">
             {suggestionList.map((item) => (
               <li key={item}>
@@ -127,7 +160,7 @@ export function BilvaSearchOverlay({
           </ul>
         </SearchColumn>
 
-        <SearchColumn title="Matching categories" bordered className="lg:w-[26%]">
+        <SearchColumn title={categoriesTitle} bordered className="lg:w-[26%]">
           <ul className="space-y-2.5 font-sans text-[17px] font-medium tracking-[0.02em] text-[#283832] xl:text-[18px]">
             {categoryList.map((item) => (
               <li key={item.label}>
@@ -143,9 +176,9 @@ export function BilvaSearchOverlay({
           </ul>
         </SearchColumn>
 
-        <SearchColumn title="Product preview" bordered className="lg:min-w-0 lg:flex-1">
+        <SearchColumn title={previewTitle} bordered className="lg:min-w-0 lg:flex-1">
           <div className="grid gap-4 sm:grid-cols-2">
-            {PREVIEW_PRODUCTS.map((product) => (
+            {previewProducts.map((product) => (
               <div key={product.id} className="flex min-w-0 items-center gap-3">
                 <div className="relative h-[64px] w-[64px] shrink-0 overflow-hidden rounded-[5px] border border-[#E8E1D5] bg-[#F7F3EB]">
                   <Image
@@ -166,7 +199,7 @@ export function BilvaSearchOverlay({
                     className="mt-1 inline-flex items-center gap-1 font-sans text-[15px] font-semibold tracking-[0.02em] transition-colors hover:underline xl:text-[16px]"
                     style={{ color: TEAL }}
                   >
-                    View product details
+                    {viewProductLabel}
                     <span aria-hidden>→</span>
                   </Link>
                 </div>
@@ -183,7 +216,7 @@ export function BilvaSearchOverlay({
           className="inline-flex items-center gap-1 font-sans text-[17px] font-semibold tracking-[0.02em] transition-opacity hover:opacity-85 xl:text-[18px]"
           style={{ color: TEAL }}
         >
-          {displayQuery ? `View all results for ${displayQuery}` : "View all results"}
+          {displayQuery ? `${viewAllLabel} for ${displayQuery}` : viewAllLabel}
           <span aria-hidden>→</span>
         </Link>
       </div>

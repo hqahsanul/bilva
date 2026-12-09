@@ -24,20 +24,22 @@ Set-Location $Root
 
 $ValidServices = @(
     "mongo", "redis", "rabbitmq", "kafka", "kafka-ui",
-    "backend", "crm", "landing"
+    "backend", "landing-backend", "crm", "landing"
 )
 
 $AliasMap = @{
-    "api"      = "backend"
-    "db"       = "mongo"
-    "mongodb"  = "mongo"
-    "mq"       = "rabbitmq"
-    "rabbit"   = "rabbitmq"
-    "ui"       = "kafka-ui"
-    "kafkaui"  = "kafka-ui"
-    "web"      = "landing"
-    "site"     = "landing"
-    "frontend" = "crm"
+    "api"           = "backend"
+    "landing-api"   = "landing-backend"
+    "landingapi"    = "landing-backend"
+    "db"            = "mongo"
+    "mongodb"       = "mongo"
+    "mq"            = "rabbitmq"
+    "rabbit"        = "rabbitmq"
+    "ui"            = "kafka-ui"
+    "kafkaui"       = "kafka-ui"
+    "web"           = "landing"
+    "site"          = "landing"
+    "frontend"      = "crm"
 }
 
 function Show-Help {
@@ -59,10 +61,10 @@ Bilva CLI
   restart = docker compose restart        (bounce only; no image rebuild)
 
   Services:
-    mongo  redis  rabbitmq  kafka  kafka-ui  backend  crm  landing
+    mongo  redis  rabbitmq  kafka  kafka-ui  backend  landing-backend  crm  landing
 
   Aliases:
-    api→backend  db|mongodb→mongo  mq|rabbit→rabbitmq
+    api→backend  landing-api→landing-backend  db|mongodb→mongo  mq|rabbit→rabbitmq
     ui|kafkaui→kafka-ui  web|site→landing  frontend→crm
 
   Logs:
@@ -79,8 +81,8 @@ Bilva CLI
 
   Examples:
     bilwa start all
-    bilwa start backend crm
-    bilwa restart backend
+    bilwa start landing-backend crm
+    bilwa restart landing-backend
     bilwa logs crm
     bilwa seed admin
 
@@ -164,14 +166,16 @@ function Show-Urls {
     $landing = if ($env:LANDING_PORT) { $env:LANDING_PORT } else { "8000" }
     $crm = if ($env:CRM_PORT) { $env:CRM_PORT } else { "8001" }
     $api = if ($env:API_PORT) { $env:API_PORT } else { "8400" }
+    $landingApi = if ($env:LANDING_API_PORT) { $env:LANDING_API_PORT } else { "8410" }
     $kafkaUi = if ($env:KAFKA_UI_PORT) { $env:KAFKA_UI_PORT } else { "8088" }
     $rabbitMgmt = if ($env:RABBITMQ_MGMT_PORT) { $env:RABBITMQ_MGMT_PORT } else { "8568" }
     Write-Host ""
-    Write-Host "  Landing   http://localhost:$landing" -ForegroundColor Green
-    Write-Host "  CRM       http://localhost:$crm" -ForegroundColor Green
-    Write-Host "  API       http://localhost:$api" -ForegroundColor Green
-    Write-Host "  Kafka UI  http://localhost:$kafkaUi" -ForegroundColor DarkCyan
-    Write-Host "  RabbitMQ  http://localhost:$rabbitMgmt" -ForegroundColor DarkCyan
+    Write-Host "  Landing          http://localhost:$landing" -ForegroundColor Green
+    Write-Host "  CRM              http://localhost:$crm" -ForegroundColor Green
+    Write-Host "  API (backend)    http://localhost:$api" -ForegroundColor Green
+    Write-Host "  Landing backend  http://localhost:$landingApi" -ForegroundColor Green
+    Write-Host "  Kafka UI         http://localhost:$kafkaUi" -ForegroundColor DarkCyan
+    Write-Host "  RabbitMQ         http://localhost:$rabbitMgmt" -ForegroundColor DarkCyan
     Write-Host ""
 }
 

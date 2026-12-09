@@ -16,13 +16,27 @@ import {
 } from "@/lib/bilva-customer-session";
 import { useCustomerSession } from "@/lib/bilva-customer-session-context";
 import { LOGIN_DATA } from "@/data/bilva/login";
+import type { CommerceChromePayload } from "@/lib/bilva-landing-chrome-server";
 import styles from "./bilva-login-page.module.css";
 
 type Step = "identity" | "name" | "otp";
 type Mode = "signin" | "signup";
 
-export function BilvaLoginPage() {
-  const { hero, card } = LOGIN_DATA;
+export function BilvaLoginPage({ chrome }: { chrome?: CommerceChromePayload | null } = {}) {
+  const hero = {
+    ...LOGIN_DATA.hero,
+    ...(chrome?.heading ? { heading: chrome.heading } : {}),
+    ...(chrome?.subtitle ? { subtitle: chrome.subtitle } : {}),
+    ...(chrome?.heroImageSrc ? { imageSrc: chrome.heroImageSrc } : {}),
+    ...(chrome?.heroImageAlt ? { imageAlt: chrome.heroImageAlt } : {}),
+  };
+  const card = {
+    ...LOGIN_DATA.card,
+    ...(chrome?.cardHeading || chrome?.title
+      ? { heading: chrome.cardHeading || chrome.title || LOGIN_DATA.card.heading }
+      : {}),
+    ...(chrome?.cardSubtitle ? { subtitle: chrome.cardSubtitle } : {}),
+  };
 
   const router = useRouter();
   const searchParams = useSearchParams();

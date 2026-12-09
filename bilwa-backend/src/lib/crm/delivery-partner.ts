@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
-import { ApiError, logger } from "../index.js";
+import { ApiError } from "../errors/index.js";
+import { logger } from "../logger/index.js";
 import {
   BILWA_FULFILMENT_STATUSES,
   BilwaOrderModel,

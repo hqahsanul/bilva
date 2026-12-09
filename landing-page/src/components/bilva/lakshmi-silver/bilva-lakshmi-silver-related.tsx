@@ -9,13 +9,16 @@ import type { CatalogProductCard } from "@/lib/bilva-landing-content";
 
 export function BilvaLakshmiSilverRelated({
   relatedTitle,
+  relatedEyebrow,
   products,
 }: {
   relatedTitle?: string;
+  relatedEyebrow?: string;
   products?: CatalogProductCard[] | null;
 } = {}) {
   const { related } = LAKSHMI_SILVER_COIN_DATA;
   const title = relatedTitle?.trim() || related.title;
+  const eyebrow = relatedEyebrow?.trim() || related.eyebrow;
   const shelfItems =
     products?.length ?
       products.map((product) => ({
@@ -36,7 +39,7 @@ export function BilvaLakshmiSilverRelated({
       <div className={BILVA_SITE_SHELL_CLASS}>
         {/* Eyebrow */}
         <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.22em] text-[#8B6F3E]">
-          {related.eyebrow}
+          {eyebrow}
         </span>
 
         {/* Title */}

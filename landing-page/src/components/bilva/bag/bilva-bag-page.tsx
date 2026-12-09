@@ -16,6 +16,7 @@ import {
   BilvaEmptyBagState,
   BilvaRatesBanner,
 } from "@/components/bilva/use-cases/bilva-use-case-states";
+import type { CommerceChromePayload } from "@/lib/bilva-landing-chrome-server";
 
 function formatInr(value: number) {
   return `₹${value.toLocaleString("en-IN")}`;
@@ -36,7 +37,16 @@ function toBagLine(entry: BilvaBagEntry): BagLine {
   };
 }
 
-export function BilvaBagPage() {
+export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null } = {}) {
+  const copy = {
+    ...BAG_PAGE,
+    ...(chrome?.title ? { title: chrome.title } : {}),
+    ...(chrome?.crumbCurrent ? { crumbCurrent: chrome.crumbCurrent } : {}),
+    ...(chrome?.continue ? { continue: chrome.continue } : {}),
+    ...(chrome?.continueHref ? { continueHref: chrome.continueHref } : {}),
+    ...(chrome?.summaryTitle ? { summaryTitle: chrome.summaryTitle } : {}),
+    ...(chrome?.checkout ? { checkout: chrome.checkout } : {}),
+  };
   const searchParams = useSearchParams();
   const attentionFromUrl = searchParams.get("attention") === "1";
   const {
@@ -73,22 +83,22 @@ export function BilvaBagPage() {
       <div className={`${BILVA_SITE_SHELL_CLASS} pt-6`}>
         <p className="font-sans text-[13px] font-medium text-[#6A736C]">
           <Link href="/" className="hover:text-[#143028]">
-            {BAG_PAGE.crumbHome}
+            {copy.crumbHome}
           </Link>
           <span className="mx-2 text-[#C4B8A8]">/</span>
-          {BAG_PAGE.crumbCurrent}
+          {copy.crumbCurrent}
         </p>
 
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-serif text-[clamp(2.2rem,3.4vw,2.8rem)] font-semibold leading-none text-[#143028]">{BAG_PAGE.title}</h1>
+            <h1 className="font-serif text-[clamp(2.2rem,3.4vw,2.8rem)] font-semibold leading-none text-[#143028]">{copy.title}</h1>
             <p className="mt-2 font-sans text-[15px] font-medium text-[#5C6B62]">
               {pieceCount === 1 ? "One piece selected." : `${pieceCount} pieces selected.`} Review the details before checkout.
             </p>
           </div>
-          <Link href={BAG_PAGE.continueHref} className="inline-flex items-center gap-2 font-sans text-[14.5px] font-semibold text-[#1F6B45] underline underline-offset-4">
+          <Link href={copy.continueHref} className="inline-flex items-center gap-2 font-sans text-[14.5px] font-semibold text-[#1F6B45] underline underline-offset-4">
             <ArrowLeft size={16} />
-            {BAG_PAGE.continue}
+            {copy.continue}
           </Link>
         </div>
 
@@ -162,17 +172,17 @@ export function BilvaBagPage() {
 
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[12px] bg-[#E7EFE4] px-4 py-3 font-sans text-[14px] font-medium text-[#143028]">
               <Info size={16} className="shrink-0" />
-              <span className="font-bold">{BAG_PAGE.pricingTitle}</span>
+              <span className="font-bold">{copy.pricingTitle}</span>
               <span className="hidden h-4 w-px bg-[#C5D0BE] sm:block" />
-              <span className="text-[#3E4E46]">{BAG_PAGE.pricingNote}</span>
+              <span className="text-[#3E4E46]">{copy.pricingNote}</span>
             </div>
 
             <div className="mt-10">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="font-serif text-[1.85rem] font-semibold text-[#143028]">{BAG_PAGE.extrasTitle}</h2>
-                <span className="rounded-full bg-[#E7EFE4] px-2.5 py-1 font-sans text-[12px] font-semibold text-[#1F6B45]">{BAG_PAGE.extrasEyebrow}</span>
+                <h2 className="font-serif text-[1.85rem] font-semibold text-[#143028]">{copy.extrasTitle}</h2>
+                <span className="rounded-full bg-[#E7EFE4] px-2.5 py-1 font-sans text-[12px] font-semibold text-[#1F6B45]">{copy.extrasEyebrow}</span>
               </div>
-              <p className="mt-1 font-sans text-[14.5px] font-medium text-[#5C6B62]">{BAG_PAGE.extrasIntro}</p>
+              <p className="mt-1 font-sans text-[14.5px] font-medium text-[#5C6B62]">{copy.extrasIntro}</p>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {BAG_EXTRAS.map((extra) => (
                   <article key={extra.id} className="overflow-hidden rounded-[16px] border border-[#E7E1D6] bg-white">
@@ -183,7 +193,7 @@ export function BilvaBagPage() {
                       <h3 className="font-serif text-[18px] font-semibold text-[#143028]">{extra.title}</h3>
                       <p className="mt-1 font-sans text-[13.5px] font-medium leading-snug text-[#5C6B62]">{extra.body}</p>
                       <Link href={extra.href} className="mt-3 inline-flex items-center gap-1 rounded-full border border-[#1A3324] px-3.5 py-1.5 font-sans text-[13.5px] font-semibold text-[#143028]">
-                        {BAG_PAGE.extrasAction} <Plus size={13} />
+                        {copy.extrasAction} <Plus size={13} />
                       </Link>
                     </div>
                   </article>
@@ -196,21 +206,21 @@ export function BilvaBagPage() {
 
           {lines.length > 0 ? (
           <aside className="rounded-[18px] bg-[#E7EFE4] p-5 sm:p-6 lg:sticky lg:top-6">
-            <h2 className="font-serif text-[1.65rem] font-semibold text-[#143028]">{BAG_PAGE.summaryTitle}</h2>
+            <h2 className="font-serif text-[1.65rem] font-semibold text-[#143028]">{copy.summaryTitle}</h2>
             <div className="mt-4 space-y-2.5 font-sans text-[14.5px] font-medium text-[#3E4E46]">
               <div className="flex justify-between">
                 <span>
-                  {BAG_PAGE.itemsLabel} ({pieceCount})
+                  {copy.itemsLabel} ({pieceCount})
                 </span>
                 <span className="font-semibold text-[#143028]">{formatInr(itemsTotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span>{BAG_PAGE.deliveryLabel}</span>
-                <span>{BAG_PAGE.deliveryValue}</span>
+                <span>{copy.deliveryLabel}</span>
+                <span>{copy.deliveryValue}</span>
               </div>
               <div className="flex justify-between">
-                <span>{BAG_PAGE.taxesLabel}</span>
-                <span>{BAG_PAGE.taxesValue}</span>
+                <span>{copy.taxesLabel}</span>
+                <span>{copy.taxesValue}</span>
               </div>
             </div>
 
@@ -219,7 +229,7 @@ export function BilvaBagPage() {
             </div>
 
             <div className="mt-5 border-t border-[#D5DECE] pt-4">
-              <p className="font-sans text-[14.5px] font-bold text-[#143028]">{BAG_PAGE.codeTitle}</p>
+              <p className="font-sans text-[14.5px] font-bold text-[#143028]">{copy.codeTitle}</p>
               <form
                 className="mt-2 flex gap-2"
                 onSubmit={(event) => {
@@ -230,11 +240,11 @@ export function BilvaBagPage() {
                 <input
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
-                  placeholder={BAG_PAGE.codePlaceholder}
+                  placeholder={copy.codePlaceholder}
                   className="h-10 min-w-0 flex-1 rounded-[8px] border border-[#E4DDD2] bg-white px-3 font-sans text-[14px] font-medium text-[#143028] outline-none"
                 />
                 <button type="submit" className="h-10 cursor-pointer rounded-[8px] bg-[#1A3324] px-4 font-sans text-[14px] font-semibold text-white">
-                  {BAG_PAGE.codeAction}
+                  {copy.codeAction}
                 </button>
               </form>
               {codeNote ? <p className="mt-2 font-sans text-[12.5px] font-medium text-[#3E4E46]">{codeNote}</p> : null}
@@ -243,13 +253,13 @@ export function BilvaBagPage() {
             <button type="button" onClick={() => setOffersOpen((open) => !open)} className="mt-4 flex w-full cursor-pointer items-center justify-between font-sans text-[14.5px] font-semibold text-[#1F6B45]">
               <span className="inline-flex items-center gap-2">
                 <Tag size={15} />
-                {BAG_PAGE.offersLabel} ({BAG_OFFERS.length})
+                {copy.offersLabel} ({BAG_OFFERS.length})
               </span>
               <ChevronDown size={16} className={offersOpen ? "rotate-180" : ""} />
             </button>
             {offersOpen ? (
               <div className="mt-3 rounded-[12px] bg-white/70 p-3">
-                <p className="font-sans text-[12.5px] font-medium text-[#6A736C]">{BAG_PAGE.offersNote}</p>
+                <p className="font-sans text-[12.5px] font-medium text-[#6A736C]">{copy.offersNote}</p>
                 <ul className="mt-2 space-y-2">
                   {BAG_OFFERS.map((offer) => (
                     <li key={offer.id} className="flex items-start gap-2 font-sans text-[13.5px] font-medium text-[#143028]">
@@ -266,10 +276,10 @@ export function BilvaBagPage() {
 
             <div className="mt-5 border-t border-[#D5DECE] pt-4">
               <div className="flex items-end justify-between">
-                <p className="font-sans text-[15px] font-bold text-[#143028]">{BAG_PAGE.estimateLabel}</p>
+                <p className="font-sans text-[15px] font-bold text-[#143028]">{copy.estimateLabel}</p>
                 <p className="font-serif text-[1.7rem] font-semibold text-[#143028]">{formatInr(itemsTotal)}</p>
               </div>
-              <p className="mt-1 font-sans text-[12.5px] font-medium text-[#5C6B62]">{BAG_PAGE.estimateNote}</p>
+              <p className="mt-1 font-sans text-[12.5px] font-medium text-[#5C6B62]">{copy.estimateNote}</p>
               {showAttention ? (
                 <p className="mt-4 rounded-[10px] border border-[#e8d4b0] bg-[#faf3e8] px-3 py-2 text-center font-sans text-[12.5px] font-medium text-[#4a4035]">
                   Review updated totals before you continue to checkout.
@@ -282,22 +292,22 @@ export function BilvaBagPage() {
                   showAttention ? "pointer-events-none opacity-45" : "cursor-pointer"
                 }`}
               >
-                {BAG_PAGE.checkout}
+                {copy.checkout}
                 <ArrowRight size={16} />
               </Link>
               <p className="mt-2 flex items-center justify-center gap-1.5 font-sans text-[13px] font-medium text-[#3E4E46]">
                 <Lock size={13} />
-                {BAG_PAGE.secure}
+                {copy.secure}
               </p>
-              <p className="text-center font-sans text-[12px] font-medium text-[#6A736C]">{BAG_PAGE.secureNote}</p>
+              <p className="text-center font-sans text-[12px] font-medium text-[#6A736C]">{copy.secureNote}</p>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-center gap-4 border-t border-[#D5DECE] pt-3 font-sans text-[13px] font-semibold text-[#1F6B45]">
               <span className="inline-flex items-center gap-1.5">
-                <Truck size={14} /> {BAG_PAGE.shipping}
+                <Truck size={14} /> {copy.shipping}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Headphones size={14} /> {BAG_PAGE.assistance}
+                <Headphones size={14} /> {copy.assistance}
               </span>
             </div>
           </aside>
@@ -306,8 +316,8 @@ export function BilvaBagPage() {
 
         {lines.length > 0 ? (
         <div className="mt-12">
-          <h2 className="font-serif text-[1.85rem] font-semibold text-[#143028]">{BAG_PAGE.alsoTitle}</h2>
-          <p className="mt-1 font-sans text-[14.5px] font-medium text-[#5C6B62]">{BAG_PAGE.alsoIntro}</p>
+          <h2 className="font-serif text-[1.85rem] font-semibold text-[#143028]">{copy.alsoTitle}</h2>
+          <p className="mt-1 font-sans text-[14.5px] font-medium text-[#5C6B62]">{copy.alsoIntro}</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:max-w-[46rem]">
             {BAG_ALSO.map((item) => (
               <article key={item.id} className="grid grid-cols-[108px_minmax(0,1fr)] overflow-hidden rounded-[16px] border border-[#E7E1D6] bg-white">
@@ -318,7 +328,7 @@ export function BilvaBagPage() {
                   <h3 className="font-serif text-[18px] font-semibold text-[#143028]">{item.title}</h3>
                   <p className="mt-1 font-sans text-[13.5px] font-medium leading-snug text-[#5C6B62]">{item.meta}</p>
                   <Link href={item.href} className="mt-3 inline-flex w-fit items-center gap-1 rounded-full border border-[#1A3324] px-3.5 py-1.5 font-sans text-[13.5px] font-semibold text-[#143028]">
-                    {BAG_PAGE.alsoAction} <ArrowRight size={13} />
+                    {copy.alsoAction} <ArrowRight size={13} />
                   </Link>
                 </div>
               </article>

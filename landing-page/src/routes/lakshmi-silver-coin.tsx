@@ -25,6 +25,7 @@ export default function LakshmiSilverCoinPage({
       <BilvaLakshmiSilverReviews />
       <BilvaLakshmiSilverRelated
         relatedTitle={pdp?.relatedTitle}
+        relatedEyebrow={pdp?.relatedEyebrow}
         products={relatedProducts ?? undefined}
       />
       <BilvaLakshmiSilverFaq />

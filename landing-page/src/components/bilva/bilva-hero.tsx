@@ -17,17 +17,8 @@ export function BilvaHero({
   const [progress, setProgress] = useState(0);
   const touchStartX = useRef<number | null>(null);
 
-  const slides = (
-    data?.slides && data.slides.length > 0 ? data.slides : HERO_SLIDES
-  ).map((slide, index) =>
-    index === 0 || slide.imageSrc.includes("hero-gold-bars")
-      ? {
-          ...slide,
-          imageSrc: HERO_SLIDES[0]?.imageSrc ?? "/images/bilva/brand/hero.png",
-          imageAlt: HERO_SLIDES[0]?.imageAlt ?? slide.imageAlt,
-        }
-      : slide,
-  );
+  const slides =
+    data?.slides && data.slides.length > 0 ? data.slides : [...HERO_SLIDES];
   const currentSlide = slides[currentIndex] as BilvaHeroSlide;
   const totalSlides = slides.length;
 

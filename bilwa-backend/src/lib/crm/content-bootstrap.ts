@@ -4,10 +4,17 @@ import { env } from "../config/env.js";
 import { logger } from "../logger/index.js";
 import { BilwaCatalogFilterModel } from "../models/bilwa-catalog-filter.model.js";
 import { BilwaLandingSectionModel } from "../models/bilwa-landing-section.model.js";
+import { BilwaProductModel } from "../models/bilwa-product.model.js";
 import { FileModel } from "../models/file.model.js";
 import { buildPublicUrl, putObject } from "../storage/s3.js";
 import { CATALOG_FILTER_DEFAULTS } from "./catalog-filter-defaults.js";
 import { LANDING_CONTENT_DEFAULTS } from "./landing-content-defaults.js";
+import {
+  HOME_BEST_SELLER_SKUS,
+  HOME_SIGNATURE_FEATURED_SKU,
+  HOME_SIGNATURE_SKUS,
+  LANDING_STOREFRONT_PRODUCTS,
+} from "./landing-storefront-seed.js";
 import { NAV_ANNOUNCEMENT_DEFAULT, NAV_MENU_DEFAULT } from "./nav-menu-default.js";
 
 /** Insert any missing landing sections and filter groups. Existing CRM edits are never overwritten. */
@@ -64,7 +71,6 @@ export async function ensureContentDefaults() {
       if (item && typeof item === "object" && Array.isArray((item as { bottomLinks?: unknown }).bottomLinks)) {
         for (const link of (item as { bottomLinks: unknown[] }).bottomLinks) retarget(link);
       }
-      // Weight chips: show at most 4 for Silver so the menu does not need Show all.
       if (item && typeof item === "object" && Array.isArray((item as { columns?: unknown[] }).columns)) {
         for (const col of (item as { columns: unknown[] }).columns) {
           if (!col || typeof col !== "object") continue;
@@ -72,9 +78,10 @@ export async function ensureContentDefaults() {
           if (!Array.isArray(groups)) continue;
           for (const group of groups) {
             if (!group || typeof group !== "object") continue;
-            const label = typeof (group as { label?: unknown }).label === "string"
-              ? String((group as { label: string }).label).toLowerCase()
-              : "";
+            const label =
+              typeof (group as { label?: unknown }).label === "string"
+                ? String((group as { label: string }).label).toLowerCase()
+                : "";
             const chips = (group as { chips?: unknown[] }).chips;
             if (label.includes("silver") && Array.isArray(chips) && chips.length > 4) {
               (group as { chips: unknown[] }).chips = chips.slice(0, 4);
@@ -91,6 +98,8 @@ export async function ensureContentDefaults() {
       logger.info("content bootstrap: nav menu links and silver weights updated");
     }
   }
+
+  await fillEmptyHomeShelfSkus();
 
   let filters = 0;
   for (const def of CATALOG_FILTER_DEFAULTS) {
@@ -116,6 +125,60 @@ export async function ensureContentDefaults() {
   if (sections || filters) logger.info("content bootstrap: defaults inserted", { sections, filters });
 }
 
+/** One-time fill for shelves that were seeded with empty productSkus. */
+async function fillEmptyHomeShelfSkus() {
+  const upgrades: Array<{
+    sectionKey: string;
+    skus: readonly string[];
+    featuredSku?: string;
+  }> = [
+    { sectionKey: "best-sellers", skus: HOME_BEST_SELLER_SKUS },
+    {
+      sectionKey: "signature",
+      skus: HOME_SIGNATURE_SKUS,
+      featuredSku: HOME_SIGNATURE_FEATURED_SKU,
+    },
+  ];
+
+  for (const upgrade of upgrades) {
+    const doc = await BilwaLandingSectionModel.findOne({
+      pageKey: "home",
+      sectionKey: upgrade.sectionKey,
+    });
+    if (!doc) continue;
+    const payload = { ...(doc.payload as Record<string, unknown>) };
+    const existing = Array.isArray(payload["productSkus"])
+      ? (payload["productSkus"] as unknown[]).map(String).filter(Boolean)
+      : [];
+    if (existing.length) continue;
+    payload["productSkus"] = [...upgrade.skus];
+    if (upgrade.featuredSku) payload["featuredSku"] = upgrade.featuredSku;
+    doc.payload = payload;
+    doc.markModified("payload");
+    await doc.save();
+    logger.info("content bootstrap: filled empty shelf SKUs", {
+      sectionKey: upgrade.sectionKey,
+      skus: upgrade.skus.length,
+    });
+  }
+}
+
+/** Upsert marketing products so home shelves resolve from /catalog/products. */
+export async function ensureLandingStorefrontProducts() {
+  let created = 0;
+  for (const product of LANDING_STOREFRONT_PRODUCTS) {
+    const result = await BilwaProductModel.updateOne(
+      { sku: product.sku },
+      { $setOnInsert: { ...product } },
+      { upsert: true },
+    );
+    created += result.upsertedCount;
+  }
+  if (created) {
+    logger.info("content bootstrap: storefront products inserted", { created });
+  }
+}
+
 const IMAGE_TYPES: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -123,18 +186,33 @@ const IMAGE_TYPES: Record<string, string> = {
   ".webp": "image/webp",
   ".gif": "image/gif",
   ".avif": "image/avif",
+  ".svg": "image/svg+xml",
 };
 
+function toPublicImagePath(value: string): string | null {
+  if (value.startsWith("/images/")) return value;
+  // Absolute URLs that still point at the Next public folder shape.
+  try {
+    if (value.startsWith("http://") || value.startsWith("https://")) {
+      const pathname = new URL(value).pathname;
+      if (pathname.startsWith("/images/")) return pathname;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 /**
- * Copy landing-page images referenced by the menu (`/images/...`) into object storage and point the
- * menu at the stored copies. Needs LANDING_ASSETS_DIR (the landing `public` folder, mounted read-only).
+ * Copy landing-page images referenced by CMS payloads + product photos (`/images/...`)
+ * into object storage and rewrite those URLs. Needs LANDING_ASSETS_DIR.
  */
 export async function importLandingMedia() {
   const root = env.LANDING_ASSETS_DIR ? path.resolve(env.LANDING_ASSETS_DIR) : null;
-  if (!root) return;
-
-  const nav = await BilwaLandingSectionModel.findOne({ pageKey: "global", sectionKey: "nav" });
-  if (!nav) return;
+  if (!root) {
+    logger.warn("landing media import skipped: LANDING_ASSETS_DIR not set");
+    return { sections: 0, products: 0, images: 0 };
+  }
 
   const urlFor = new Map<string, string>();
 
@@ -148,7 +226,7 @@ export async function importLandingMedia() {
       return url;
     }
     const file = path.resolve(root, `.${sourcePath}`);
-    if (!file.startsWith(root + path.sep)) return null;
+    if (!file.startsWith(root + path.sep) && file !== root) return null;
     const mimeType = IMAGE_TYPES[path.extname(file).toLowerCase()];
     if (!mimeType) return null;
     let body: Buffer;
@@ -168,7 +246,7 @@ export async function importLandingMedia() {
       size: body.length,
       status: "uploaded",
       library: true,
-      folder: "menu",
+      folder: "landing",
       sourcePath,
     });
     const url = buildPublicUrl(key);
@@ -176,34 +254,74 @@ export async function importLandingMedia() {
     return url;
   };
 
-  let changed = 0;
-  const rewrite = async (value: unknown): Promise<unknown> => {
-    if (typeof value === "string" && value.startsWith("/images/")) {
-      const url = await upload(value);
-      if (url) {
-        changed += 1;
-        return url;
+  let images = 0;
+  const rewrite = async (value: unknown): Promise<{ next: unknown; changed: boolean }> => {
+    if (typeof value === "string") {
+      if (value.includes("/media/landing/")) return { next: value, changed: false };
+      const sourcePath = toPublicImagePath(value);
+      if (!sourcePath) return { next: value, changed: false };
+      const url = await upload(sourcePath);
+      if (url && url !== value) {
+        images += 1;
+        return { next: url, changed: true };
       }
-      return value;
+      return { next: value, changed: false };
     }
-    if (Array.isArray(value)) return Promise.all(value.map(rewrite));
+    if (Array.isArray(value)) {
+      let changed = false;
+      const next = [];
+      for (const item of value) {
+        const result = await rewrite(item);
+        changed = changed || result.changed;
+        next.push(result.next);
+      }
+      return { next, changed };
+    }
     if (value && typeof value === "object") {
-      const out: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(value)) out[k] = await rewrite(v);
-      return out;
+      let changed = false;
+      const next: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        const result = await rewrite(v);
+        changed = changed || result.changed;
+        next[k] = result.next;
+      }
+      return { next, changed };
     }
-    return value;
+    return { next: value, changed: false };
   };
 
-  const payload = await rewrite(nav.payload ?? {});
-  if (changed) {
-    nav.payload = payload as Record<string, unknown>;
-    nav.markModified("payload");
-    await nav.save();
-    logger.info("landing media import: menu images moved to object storage", { images: changed });
+  let sections = 0;
+  const docs = await BilwaLandingSectionModel.find({});
+  for (const doc of docs) {
+    const result = await rewrite(doc.payload ?? {});
+    if (!result.changed) continue;
+    doc.payload = result.next as Record<string, unknown>;
+    doc.markModified("payload");
+    await doc.save();
+    sections += 1;
+  }
+
+  let products = 0;
+  const productDocs = await BilwaProductModel.find({ "photos.0": { $exists: true } });
+  for (const product of productDocs) {
+    const result = await rewrite(product.photos ?? []);
+    if (!result.changed) continue;
+    product.photos = result.next as typeof product.photos;
+    product.markModified("photos");
+    await product.save();
+    products += 1;
+  }
+
+  if (sections || products || images) {
+    logger.info("landing media import: assets moved to object storage", {
+      sections,
+      products,
+      images,
+    });
   }
 
   await syncPublicMediaUrls();
+  return { sections, products, images };
 }
 
 /**
@@ -213,17 +331,23 @@ export async function importLandingMedia() {
 export async function syncPublicMediaUrls() {
   const publicBase = (env.S3_PUBLIC_URL || "").replace(/\/$/, "");
   if (!publicBase || /localhost|127\.0\.0\.1/i.test(publicBase)) {
-    logger.warn("S3_PUBLIC_URL is missing or still points at localhost; menu images will break on the public site");
+    logger.warn(
+      "S3_PUBLIC_URL is missing or still points at localhost; landing images may break on the public site",
+    );
     return;
   }
 
   const oldBases = Array.from(
-    new Set([
-      `http://localhost:8900/${env.S3_BUCKET}`,
-      `http://127.0.0.1:8900/${env.S3_BUCKET}`,
-      `http://localhost:${process.env["MINIO_PORT"] || "8900"}/${env.S3_BUCKET}`,
-      `http://127.0.0.1:${process.env["MINIO_PORT"] || "8900"}/${env.S3_BUCKET}`,
-    ].map((b) => b.replace(/\/$/, "")).filter((b) => b !== publicBase)),
+    new Set(
+      [
+        `http://localhost:8900/${env.S3_BUCKET}`,
+        `http://127.0.0.1:8900/${env.S3_BUCKET}`,
+        `http://localhost:${process.env["MINIO_PORT"] || "8900"}/${env.S3_BUCKET}`,
+        `http://127.0.0.1:${process.env["MINIO_PORT"] || "8900"}/${env.S3_BUCKET}`,
+      ]
+        .map((b) => b.replace(/\/$/, ""))
+        .filter((b) => b !== publicBase),
+    ),
   );
 
   const rewriteString = (value: string): string => {
@@ -273,8 +397,21 @@ export async function syncPublicMediaUrls() {
     sections += 1;
   }
 
+  let products = 0;
+  const productDocs = await BilwaProductModel.find({ "photos.0": { $exists: true } });
+  for (const product of productDocs) {
+    const result = rewriteValue(product.photos ?? []);
+    if (!result.changed) continue;
+    product.photos = result.next as typeof product.photos;
+    product.markModified("photos");
+    await product.save();
+    products += 1;
+  }
+
   let files = 0;
-  const media = await FileModel.find({ key: { $exists: true, $ne: "" }, deletedAt: null }).select("_id key url");
+  const media = await FileModel.find({ key: { $exists: true, $ne: "" }, deletedAt: null }).select(
+    "_id key url",
+  );
   for (const file of media) {
     if (!file.key) continue;
     const url = buildPublicUrl(file.key);
@@ -284,7 +421,7 @@ export async function syncPublicMediaUrls() {
     files += 1;
   }
 
-  if (sections || files) {
-    logger.info("landing media public URLs synced", { sections, files, publicBase });
+  if (sections || products || files) {
+    logger.info("landing media public URLs synced", { sections, products, files, publicBase });
   }
 }

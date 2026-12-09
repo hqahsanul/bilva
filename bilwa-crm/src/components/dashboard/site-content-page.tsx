@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { CrmListPage } from "@/components/dashboard/crm-list-page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,8 +14,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  importLandingMedia,
   listLandingContent,
-  listProducts,
   patchLandingSection,
   seedLandingContent,
   type LandingSection,
@@ -32,6 +32,27 @@ import {
 } from "@/components/dashboard/site-content/fields";
 import { NavMenuEditor } from "@/components/dashboard/site-content/nav-menu-editor";
 import { ImageField } from "@/components/dashboard/media/image-field";
+import {
+  AdvancedJsonEditor,
+  CollectionTilesEditor,
+  CommerceChromeEditor,
+  ConfidenceEditor,
+  FormChromeEditor,
+  HowItWorksEditor,
+  LegacyStoryEditor,
+  ListPageChromeEditor,
+  MetalRatesEditor,
+  OccasionTabsEditor,
+  PdpChromeEditor,
+  ProductShelfEditorEnhanced,
+  RichPageEditor,
+  SearchOverlayEditor,
+  SmallDenominationsEditor,
+} from "@/components/dashboard/site-content/typed-section-editors";
+
+const LANDING_PREVIEW_URL = (
+  process.env["NEXT_PUBLIC_LANDING_URL"] ?? "http://localhost:8000"
+).replace(/\/$/, "");
 
 const PAGE_OPTIONS: { value: string; label: string }[] = [
   { value: "global", label: "Global (nav & footer)" },
@@ -56,91 +77,15 @@ const PAGE_OPTIONS: { value: string; label: string }[] = [
   { value: "pdp-lakshmi-gold", label: "PDP Lakshmi gold" },
   { value: "pdp-lakshmi-silver", label: "PDP Lakshmi silver" },
   { value: "pdp-five-mukhi", label: "PDP Five mukhi" },
+  { value: "bag", label: "Bag" },
+  { value: "wishlist", label: "Wishlist" },
+  { value: "checkout", label: "Checkout" },
+  { value: "login", label: "Login" },
+  { value: "my-account", label: "My account" },
+  { value: "corporate-enquiry", label: "Corporate enquiry" },
+  { value: "gifting-enquiry", label: "Gifting enquiry" },
 ];
 
-const COMMON_SCALAR_KEYS = [
-  "eyebrow",
-  "title",
-  "subtitle",
-  "headline",
-  "body",
-  "ctaLabel",
-  "ctaHref",
-  "imageSrc",
-  "imageAlt",
-  "disclaimer",
-  "goldLabel",
-  "goldRate",
-  "silverLabel",
-  "silverRate",
-  "viewAllLabel",
-  "viewAllHref",
-  "caption",
-  "featuredSku",
-] as const;
-
-function GenericPayloadEditor({
-  payload,
-  onChange,
-}: {
-  payload: Record<string, unknown>;
-  onChange: (next: Record<string, unknown>) => void;
-}) {
-  const [jsonText, setJsonText] = useState(() => JSON.stringify(payload, null, 2));
-
-  useEffect(() => {
-    setJsonText(JSON.stringify(payload, null, 2));
-  }, [payload]);
-
-  const scalarFields = COMMON_SCALAR_KEYS.filter((k) => k in payload || typeof payload[k] === "string");
-
-  return (
-    <div className="space-y-5">
-      {scalarFields.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {scalarFields.map((key) => (
-            <Field
-              key={key}
-              label={key}
-              className={
-                key === "body" || key === "subtitle" || key === "imageSrc" ? "sm:col-span-2" : undefined
-              }
-            >
-              {key === "imageSrc" ? (
-                <ImageField
-                  value={asString(payload[key])}
-                  onChange={(url) => onChange({ ...payload, [key]: url })}
-                />
-              ) : (
-                <Input
-                  className={fieldInputClass}
-                  value={asString(payload[key])}
-                  onChange={(e) => onChange({ ...payload, [key]: e.target.value })}
-                />
-              )}
-            </Field>
-          ))}
-        </div>
-      )}
-      <div>
-        <FieldLabel>Full payload (JSON)</FieldLabel>
-        <textarea
-          className="bilwa-thin-scroll min-h-[220px] w-full rounded-lg border border-[#d5dbd4] bg-[#fafbf8] p-3.5 font-mono text-[13px] font-medium leading-relaxed text-[#1d3a27] outline-none focus:border-[#0f5a22]/40 focus:ring-2 focus:ring-[#0f5a22]/15"
-          value={jsonText}
-          onChange={(e) => setJsonText(e.target.value)}
-          onBlur={() => {
-            try {
-              const parsed = JSON.parse(jsonText) as Record<string, unknown>;
-              onChange(parsed);
-            } catch {
-              toast.error("Invalid JSON — fix before saving");
-            }
-          }}
-        />
-      </div>
-    </div>
-  );
-}
 
 const FOOTER_LINK_KEYS = [
   { key: "shopLinks", label: "Shop links" },
@@ -425,130 +370,6 @@ function HeroCarouselEditor({
   );
 }
 
-function ProductShelfEditor({
-  payload,
-  onChange,
-}: {
-  payload: Record<string, unknown>;
-  onChange: (next: Record<string, unknown>) => void;
-}) {
-  const skus = Array.isArray(payload["productSkus"])
-    ? (payload["productSkus"] as string[]).map(String)
-    : [];
-  const [skuQuery, setSkuQuery] = useState("");
-  const [skuHits, setSkuHits] = useState<{ sku: string; name: string }[]>([]);
-
-  useEffect(() => {
-    const q = skuQuery.trim();
-    if (q.length < 2) {
-      setSkuHits([]);
-      return;
-    }
-    const t = window.setTimeout(() => {
-      void listProducts({ q, status: "Published", perPage: 12 })
-        .then((res) => setSkuHits(res.items.map((p) => ({ sku: p.sku, name: p.name }))))
-        .catch(() => setSkuHits([]));
-    }, 350);
-    return () => window.clearTimeout(t);
-  }, [skuQuery]);
-
-  const moveSku = (from: number, dir: -1 | 1) => {
-    const to = from + dir;
-    if (to < 0 || to >= skus.length) return;
-    const next = [...skus];
-    [next[from], next[to]] = [next[to], next[from]];
-    onChange({ ...payload, productSkus: next });
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
-        {(["eyebrow", "title", "subtitle", "viewAllLabel", "viewAllHref", "featuredSku"] as const).map(
-          (k) => (
-            <Field key={k} label={k} className={k === "subtitle" || k === "title" ? "sm:col-span-2" : undefined}>
-              <Input
-                className={fieldInputClass}
-                value={asString(payload[k])}
-                onChange={(e) =>
-                  onChange({
-                    ...payload,
-                    [k]: k === "featuredSku" && !e.target.value ? null : e.target.value,
-                  })
-                }
-              />
-            </Field>
-          ),
-        )}
-      </div>
-
-      <div>
-        <FieldLabel>Product SKUs</FieldLabel>
-        <ul className="mb-3 space-y-2">
-          {skus.map((sku, i) => (
-            <li
-              key={`${sku}-${i}`}
-              className="flex items-center gap-2 rounded-lg border border-[#e8ebe5] bg-[#f7f8f5] px-3 py-2 text-[14px]"
-            >
-              <span className="font-mono font-bold text-[#1d3a27]">{sku}</span>
-              <span className="ml-auto flex gap-1">
-                <Button type="button" variant="outline" className="h-8 w-8 p-0" onClick={() => moveSku(i, -1)}>
-                  <ChevronUp className="h-3.5 w-3.5" />
-                </Button>
-                <Button type="button" variant="outline" className="h-8 w-8 p-0" onClick={() => moveSku(i, 1)}>
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-8 w-8 p-0"
-                  onClick={() =>
-                    onChange({ ...payload, productSkus: skus.filter((_, j) => j !== i) })
-                  }
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </span>
-            </li>
-          ))}
-          {skus.length === 0 ? (
-            <p className="text-[13px] font-medium text-[#6b756f]">
-              No SKUs — search below to add published products.
-            </p>
-          ) : null}
-        </ul>
-        <Input
-          className={fieldInputClass}
-          placeholder="Search published products by name or SKU…"
-          value={skuQuery}
-          onChange={(e) => setSkuQuery(e.target.value)}
-        />
-        {skuHits.length > 0 ? (
-          <ul className="bilwa-thin-scroll mt-2 max-h-44 overflow-y-auto rounded-lg border border-[#dce3d8] bg-white">
-            {skuHits.map((hit) => (
-              <li key={hit.sku}>
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[14px] hover:bg-[#eef0ec]"
-                  onClick={() => {
-                    if (!skus.includes(hit.sku)) {
-                      onChange({ ...payload, productSkus: [...skus, hit.sku] });
-                    }
-                    setSkuQuery("");
-                    setSkuHits([]);
-                  }}
-                >
-                  <span className="font-mono font-bold text-[#0f5a22]">{hit.sku}</span>
-                  <span className="font-medium text-[#3d4642]">{hit.name}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 function PayloadEditor({
   section,
   draft,
@@ -558,18 +379,73 @@ function PayloadEditor({
   draft: Record<string, unknown>;
   onChange: (next: Record<string, unknown>) => void;
 }) {
+  let editor: ReactNode;
   switch (section.type) {
     case "nav":
-      return <NavMenuEditor payload={draft} onChange={onChange} />;
+      editor = <NavMenuEditor payload={draft} onChange={onChange} />;
+      break;
     case "footer":
-      return <FooterPayloadEditor payload={draft} onChange={onChange} />;
+      editor = <FooterPayloadEditor payload={draft} onChange={onChange} />;
+      break;
     case "hero_carousel":
-      return <HeroCarouselEditor payload={draft} onChange={onChange} />;
+      editor = <HeroCarouselEditor payload={draft} onChange={onChange} />;
+      break;
     case "product_shelf":
-      return <ProductShelfEditor payload={draft} onChange={onChange} />;
+      editor = <ProductShelfEditorEnhanced payload={draft} onChange={onChange} />;
+      break;
+    case "metal_rates":
+      editor = <MetalRatesEditor payload={draft} onChange={onChange} />;
+      break;
+    case "collection_tiles":
+      editor = <CollectionTilesEditor payload={draft} onChange={onChange} />;
+      break;
+    case "legacy_story":
+      editor = <LegacyStoryEditor payload={draft} onChange={onChange} />;
+      break;
+    case "small_denominations":
+      editor = <SmallDenominationsEditor payload={draft} onChange={onChange} />;
+      break;
+    case "occasion_tabs":
+      editor = <OccasionTabsEditor payload={draft} onChange={onChange} />;
+      break;
+    case "how_it_works":
+      editor = <HowItWorksEditor payload={draft} onChange={onChange} />;
+      break;
+    case "confidence":
+      editor = <ConfidenceEditor payload={draft} onChange={onChange} />;
+      break;
+    case "list_page_chrome":
+      editor = <ListPageChromeEditor payload={draft} onChange={onChange} />;
+      break;
+    case "rich_page":
+      editor = <RichPageEditor payload={draft} onChange={onChange} />;
+      break;
+    case "pdp_chrome":
+      editor = <PdpChromeEditor payload={draft} onChange={onChange} />;
+      break;
+    case "search_overlay":
+      editor = <SearchOverlayEditor payload={draft} onChange={onChange} />;
+      break;
+    case "commerce_chrome":
+      editor = <CommerceChromeEditor payload={draft} onChange={onChange} />;
+      break;
+    case "form_chrome":
+      editor = <FormChromeEditor payload={draft} onChange={onChange} />;
+      break;
     default:
-      return <GenericPayloadEditor payload={draft} onChange={onChange} />;
+      editor = (
+        <p className="mb-3 text-[14px] font-medium text-[#6b756f]">
+          No typed editor for <span className="font-bold">{section.type}</span> — use JSON below.
+        </p>
+      );
   }
+
+  return (
+    <div className="space-y-5">
+      {editor}
+      <AdvancedJsonEditor payload={draft} onChange={onChange} />
+    </div>
+  );
 }
 
 export function SiteContentPage() {
@@ -625,6 +501,10 @@ export function SiteContentPage() {
   }, [selected?.id, selected?.updatedAt]);
 
   async function onSeed() {
+    const ok = window.confirm(
+      "Seed missing landing sections from defaults?\n\nExisting sections are never overwritten.",
+    );
+    if (!ok) return;
     try {
       const res = await seedLandingContent();
       toast.success(`Seeded ${res.created} sections (${res.skipped} already present)`);
@@ -632,6 +512,57 @@ export function SiteContentPage() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Seed failed");
     }
+  }
+
+  async function onImportMedia() {
+    const ok = window.confirm(
+      "Import landing images from the server public folder into MinIO?\n\nThis rewrites /images/… URLs in CMS payloads and product photos. Safe to run more than once.",
+    );
+    if (!ok) return;
+    try {
+      const res = await importLandingMedia();
+      toast.success(
+        `Imported media · ${res.images} files · ${res.sections} sections · ${res.products} products`,
+      );
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Import media failed");
+    }
+  }
+
+  function previewHrefForPage(key: string) {
+    const map: Record<string, string> = {
+      global: "/",
+      home: "/",
+      gifting: "/gifting",
+      "corporate-gifting": "/corporate-gifting",
+      "gold-coins-and-bars": "/gold-silver/gold-coins-and-bars",
+      "silver-coins-and-bars": "/gold-silver/silver-coins-and-bars",
+      rudraksh: "/rudraksh",
+      gemstones: "/gemstones",
+      "signature-collection": "/signature-collection",
+      "best-sellers": "/best-sellers",
+      search: "/search",
+      "search-discover": "/search",
+      contact: "/contact",
+      faq: "/faq",
+      policies: "/policies",
+      privacy: "/privacy",
+      terms: "/terms",
+      refund: "/refund",
+      "make-it-personal": "/make-it-personal",
+      "pdp-lakshmi-gold": "/gold-silver/lakshmi-gold-coin",
+      "pdp-lakshmi-silver": "/gold-silver/lakshmi-silver-coin",
+      "pdp-five-mukhi": "/rudraksh/five-mukhi",
+      bag: "/bag",
+      wishlist: "/wishlist",
+      checkout: "/checkout",
+      login: "/login",
+      "my-account": "/my-account",
+      "corporate-enquiry": "/corporate-gifting/signature#enquiry",
+      "gifting-enquiry": "/gifting/enquiry",
+    };
+    return `${LANDING_PREVIEW_URL}${map[key] ?? "/"}`;
   }
 
   async function toggleEnabled(section: LandingSection) {
@@ -701,6 +632,23 @@ export function SiteContentPage() {
             onClick={() => void onSeed()}
           >
             Seed defaults
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 px-4 text-[15px] font-bold"
+            onClick={() => void onImportMedia()}
+          >
+            Import media
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 gap-1.5 px-4 text-[15px] font-bold"
+            onClick={() => window.open(previewHrefForPage(pageKey), "_blank", "noopener,noreferrer")}
+          >
+            <ExternalLink className="h-4 w-4" />
+            Preview page
           </Button>
         </div>
       }

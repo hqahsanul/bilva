@@ -826,6 +826,19 @@ export function seedLandingContent() {
   }>("/crm/landing-content/seed", { method: "POST" });
 }
 
+/** Upload landing `/images/...` assets into MinIO and rewrite CMS + product URLs. */
+export function importLandingMedia() {
+  if (isCrmDemoMode()) {
+    return Promise.resolve({ ok: true, sections: 0, products: 0, images: 0 });
+  }
+  return apiRequest<{
+    ok: boolean;
+    sections: number;
+    products: number;
+    images: number;
+  }>("/crm/landing-content/import-media", { method: "POST" });
+}
+
 /* ─── Media library ─────────────────────────────────────────────────────── */
 
 export const MEDIA_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/avif";

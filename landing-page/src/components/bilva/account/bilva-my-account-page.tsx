@@ -24,6 +24,7 @@ import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { LOGIN_PATH } from "@/lib/bilva-collection-routes";
 import { useCustomerSession } from "@/lib/bilva-customer-session-context";
 import { MY_ACCOUNT_DATA } from "@/data/bilva/my-account";
+import type { CommerceChromePayload } from "@/lib/bilva-landing-chrome-server";
 import styles from "./bilva-my-account-page.module.css";
 
 function TabIcon({ id }: { id: string }) {
@@ -78,7 +79,11 @@ function PreferenceIcon({ id }: { id: string }) {
   }
 }
 
-export function BilvaMyAccountPage() {
+export function BilvaMyAccountPage({
+  chrome,
+}: {
+  chrome?: CommerceChromePayload | null;
+} = {}) {
   const {
     hero,
     tabs,
@@ -95,6 +100,7 @@ export function BilvaMyAccountPage() {
   const { user, logout } = useCustomerSession();
   const [activeTab, setActiveTab] = useState<string>("overview");
   const [signingOut, setSigningOut] = useState(false);
+  const heroSubtitle = chrome?.subtitle?.trim() || hero.subtitle;
 
   const signOut = async () => {
     if (signingOut) return;
@@ -138,7 +144,7 @@ export function BilvaMyAccountPage() {
                 ? `Signed in as ${user.phone}.`
                 : user?.email
                   ? `Signed in as ${user.email}.`
-                  : hero.subtitle}
+                  : heroSubtitle}
             </p>
             <Link href={hero.exploreHref} className={styles["exploreLink"]}>
               <span>{hero.exploreLabel}</span>

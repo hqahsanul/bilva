@@ -24,6 +24,7 @@ import {
   useBilvaWishlist,
   type BilvaWishlistEntry,
 } from "@/lib/bilva-wishlist-store";
+import type { CommerceChromePayload } from "@/lib/bilva-landing-chrome-server";
 import styles from "./bilva-wishlist-page.module.css";
 
 function toWishlistProduct(entry: BilvaWishlistEntry): WishlistProduct {
@@ -55,7 +56,17 @@ function TrustIcon({ id }: { id: string }) {
   }
 }
 
-export function BilvaWishlistPage() {
+export function BilvaWishlistPage({ chrome }: { chrome?: CommerceChromePayload | null } = {}) {
+  const page = {
+    ...WISHLIST_DATA,
+    ...(chrome?.eyebrow ? { eyebrow: chrome.eyebrow } : {}),
+    ...(chrome?.heading || chrome?.title
+      ? { heading: (chrome.heading || chrome.title)! }
+      : {}),
+    ...(chrome?.continueLabel ? { continueLabel: chrome.continueLabel } : {}),
+    ...(chrome?.continueHref ? { continueHref: chrome.continueHref } : {}),
+    ...(chrome?.emptyMessage ? { emptyMessage: chrome.emptyMessage } : {}),
+  };
   const {
     eyebrow,
     heading,
@@ -70,7 +81,7 @@ export function BilvaWishlistPage() {
     recentlyViewed,
     recommendations,
     trustStrip,
-  } = WISHLIST_DATA;
+  } = page;
 
   const headingId = useId();
   const selectAllRef = useRef<HTMLInputElement>(null);
@@ -149,7 +160,7 @@ export function BilvaWishlistPage() {
       id: item.id,
       title: item.name,
       subtitle: item.meta.join(" · "),
-      href: WISHLIST_DATA.continueHref,
+      href: page.continueHref,
       image: item.imageSrc,
       alt: item.imageAlt,
       price: item.priceFormatted,

@@ -12,6 +12,11 @@ import {
   BILWA_LANDING_SECTION_TYPES,
 } from "../lib/index.js";
 import { LANDING_CONTENT_DEFAULTS } from "../lib/crm/landing-content-defaults.js";
+import {
+  ensureLandingStorefrontProducts,
+  importLandingMedia,
+} from "../lib/crm/content-bootstrap.js";
+import { notifyLandingRevalidate } from "../lib/crm/notify-landing-revalidate.js";
 
 export const landingContentCrmRouter = Router();
 export const landingContentPublicRouter = Router();
@@ -196,6 +201,8 @@ landingContentCrmRouter.post(
       });
       created += 1;
     }
+    await ensureLandingStorefrontProducts();
+    notifyLandingRevalidate();
     const items = await BilwaLandingSectionModel.find()
       .sort({ pageKey: 1, sortOrder: 1 })
       .lean();
@@ -205,6 +212,16 @@ landingContentCrmRouter.post(
       skipped,
       items: items.map(serializeSection),
     });
+  }),
+);
+
+/** Upload `/images/...` from LANDING_ASSETS_DIR into MinIO and rewrite section + product URLs. */
+landingContentCrmRouter.post(
+  "/import-media",
+  asyncHandler(async (_req, res) => {
+    const result = await importLandingMedia();
+    notifyLandingRevalidate();
+    res.json({ ok: true, ...result });
   }),
 );
 
@@ -246,6 +263,7 @@ landingContentCrmRouter.post(
       enabled: body.enabled ?? true,
       payload: body.payload ?? {},
     });
+    notifyLandingRevalidate(body.pageKey);
     res.status(201).json(serializeSection(doc.toObject()));
   }),
 );
@@ -279,6 +297,7 @@ landingContentCrmRouter.patch(
     if (body.type != null) doc.type = body.type;
     if (body.payload != null) doc.payload = body.payload;
     await doc.save();
+    notifyLandingRevalidate(doc.pageKey);
     res.json(serializeSection(doc.toObject()));
   }),
 );

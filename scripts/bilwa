@@ -30,11 +30,12 @@ resolve_dir() {
 ROOT="$(CDPATH= cd "$(resolve_dir "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-VALID_SERVICES="mongo redis rabbitmq kafka kafka-ui backend crm landing"
+VALID_SERVICES="mongo redis rabbitmq kafka kafka-ui backend landing-backend crm landing"
 
 resolve_service() {
   case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
     api) echo backend ;;
+    landing-api|landingapi) echo landing-backend ;;
     db|mongodb) echo mongo ;;
     mq|rabbit) echo rabbitmq ;;
     ui|kafkaui) echo kafka-ui ;;
@@ -70,10 +71,10 @@ Bilva CLI
   restart = docker compose restart        (bounce only; no image rebuild)
 
   Services:
-    mongo  redis  rabbitmq  kafka  kafka-ui  backend  crm  landing
+    mongo  redis  rabbitmq  kafka  kafka-ui  backend  landing-backend  crm  landing
 
   Aliases:
-    api→backend  db|mongodb→mongo  mq|rabbit→rabbitmq
+    api→backend  landing-api→landing-backend  db|mongodb→mongo  mq|rabbit→rabbitmq
     ui|kafkaui→kafka-ui  web|site→landing  frontend→crm
 
   Logs:
@@ -90,8 +91,8 @@ Bilva CLI
 
   Examples:
     bilwa start all
-    bilwa start backend crm
-    bilwa restart backend
+    bilwa start landing-backend crm
+    bilwa restart landing-backend
     bilwa logs crm
     bilwa seed admin
 
@@ -138,14 +139,16 @@ show_urls() {
   landing="${LANDING_PORT:-8000}"
   crm="${CRM_PORT:-8001}"
   api="${API_PORT:-8400}"
+  landing_api="${LANDING_API_PORT:-8410}"
   kafka_ui="${KAFKA_UI_PORT:-8088}"
   rabbit_mgmt="${RABBITMQ_MGMT_PORT:-8568}"
   echo
-  echo "  Landing   http://localhost:$landing"
-  echo "  CRM       http://localhost:$crm"
-  echo "  API       http://localhost:$api"
-  echo "  Kafka UI  http://localhost:$kafka_ui"
-  echo "  RabbitMQ  http://localhost:$rabbit_mgmt"
+  echo "  Landing          http://localhost:$landing"
+  echo "  CRM              http://localhost:$crm"
+  echo "  API (backend)    http://localhost:$api"
+  echo "  Landing backend  http://localhost:$landing_api"
+  echo "  Kafka UI         http://localhost:$kafka_ui"
+  echo "  RabbitMQ         http://localhost:$rabbit_mgmt"
   echo
 }
 

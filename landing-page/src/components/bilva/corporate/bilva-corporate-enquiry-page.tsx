@@ -15,6 +15,7 @@ import {
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { CORPORATE_ENQUIRY_SUBMITTED_PATH } from "@/lib/bilva-collection-routes";
 import { CORPORATE_ENQUIRY_DATA } from "@/data/bilva/corporate-enquiry";
+import type { FormChromePayload } from "@/lib/bilva-landing-chrome-server";
 import styles from "./bilva-corporate-enquiry-page.module.css";
 
 interface FormErrors {
@@ -30,25 +31,46 @@ interface FormErrors {
 export function BilvaCorporateEnquiryPage({
   submittedHref = CORPORATE_ENQUIRY_SUBMITTED_PATH,
   embedded = false,
+  chrome,
 }: {
   submittedHref?: string;
   /** Form-only panel for embedding beside the signature copy. */
   embedded?: boolean;
+  chrome?: FormChromePayload | null;
 } = {}) {
   const {
-    visual,
-    heading,
-    lead,
+    visual: visualBase,
+    heading: headingBase,
+    lead: leadBase,
     quantityOptions,
     budgetOptions,
     deliveryLocations,
-    requirementsPlaceholder,
+    requirementsPlaceholder: requirementsPlaceholderBase,
     upload,
-    consentText,
-    submitLabel,
-    caption,
-    done,
+    consentText: consentTextBase,
+    submitLabel: submitLabelBase,
+    caption: captionBase,
+    done: doneBase,
   } = CORPORATE_ENQUIRY_DATA;
+
+  const visual = {
+    ...visualBase,
+    ...(chrome?.visualHeading ? { heading: chrome.visualHeading } : {}),
+    ...(chrome?.visualSubtitle ? { subtitle: chrome.visualSubtitle } : {}),
+    ...(chrome?.heroImageSrc ? { imageSrc: chrome.heroImageSrc } : {}),
+    ...(chrome?.heroImageAlt ? { imageAlt: chrome.heroImageAlt } : {}),
+  };
+  const heading = chrome?.heading?.trim() || headingBase;
+  const lead = chrome?.lead?.trim() || leadBase;
+  const requirementsPlaceholder =
+    chrome?.requirementsPlaceholder?.trim() || requirementsPlaceholderBase;
+  const consentText = chrome?.consentText?.trim() || consentTextBase;
+  const submitLabel = chrome?.submitLabel?.trim() || submitLabelBase;
+  const caption = chrome?.caption?.trim() || captionBase;
+  const done = {
+    ...doneBase,
+    ...(chrome?.doneHeading ? { heading: chrome.doneHeading } : {}),
+  };
 
   const router = useRouter();
   const headingId = useId();

@@ -16,14 +16,16 @@ import {
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { CHECKOUT_DELIVERY_PATH, LOGIN_PATH } from "@/lib/bilva-collection-routes";
 import { CHECKOUT_DATA } from "@/data/bilva/checkout";
+import type { CommerceChromePayload } from "@/lib/bilva-landing-chrome-server";
 import { startCustomerOtp, verifyCustomerOtp } from "@/lib/bilva-customer-session";
 import styles from "./bilva-checkout-page.module.css";
 
 const COUNTRY_CODES = ["+91", "+1", "+44", "+971", "+65"];
 
-export function BilvaCheckoutPage() {
-  const { title, mobileOtp, guest, guestNote, bag, insuredBanner } =
+export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload | null } = {}) {
+  const { title: titleBase, mobileOtp, guest, guestNote, bag, insuredBanner } =
     CHECKOUT_DATA;
+  const title = chrome?.identifyTitle?.trim() || chrome?.title?.trim() || titleBase;
 
   const router = useRouter();
   const headingId = useId();

@@ -62,13 +62,17 @@ type ProductShelfPayload = {
   featuredSku?: string | null;
 } & Record<string, unknown>;
 
+/**
+ * @returns `[]` when CMS has no SKUs / empty catalog;
+ *          `null` when the catalog API failed (caller may fall back to static);
+ *          product cards when resolved.
+ */
 async function resolveShelfProducts(
   payload: ProductShelfPayload,
-): Promise<CatalogProductCard[] | undefined> {
+): Promise<CatalogProductCard[] | null> {
   const skus = (payload.productSkus ?? []).map((s) => s.trim()).filter(Boolean);
-  if (!skus.length) return undefined;
-  const cards = await fetchCatalogProducts(skus);
-  return cards?.length ? cards : undefined;
+  if (!skus.length) return [];
+  return fetchCatalogProducts(skus);
 }
 
 export async function loadBilvaLandingPageProps(): Promise<BilvaLandingPageProps> {
@@ -96,19 +100,24 @@ export async function loadBilvaLandingPageProps(): Promise<BilvaLandingPageProps
     const catalog = await resolveShelfProducts(bestPayload);
     props.bestSellers = {
       ...bestPayload,
-      products: catalog?.map(catalogToBestSeller),
+      // undefined products → component static fallback (API down).
+      // [] → CMS-driven empty shelf.
+      products:
+        catalog === null ? undefined : catalog.map(catalogToBestSeller),
     };
   }
 
   const signaturePayload = sectionPayload<ProductShelfPayload>(homeSections, "signature");
   if (signaturePayload) {
     const catalog = await resolveShelfProducts(signaturePayload);
-    const signatureProducts = catalog
-      ? catalogToSignaturePieces(catalog, signaturePayload.featuredSku ?? null)
-      : null;
     props.signature = {
       ...signaturePayload,
-      signatureProducts: signatureProducts ?? undefined,
+      signatureProducts:
+        catalog === null
+          ? undefined
+          : catalog.length
+            ? catalogToSignaturePieces(catalog, signaturePayload.featuredSku ?? null)
+            : null,
     };
   }
 

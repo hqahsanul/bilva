@@ -28,7 +28,48 @@ export type RichPagePayload = {
 
 export type PdpChromePayload = {
   relatedTitle?: string;
+  relatedEyebrow?: string;
+  relatedIntro?: string;
+  relatedExploreLabel?: string;
+  relatedExploreHref?: string;
+  productTitle?: string;
+  productDescription?: string;
   relatedSkus?: string[];
+} & Record<string, unknown>;
+
+export type CommerceChromePayload = {
+  title?: string;
+  heading?: string;
+  subtitle?: string;
+  eyebrow?: string;
+  crumbCurrent?: string;
+  continue?: string;
+  continueLabel?: string;
+  continueHref?: string;
+  summaryTitle?: string;
+  checkout?: string;
+  emptyMessage?: string;
+  identifyTitle?: string;
+  deliveryTitle?: string;
+  reviewTitle?: string;
+  heroImageSrc?: string;
+  heroImageAlt?: string;
+  cardHeading?: string;
+  cardSubtitle?: string;
+} & Record<string, unknown>;
+
+export type FormChromePayload = {
+  heading?: string;
+  lead?: string;
+  visualHeading?: string;
+  visualSubtitle?: string;
+  heroImageSrc?: string;
+  heroImageAlt?: string;
+  submitLabel?: string;
+  caption?: string;
+  consentText?: string;
+  doneHeading?: string;
+  requirementsPlaceholder?: string;
 } & Record<string, unknown>;
 
 export type ProductShelfCms = {
@@ -77,11 +118,16 @@ export async function loadPageChrome(pageKey: string): Promise<{
   let shelf: ProductShelfCms | null = null;
   if (shelfRaw) {
     const skus = (shelfRaw.productSkus ?? []).map((s) => String(s).trim()).filter(Boolean);
-    const products = skus.length ? await fetchCatalogProducts(skus) : null;
-    shelf = {
-      ...shelfRaw,
-      products: products ?? undefined,
-    };
+    if (!skus.length) {
+      shelf = { ...shelfRaw, products: [] };
+    } else {
+      const products = await fetchCatalogProducts(skus);
+      shelf = {
+        ...shelfRaw,
+        // undefined = catalog fetch failed → list pages keep static products
+        products: products === null ? undefined : products,
+      };
+    }
   }
 
   const rich =
@@ -99,6 +145,34 @@ export async function loadPageChrome(pageKey: string): Promise<{
   }
 
   return { chrome, shelf, rich, pdp, pdpRelatedProducts, global };
+}
+
+export async function loadCommerceChrome(pageKey: string): Promise<{
+  chrome: CommerceChromePayload | null;
+  global: BilvaGlobalChrome;
+}> {
+  const [sections, global] = await Promise.all([
+    fetchLandingContent(pageKey),
+    loadGlobalChrome(),
+  ]);
+  const chrome =
+    sectionPayload<CommerceChromePayload>(sections, "chrome") ??
+    sectionByTypeList<CommerceChromePayload>(sections, "commerce_chrome");
+  return { chrome, global };
+}
+
+export async function loadFormChrome(pageKey: string): Promise<{
+  chrome: FormChromePayload | null;
+  global: BilvaGlobalChrome;
+}> {
+  const [sections, global] = await Promise.all([
+    fetchLandingContent(pageKey),
+    loadGlobalChrome(),
+  ]);
+  const chrome =
+    sectionPayload<FormChromePayload>(sections, "chrome") ??
+    sectionByTypeList<FormChromePayload>(sections, "form_chrome");
+  return { chrome, global };
 }
 
 function sectionByTypeList<T extends Record<string, unknown>>(

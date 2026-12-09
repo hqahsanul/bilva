@@ -9,21 +9,20 @@ import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 
 import type { BilvaLandingPageProps } from "@/lib/bilva-landing-page-props";
 
-/** Prefer static layout/order so Corporate ↔ Premium swap is not overridden by stale CMS tiles. */
+/** CMS tiles are primary; static layout fields fill gaps when CRM omits grid classes. */
 function resolveCollectionTiles(
   cmsTiles?: CollectionTile[] | null,
 ): CollectionTile[] {
   if (!cmsTiles?.length) return [...HOME_COLLECTIONS];
-  const byId = new Map(cmsTiles.map((tile) => [tile.id, tile]));
-  return HOME_COLLECTIONS.map((base) => {
-    const cms = byId.get(base.id);
-    if (!cms) return base;
+  const layoutById = new Map(HOME_COLLECTIONS.map((tile) => [tile.id, tile]));
+  return cmsTiles.map((cms) => {
+    const base = layoutById.get(cms.id);
     return {
       ...cms,
-      desktopCol: base.desktopCol,
-      desktopRow: base.desktopRow,
-      image: base.image || cms.image,
-      titleSize: base.titleSize,
+      desktopCol: cms.desktopCol || base?.desktopCol || "",
+      desktopRow: cms.desktopRow || base?.desktopRow || "",
+      image: cms.image || base?.image || "",
+      titleSize: cms.titleSize || base?.titleSize || "text-[20px] sm:text-[24px] lg:text-[26px]",
     };
   });
 }

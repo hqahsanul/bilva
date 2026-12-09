@@ -33,7 +33,7 @@ import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { cn } from "@/lib/utils";
 import { navItemHasDropdown, resolveNavAnnouncement, resolveNavMenu } from "@/lib/bilva-cms-nav";
 import type { BilvaNavCmsPayload } from "@/lib/bilva-landing-page-props";
-import { useBilvaNavCms } from "@/lib/bilva-nav-context";
+import { useBilvaGlobalCms } from "@/lib/bilva-nav-context";
 
 // Width and divider placement for the three link columns, matching the original mega-menu layout.
 /** Chip group (e.g. weights): show up to 4; only use Show all when there are more than 4. */
@@ -320,7 +320,7 @@ export function BilvaNavbar({
     router.push(q ? `${SEARCH_PATH}?q=${encodeURIComponent(q)}` : SEARCH_PATH);
   };
 
-  const siteNav = useBilvaNavCms();
+  const { nav: siteNav, searchOverlay } = useBilvaGlobalCms();
   const navData = data ?? siteNav;
   const menuList = resolveNavMenu(navData);
   const announcement = resolveNavAnnouncement(navData);
@@ -619,6 +619,7 @@ export function BilvaNavbar({
                     onQueryChange={setSearchQuery}
                     onClose={closeSearch}
                     onSubmit={submitSearch}
+                    data={searchOverlay}
                   />
                 </div>
               </div>
@@ -709,6 +710,7 @@ export function BilvaNavbar({
             onQueryChange={setSearchQuery}
             onClose={closeSearch}
             onSubmit={submitSearch}
+            data={searchOverlay}
           />
         </div>
       )}

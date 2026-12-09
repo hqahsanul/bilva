@@ -8,22 +8,28 @@ import { BilvaCorporateDocumentation } from "@/components/bilva/corporate/bilva-
 import { BilvaCorporateReviews } from "@/components/bilva/corporate/bilva-corporate-reviews";
 import { BilvaCorporateCollections } from "@/components/bilva/corporate/bilva-corporate-collections";
 import { BilvaCorporateFaq } from "@/components/bilva/corporate/bilva-corporate-faq";
+import type { FormChromePayload } from "@/lib/bilva-landing-chrome-server";
+import type { BilvaShellCmsProps } from "@/lib/bilva-landing-page-props";
 
-export default function CorporateGiftingSignaturePage() {
+export default function CorporateGiftingSignaturePage({
+  nav,
+  footer,
+  enquiryChrome,
+}: BilvaShellCmsProps & { enquiryChrome?: FormChromePayload | null }) {
   const scrollToEnquiry = (_setName?: string) => {
     document.getElementById("enquiry")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
     <main className="bilva-page">
-      <BilvaNavbar />
+      <BilvaNavbar data={nav ?? undefined} />
       <BilvaCorporateHero />
-      <BilvaCorporateConfigurator embedEnquiry />
+      <BilvaCorporateConfigurator embedEnquiry enquiryChrome={enquiryChrome} />
       <BilvaCorporateDocumentation />
       <BilvaCorporateReviews />
       <BilvaCorporateCollections onSelectSet={scrollToEnquiry} />
       <BilvaCorporateFaq />
-      <BilvaFooter showPreFooterCta={false} />
+      <BilvaFooter showPreFooterCta={false} data={footer ?? undefined} />
     </main>
   );
 }

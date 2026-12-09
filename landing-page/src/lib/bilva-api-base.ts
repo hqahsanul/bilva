@@ -1,5 +1,6 @@
 const PUBLIC_API_BASE =
-  process.env["NEXT_PUBLIC_API_URL"]?.replace(/\/$/, "") || "http://localhost:8400/api/v1";
+  process.env["NEXT_PUBLIC_API_URL"]?.replace(/\/$/, "") ||
+  "http://localhost:8410/api/v1";
 
 /** Server renders inside Docker can't reach the browser-facing URL, so prefer API_INTERNAL_URL there. */
 export function apiBase() {
