@@ -14,7 +14,10 @@ const require = createRequire(
 const jwt = require("jsonwebtoken");
 const { S3Client, PutObjectCommand, HeadObjectCommand } = require("@aws-sdk/client-s3");
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://37.27.0.200:8400/api/v1";
+const API =
+  process.env.LANDING_SEED_API_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://37.27.0.200:8410/api/v1";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ASSETS = path.join(ROOT, "landing-page", "public");
 const PUBLIC_BASE =
