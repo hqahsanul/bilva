@@ -12,12 +12,20 @@ import {
   SILVER_COINS_AND_BARS_PATH,
 } from "@/lib/bilva-collection-routes";
 
-type WeightOption = "0.5 g" | "1 g" | "2 g" | "5 g";
+type GoldWeight = "0.5 g" | "1 g" | "2 g" | "5 g";
+type SilverWeight = "5 g" | "10 g" | "50 g" | "100 g";
+type WeightOption = GoldWeight | SilverWeight;
 type MetalOption = "gold" | "silver";
 
-/** Hotspots measured on the 1535×1024 bar scene (gold-bar-animation.html). Same layout on silver. */
+const GOLD_WEIGHTS: readonly GoldWeight[] = ["0.5 g", "1 g", "2 g", "5 g"];
+const SILVER_WEIGHTS: readonly SilverWeight[] = ["5 g", "10 g", "50 g", "100 g"];
+
+function weightsFor(metal: MetalOption): readonly WeightOption[] {
+  return metal === "gold" ? GOLD_WEIGHTS : SILVER_WEIGHTS;
+}
+
+/** Four bars, small to large. Gold and silver share the frame; labels differ. */
 const BAR_HOTSPOTS: {
-  id: WeightOption;
   x: string;
   y: string;
   w: string;
@@ -26,7 +34,6 @@ const BAR_HOTSPOTS: {
   pos: string;
 }[] = [
   {
-    id: "0.5 g",
     x: "22.866450%",
     y: "51.171875%",
     w: "12.182410%",
@@ -35,7 +42,6 @@ const BAR_HOTSPOTS: {
     pos: "26.038576% 72.676838%",
   },
   {
-    id: "1 g",
     x: "37.719870%",
     y: "37.304688%",
     w: "14.397394%",
@@ -44,7 +50,6 @@ const BAR_HOTSPOTS: {
     pos: "44.063927% 59.501558%",
   },
   {
-    id: "2 g",
     x: "54.853420%",
     y: "26.269531%",
     w: "16.742671%",
@@ -53,7 +58,6 @@ const BAR_HOTSPOTS: {
     pos: "65.884194% 44.983278%",
   },
   {
-    id: "5 g",
     x: "73.811075%",
     y: "11.914062%",
     w: "19.934853%",
@@ -67,10 +71,12 @@ function BarScene({
   src,
   alt,
   active,
+  weights,
 }: {
   src: string;
   alt: string;
   active: WeightOption | null;
+  weights: readonly WeightOption[];
 }) {
   return (
     <div
@@ -80,11 +86,11 @@ function BarScene({
       {/* 5% zoom-out. Bars scale with the photo so hotspots stay aligned. */}
       <div className="absolute inset-0 origin-center scale-95">
       <img src={src} alt={alt} className="block h-full w-full" draggable={false} />
-      {BAR_HOTSPOTS.map((bar) => {
-        const on = active === bar.id;
+      {BAR_HOTSPOTS.map((bar, index) => {
+        const on = active != null && active === weights[index];
         return (
           <div
-            key={bar.id}
+            key={weights[index] ?? index}
             aria-hidden
             className="pointer-events-none absolute"
             style={{
@@ -179,7 +185,8 @@ export function BilvaSmallDenominations({
     selectedMetal === "silver" ? SILVER_COINS_AND_BARS_PATH : GOLD_COINS_AND_BARS_PATH;
   const ctaHref = data?.ctaHref?.trim() || `${collectionPath}?weight=1–10 g`;
   const ctaLabel = (data?.ctaLabel?.trim() || "Explore small coins").replace(/\s*→\s*$/, "");
-  const piecesHref = `${collectionPath}?weight=${encodeURIComponent(selectedWeight ?? "1 g")}`;
+  const weightChoices = weightsFor(selectedMetal);
+  const piecesHref = `${collectionPath}?weight=${encodeURIComponent(selectedWeight ?? weightChoices[1])}`;
 
   const purityText = selectedWeight
     ? selectedMetal === "gold"
@@ -187,7 +194,7 @@ export function BilvaSmallDenominations({
       : "Silver 999"
     : "Choose a weight";
   const coinName = selectedWeight
-    ? `${selectedWeight} ${selectedMetal === "gold" ? "Gold coin" : "Silver coin"}`
+    ? `${selectedWeight} ${selectedMetal === "gold" ? "Gold coin" : "Silver bar"}`
     : "Select a size";
 
   const chooseWeight = (weight: WeightOption) => {
@@ -211,7 +218,12 @@ export function BilvaSmallDenominations({
             className="relative mb-6 w-full overflow-hidden bg-[#FAF7F2] lg:hidden"
             style={{ clipPath: "polygon(0 0, 100% 0, 100% 86%, 0 100%)" }}
           >
-            <BarScene src={sceneSrc} alt={sceneAlt} active={selectedWeight} />
+            <BarScene
+              src={sceneSrc}
+              alt={sceneAlt}
+              active={selectedWeight}
+              weights={weightChoices}
+            />
             <div className="absolute bottom-8 right-3 z-20 min-w-[170px] rounded-[10px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-3.5 shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-md">
               <SelectedSizeCard
                 coinName={coinName}
@@ -231,7 +243,12 @@ export function BilvaSmallDenominations({
             }}
           >
             <div className="relative w-full">
-              <BarScene src={sceneSrc} alt={sceneAlt} active={selectedWeight} />
+              <BarScene
+              src={sceneSrc}
+              alt={sceneAlt}
+              active={selectedWeight}
+              weights={weightChoices}
+            />
               <div className="pointer-events-auto absolute bottom-4 right-4 z-20 min-w-[210px] rounded-[12px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:bottom-5 sm:right-5 sm:min-w-[230px] sm:p-5">
                 <SelectedSizeCard
                   coinName={coinName}
@@ -271,7 +288,7 @@ export function BilvaSmallDenominations({
                 </h3>
 
                 <div className="mb-2.5 grid grid-cols-4 gap-2">
-                  {(["0.5 g", "1 g", "2 g", "5 g"] as WeightOption[]).map((weight) => {
+                  {weightChoices.map((weight) => {
                     const isActive = selectedWeight === weight;
                     return (
                       <button
@@ -299,7 +316,13 @@ export function BilvaSmallDenominations({
                       <button
                         key={metal}
                         type="button"
-                        onClick={() => setSelectedMetal(metal)}
+                        onClick={() => {
+                          if (metal === selectedMetal) return;
+                          const currentIndex = weightChoices.indexOf(selectedWeight ?? weightChoices[1]);
+                          const nextWeights = weightsFor(metal);
+                          setSelectedMetal(metal);
+                          setSelectedWeight(nextWeights[currentIndex] ?? nextWeights[1]);
+                        }}
                         aria-pressed={isActive}
                         className={cn(
                           "flex cursor-pointer items-center justify-center gap-2 rounded-[6px] px-4 py-2 font-sans text-[13px] font-medium transition-all duration-200",
