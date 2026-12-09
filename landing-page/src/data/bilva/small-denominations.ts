@@ -15,11 +15,15 @@ export const SMALL_DENOM_COPY = {
   body: "Start with thoughtfully sized coins — clear purity, clear weight, ready to gift or keep.",
   exploreLabel: "Explore by weight",
   viewPiecesLabel: "View pieces",
-  backdropSrc: "/images/bilva/small-denominations-backdrop-master.webp",
+  backdropSrc: "/images/bilva/small-denominations-gold.png",
   backdropAlt:
-    "Bilva 24K pure gold coins in 0.5g, 1g, 2g, and 5g denominations on travertine pedestals with emerald silk drapery",
-  mobileImageSrc: "/images/bilva/small-denominations-master.webp",
-  mobileImageAlt: "Bilva gold coins in 0.5g, 1g, 2g, and 5g denominations",
+    "Bilva gold bars on travertine steps with emerald silk drapery",
+  mobileImageSrc: "/images/bilva/small-denominations-gold.png",
+  mobileImageAlt: "Bilva gold bars on travertine steps",
+  silverBackdropSrc: "/images/bilva/small-denominations-silver.png",
+  silverBackdropAlt: "Bilva silver bars on green velvet steps",
+  silverMobileImageSrc: "/images/bilva/small-denominations-silver.png",
+  silverMobileImageAlt: "Bilva silver bars on green velvet steps",
 } as const;
 
 export function smallDenomPurity(metal: SmallDenomMetal): string {

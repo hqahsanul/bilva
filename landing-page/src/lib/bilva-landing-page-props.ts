@@ -88,8 +88,12 @@ export type BilvaLandingPageProps = {
     eyebrow?: string;
     title?: string;
     subtitle?: string;
+    /** Gold visual (default metal). Used for desktop backdrop + mobile. */
     imageSrc?: string;
     backdropSrc?: string;
+    /** Silver visual when metal toggle is Silver. */
+    silverImageSrc?: string;
+    silverBackdropSrc?: string;
     ctaLabel?: string;
     ctaHref?: string;
   } | null;

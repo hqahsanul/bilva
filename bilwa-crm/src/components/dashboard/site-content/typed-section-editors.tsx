@@ -314,8 +314,18 @@ export function SmallDenominationsEditor({ payload, onChange }: EditorProps) {
     <ScalarGrid
       payload={payload}
       onChange={onChange}
-      keys={["eyebrow", "title", "subtitle", "imageSrc", "backdropSrc", "ctaLabel", "ctaHref"]}
-      imageKeys={["imageSrc", "backdropSrc"]}
+      keys={[
+        "eyebrow",
+        "title",
+        "subtitle",
+        "imageSrc",
+        "backdropSrc",
+        "silverImageSrc",
+        "silverBackdropSrc",
+        "ctaLabel",
+        "ctaHref",
+      ]}
+      imageKeys={["imageSrc", "backdropSrc", "silverImageSrc", "silverBackdropSrc"]}
       folder="site"
     />
   );

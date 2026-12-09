@@ -30,9 +30,19 @@ export function BilvaSmallDenominations({
   const subtitle =
     data?.subtitle ??
     "Discover smaller gold and silver pieces designed for meaningful gifts and thoughtful milestones.";
-  const backdropSrc =
-    data?.backdropSrc ?? "/images/bilva/small-denominations-backdrop-master.webp";
-  const imageSrc = data?.imageSrc ?? "/images/bilva/small-denominations-master.webp";
+  const goldVisual =
+    data?.backdropSrc ??
+    data?.imageSrc ??
+    "/images/bilva/small-denominations-gold.png";
+  const silverVisual =
+    data?.silverBackdropSrc ??
+    data?.silverImageSrc ??
+    "/images/bilva/small-denominations-silver.png";
+  const sceneSrc = selectedMetal === "silver" ? silverVisual : goldVisual;
+  const sceneAlt =
+    selectedMetal === "silver"
+      ? "Bilva silver bars on green velvet steps"
+      : "Bilva gold bars on travertine steps with emerald silk drapery";
   const ctaHref = data?.ctaHref ?? `${GOLD_COINS_AND_BARS_PATH}?weight=1–10 g`;
   const ctaLabel = data?.ctaLabel ?? "Explore small denominations";
 
@@ -54,10 +64,11 @@ export function BilvaSmallDenominations({
           {/* Desktop Master Photographic Backdrop (Full bleed within container) */}
           <div className="hidden lg:block absolute inset-0 w-full h-full pointer-events-none z-0">
             <Image
-              src={backdropSrc}
-              alt="Bilva 24K pure gold coins in 0.5g, 1g, 2g, and 5g denominations on travertine pedestals with emerald silk drapery"
+              key={sceneSrc}
+              src={sceneSrc}
+              alt={sceneAlt}
               fill
-              className="object-cover object-center"
+              className="object-cover object-center transition-opacity duration-500"
               priority
             />
           </div>
@@ -65,10 +76,11 @@ export function BilvaSmallDenominations({
           {/* Mobile/Tablet Photographic Header (< lg screens) */}
           <div className="block lg:hidden relative w-full h-[250px] sm:h-[360px] mb-6 sm:mb-8 overflow-hidden rounded-[8px]">
             <Image
-              src={imageSrc}
-              alt="Bilva gold coins in 0.5g, 1g, 2g, and 5g denominations"
+              key={`mobile-${sceneSrc}`}
+              src={sceneSrc}
+              alt={sceneAlt}
               fill
-              className="object-cover object-[center_35%]"
+              className="object-cover object-[center_35%] transition-opacity duration-500"
               priority
             />
             {/* Mobile floating card */}
