@@ -68,7 +68,7 @@ export function BilvaSmallDenominations({
               src={sceneSrc}
               alt={sceneAlt}
               fill
-              className="object-cover object-center transition-opacity duration-500"
+              className="object-cover object-center scale-75 origin-center transition-opacity duration-500"
               priority
             />
           </div>
@@ -80,7 +80,7 @@ export function BilvaSmallDenominations({
               src={sceneSrc}
               alt={sceneAlt}
               fill
-              className="object-cover object-[center_35%] transition-opacity duration-500"
+              className="object-cover object-[center_35%] scale-75 origin-center transition-opacity duration-500"
               priority
             />
             {/* Mobile floating card */}
