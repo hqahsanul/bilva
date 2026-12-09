@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
@@ -15,6 +14,103 @@ import {
 
 type WeightOption = "0.5 g" | "1 g" | "2 g" | "5 g";
 type MetalOption = "gold" | "silver";
+
+/** Hotspots measured on the 1535×1024 bar scene (gold-bar-animation.html). Same layout on silver. */
+const BAR_HOTSPOTS: {
+  id: WeightOption;
+  x: string;
+  y: string;
+  w: string;
+  h: string;
+  size: string;
+  pos: string;
+}[] = [
+  {
+    id: "0.5 g",
+    x: "22.866450%",
+    y: "51.171875%",
+    w: "12.182410%",
+    h: "29.589844%",
+    size: "820.855615% 337.953795%",
+    pos: "26.038576% 72.676838%",
+  },
+  {
+    id: "1 g",
+    x: "37.719870%",
+    y: "37.304688%",
+    w: "14.397394%",
+    h: "37.304688%",
+    size: "694.570136% 268.062827%",
+    pos: "44.063927% 59.501558%",
+  },
+  {
+    id: "2 g",
+    x: "54.853420%",
+    y: "26.269531%",
+    w: "16.742671%",
+    h: "41.601562%",
+    size: "597.276265% 240.375587%",
+    pos: "65.884194% 44.983278%",
+  },
+  {
+    id: "5 g",
+    x: "73.811075%",
+    y: "11.914062%",
+    w: "19.934853%",
+    h: "49.511719%",
+    size: "501.633987% 201.972387%",
+    pos: "92.188771% 23.597679%",
+  },
+];
+
+function BarScene({
+  src,
+  alt,
+  active,
+}: {
+  src: string;
+  alt: string;
+  active: WeightOption | null;
+}) {
+  return (
+    <div
+      className="relative w-full overflow-hidden bg-[#FAF7F2]"
+      style={{ aspectRatio: "1535 / 1024" }}
+    >
+      {/* 5% zoom-out. Bars scale with the photo so hotspots stay aligned. */}
+      <div className="absolute inset-0 origin-center scale-95">
+      <img src={src} alt={alt} className="block h-full w-full" draggable={false} />
+      {BAR_HOTSPOTS.map((bar) => {
+        const on = active === bar.id;
+        return (
+          <div
+            key={bar.id}
+            aria-hidden
+            className="pointer-events-none absolute"
+            style={{
+              left: bar.x,
+              top: bar.y,
+              width: bar.w,
+              height: bar.h,
+              backgroundImage: `url("${src}")`,
+              backgroundSize: bar.size,
+              backgroundPosition: bar.pos,
+              backgroundRepeat: "no-repeat",
+              clipPath: "inset(0 round 19% / 11%)",
+              opacity: on ? 1 : 0,
+              transform: on ? "scale(1.13)" : "scale(1)",
+              transformOrigin: "center",
+              transition:
+                "transform .65s cubic-bezier(.22,1,.36,1), opacity .35s",
+              zIndex: on ? 2 : 0,
+            }}
+          />
+        );
+      })}
+      </div>
+    </div>
+  );
+}
 
 function MetalIcon({ metal }: { metal: MetalOption }) {
   const fills =
@@ -50,7 +146,7 @@ export function BilvaSmallDenominations({
 }: {
   data?: BilvaLandingPageProps["smallDenominations"];
 } = {}) {
-  const [selectedWeight, setSelectedWeight] = useState<WeightOption>("1 g");
+  const [selectedWeight, setSelectedWeight] = useState<WeightOption | null>("1 g");
   const [selectedMetal, setSelectedMetal] = useState<MetalOption>("gold");
 
   const eyebrow = data?.eyebrow?.trim() || "PRECIOUS STARTS HERE";
@@ -83,10 +179,20 @@ export function BilvaSmallDenominations({
     selectedMetal === "silver" ? SILVER_COINS_AND_BARS_PATH : GOLD_COINS_AND_BARS_PATH;
   const ctaHref = data?.ctaHref?.trim() || `${collectionPath}?weight=1–10 g`;
   const ctaLabel = (data?.ctaLabel?.trim() || "Explore small coins").replace(/\s*→\s*$/, "");
-  const piecesHref = `${collectionPath}?weight=${encodeURIComponent(selectedWeight)}`;
+  const piecesHref = `${collectionPath}?weight=${encodeURIComponent(selectedWeight ?? "1 g")}`;
 
-  const purityText = selectedMetal === "gold" ? "24K (999)" : "Silver 999";
-  const coinName = `${selectedWeight} ${selectedMetal === "gold" ? "Gold coin" : "Silver coin"}`;
+  const purityText = selectedWeight
+    ? selectedMetal === "gold"
+      ? "24K (999)"
+      : "Silver 999"
+    : "Choose a weight";
+  const coinName = selectedWeight
+    ? `${selectedWeight} ${selectedMetal === "gold" ? "Gold coin" : "Silver coin"}`
+    : "Select a size";
+
+  const chooseWeight = (weight: WeightOption) => {
+    setSelectedWeight((current) => (current === weight ? null : weight));
+  };
 
   return (
     <section
@@ -102,18 +208,10 @@ export function BilvaSmallDenominations({
         <div className="relative lg:min-h-[600px]">
           {/* Mobile photo with a slanted bottom edge */}
           <div
-            className="relative mb-6 aspect-[3/2] w-full overflow-hidden bg-[#FAF7F2] lg:hidden"
+            className="relative mb-6 w-full overflow-hidden bg-[#FAF7F2] lg:hidden"
             style={{ clipPath: "polygon(0 0, 100% 0, 100% 86%, 0 100%)" }}
           >
-            <Image
-              key={`m-${sceneSrc}`}
-              src={sceneSrc}
-              alt={sceneAlt}
-              fill
-              sizes="100vw"
-              className="origin-center scale-[1.12] object-cover object-center transition-opacity duration-500"
-              priority
-            />
+            <BarScene src={sceneSrc} alt={sceneAlt} active={selectedWeight} />
             <div className="absolute bottom-8 right-3 z-20 min-w-[170px] rounded-[10px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-3.5 shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-md">
               <SelectedSizeCard
                 coinName={coinName}
@@ -126,27 +224,21 @@ export function BilvaSmallDenominations({
 
           {/* Desktop photo — diagonal left edge, zoomed out inside the clip */}
           <div
-            className="absolute inset-y-0 right-0 z-0 hidden overflow-hidden lg:block"
+            className="absolute inset-y-0 right-0 z-0 hidden items-center overflow-hidden lg:flex"
             style={{
               width: "66%",
               clipPath: "polygon(18% 0, 100% 0, 100% 100%, 0% 100%)",
             }}
           >
-            <Image
-              key={sceneSrc}
-              src={sceneSrc}
-              alt={sceneAlt}
-              fill
-              sizes="66vw"
-              className="origin-center scale-[1.12] object-cover object-[center_42%] transition-opacity duration-500"
-              priority
-            />
-            <div className="pointer-events-auto absolute bottom-8 right-5 z-20 min-w-[210px] rounded-[12px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:right-6 sm:min-w-[230px] sm:p-5">
-              <SelectedSizeCard
-                coinName={coinName}
-                purityText={purityText}
-                piecesHref={piecesHref}
-              />
+            <div className="relative w-full">
+              <BarScene src={sceneSrc} alt={sceneAlt} active={selectedWeight} />
+              <div className="pointer-events-auto absolute bottom-4 right-4 z-20 min-w-[210px] rounded-[12px] border border-[#C5A059]/55 bg-[#FAF8F5]/95 p-4 shadow-[0_8px_28px_rgba(0,0,0,0.08)] backdrop-blur-md sm:bottom-5 sm:right-5 sm:min-w-[230px] sm:p-5">
+                <SelectedSizeCard
+                  coinName={coinName}
+                  purityText={purityText}
+                  piecesHref={piecesHref}
+                />
+              </div>
             </div>
           </div>
 
@@ -185,7 +277,7 @@ export function BilvaSmallDenominations({
                       <button
                         key={weight}
                         type="button"
-                        onClick={() => setSelectedWeight(weight)}
+                        onClick={() => chooseWeight(weight)}
                         aria-pressed={isActive}
                         className={cn(
                           "cursor-pointer rounded-[6px] px-1 py-2 text-center font-sans text-[13px] font-medium transition-all duration-200",
@@ -238,12 +330,12 @@ export function BilvaSmallDenominations({
             </div>
         </div>
 
-        <div className="mt-8 flex select-text items-center justify-center gap-4 sm:mt-10 sm:gap-6">
-          <span className="h-px w-16 bg-[#C5A059] sm:w-28 md:w-40" aria-hidden />
-          <p className="shrink-0 text-center font-serif text-[17px] italic tracking-wide text-[#0A2D23] sm:text-[19px]">
+        <div className="mt-8 flex select-text items-center gap-4 sm:mt-10 sm:gap-6">
+          <span className="h-px min-w-8 flex-1 bg-[#C5A059]" aria-hidden />
+          <p className="shrink-0 text-center font-serif text-[17px] font-semibold italic tracking-wide text-[#0A2D23] sm:text-[19px]">
             Small in size. Lasting in meaning.
           </p>
-          <span className="h-px w-16 bg-[#C5A059] sm:w-28 md:w-40" aria-hidden />
+          <span className="h-px min-w-8 flex-1 bg-[#C5A059]" aria-hidden />
         </div>
       </div>
     </section>
