@@ -15,6 +15,8 @@ import { mediaCrmRouter } from "./media.routes.js";
 import { uploadsRouter } from "./uploads.routes.js";
 import { notificationsRouter } from "./notifications.routes.js";
 import { deliveryRouter } from "./delivery.routes.js";
+import { accountCommerceRouter } from "./account-commerce.routes.js";
+import { metalRatesPublicRouter } from "./metal-rates.routes.js";
 
 /**
  * Landing + admin API prefix.
@@ -32,6 +34,7 @@ export const mountRoutes = (app: Express) => {
   const mount = (path: string, r: Router) => app.use(`${PREFIX}${path}`, r);
 
   mount("/auth/customer", customerAuthRouter);
+  mount("/account", accountCommerceRouter);
   mount("/auth", bilwaAuthRouter);
   mount("/crm", crmRouter);
   mount("/crm/catalog-filters", catalogFiltersCrmRouter);
@@ -39,6 +42,7 @@ export const mountRoutes = (app: Express) => {
   mount("/crm/media", mediaCrmRouter);
   mount("/catalog/filters", catalogFiltersPublicRouter);
   mount("/catalog/products", catalogProductsPublicRouter);
+  mount("/catalog/metal-rates", metalRatesPublicRouter);
   mount("/landing/content", landingContentPublicRouter);
   mount("/uploads", uploadsRouter);
   mount("/notifications", notificationsRouter);

@@ -2,21 +2,70 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Minus, Plus, Truck } from "lucide-react";
 import { BILVA_SITE_FRAME_CLASS, BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { BAG_PATH, CHECKOUT_PATH } from "@/lib/bilva-collection-routes";
 import { LAKSHMI_GOLD_COIN_DATA } from "@/data/bilva/lakshmi-gold-coin";
+import { useBilvaBag } from "@/lib/bilva-bag-store";
+import { resolvePurchaseCopy } from "@/lib/bilva-catalog-purchase";
+import { formatInrRate } from "@/lib/bilva-landing-content";
+import type { CatalogProductCard } from "@/lib/bilva-landing-content";
 
-export function BilvaLakshmiGoldSelection() {
-  const { product, selection, buyBar } = LAKSHMI_GOLD_COIN_DATA;
-  const [weight, setWeight] = useState("5 g");
+export function BilvaLakshmiGoldSelection({
+  catalog,
+  cmsTitle,
+  cmsDescription,
+  ratePerGram: liveRate,
+}: {
+  catalog?: CatalogProductCard | null;
+  cmsTitle?: string;
+  cmsDescription?: string;
+  ratePerGram?: number | null;
+}) {
+  const data = LAKSHMI_GOLD_COIN_DATA;
+  const copy = resolvePurchaseCopy({
+    catalog,
+    cmsTitle,
+    cmsDescription,
+    title: data.product.title,
+    description: data.product.description,
+  });
+  const product = {
+    ...data.product,
+    title: copy.title,
+    description: copy.description,
+    imageSrc: copy.imageSrc || data.product.imageSrc,
+    imageAlt: copy.imageAlt || data.product.imageAlt,
+  };
+  const { selection } = data;
+  const router = useRouter();
+  const bag = useBilvaBag();
+  const [weight, setWeight] = useState(catalog?.weightG ? `${catalog.weightG} g` : "5 g");
   const [packaging, setPackaging] = useState("classic");
   const [qty, setQty] = useState(1);
   const [pin, setPin] = useState("");
   const grams = Number.parseInt(weight, 10);
-  const total = useMemo(() => grams * buyBar.ratePerGram * qty, [grams, qty, buyBar.ratePerGram]);
+  const unit = copy.unitPrice ?? (liveRate != null && liveRate > 0 ? grams * liveRate : null);
+  const total = useMemo(() => (unit == null ? null : unit * qty), [unit, qty]);
   const presentation = packaging === "classic" ? "Classic / Gift" : "Gift presentation";
+
+  const addPiece = (href: string) => {
+    if (unit == null || unit <= 0) return;
+    const id = copy.sku ?? `static-${product.title.toLowerCase().replace(/\s+/g, "-")}`;
+    bag.add({
+      id,
+      title: product.title,
+      subtitle: copy.subtitle || weight,
+      href: copy.href || href,
+      image: product.imageSrc,
+      alt: product.imageAlt,
+      price: `₹${Math.round(unit).toLocaleString("en-IN")}`,
+      unitPrice: Math.round(unit),
+      quantity: qty,
+    });
+    router.push(href);
+  };
 
   return (
     <section className="w-full select-none bg-[#F7F3EC] py-0">
@@ -44,10 +93,16 @@ export function BilvaLakshmiGoldSelection() {
             <p className="mt-3 font-sans text-[15px] text-[#3E4E46]">
               {selection.productName} · {weight}
             </p>
-            <p className="mt-2 font-serif text-[40px] font-semibold leading-none text-[#143028]">₹{total.toLocaleString("en-IN")}</p>
+            <p className="mt-2 font-serif text-[40px] font-semibold leading-none text-[#143028]">
+              {total == null ? "Rate unavailable" : `₹${total.toLocaleString("en-IN")}`}
+            </p>
             <p className="mt-2 font-sans text-[13.5px] text-[#5C6B62]">{selection.priceNote}</p>
             <div className="mt-4 flex items-center justify-between rounded-[10px] bg-[#F4F7F1] px-3 py-2.5 font-sans text-[13.5px] text-[#3E4E46]">
-              <span>{selection.rateLabel}</span>
+              <span>
+                {liveRate != null && liveRate > 0
+                  ? `Indicative gold rate (24K): ${formatInrRate(liveRate)} / g`
+                  : "Gold rate unavailable"}
+              </span>
               <span className="text-[#2F6B45]">↗</span>
             </div>
 
@@ -101,18 +156,20 @@ export function BilvaLakshmiGoldSelection() {
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-2">
-              <Link
-                href={BAG_PATH}
+              <button
+                type="button"
+                onClick={() => addPiece(BAG_PATH)}
                 className="inline-flex h-12 cursor-pointer items-center justify-center rounded-[8px] bg-[#1A3324] font-sans text-[15.5px] font-medium text-white"
               >
                 {selection.addToBag}
-              </Link>
-              <Link
-                href={CHECKOUT_PATH}
+              </button>
+              <button
+                type="button"
+                onClick={() => addPiece(CHECKOUT_PATH)}
                 className="inline-flex h-12 cursor-pointer items-center justify-center rounded-[8px] border border-[#D5DDD0] bg-white font-sans text-[15.5px] font-medium text-[#1A3324]"
               >
                 {selection.buyNow}
-              </Link>
+              </button>
             </div>
 
             <p className="mt-5 font-sans text-[15px] font-semibold text-[#143028]">{selection.pinTitle}</p>

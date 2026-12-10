@@ -5,13 +5,21 @@ import Link from "next/link";
 import { GOLD_COINS_AND_BARS_PATH } from "@/lib/bilva-collection-routes";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { cn } from "@/lib/utils";
+import { formatInrRate } from "@/lib/bilva-landing-content";
 
 const SMALL_DENOMINATIONS_GOLD_HREF = `${GOLD_COINS_AND_BARS_PATH}?weight=${encodeURIComponent("1–10 g")}#collection`;
 
+function rateText(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value) || value <= 0) return null;
+  return formatInrRate(value);
+}
+
 export function BilvaMetalRates({
   data,
+  spot,
 }: {
   data?: Record<string, string> | null;
+  spot?: { gold24k: number | null; silver999: number | null } | null;
 } = {}) {
   const sectionEyebrow = data?.["eyebrow"] ?? "TRANSPARENCY IN EVERY GRAM";
   const sectionTitle = data?.["title"] ?? "Today’s precious metal rates";
@@ -20,6 +28,8 @@ export function BilvaMetalRates({
     "Market intelligence to help you make an informed buying decision.";
   const ctaHref = data?.["ctaHref"] ?? SMALL_DENOMINATIONS_GOLD_HREF;
   const ctaLabel = data?.["ctaLabel"] ?? "Begin with a smaller piece";
+  const goldText = rateText(spot?.gold24k);
+  const silverText = rateText(spot?.silver999);
 
   return (
     <section className="relative w-full bg-[#FAF7F2] py-6 sm:py-8 lg:py-10 select-none border-t border-[#EAE3D6]">
@@ -110,19 +120,10 @@ export function BilvaMetalRates({
 
                 <div className="flex items-baseline justify-center sm:justify-start gap-2 mt-0.5">
                   <span className="font-sans text-[15px] sm:text-[18px] font-bold tracking-[0.03em] text-[#0A2D23] leading-none">
-                    ₹12,450
+                    {goldText ?? "Unavailable"}
                   </span>
                   <span className="font-sans text-[15px] sm:text-[18px] text-[#3E594E] font-medium">
                     / gram
-                  </span>
-                </div>
-
-                {/* Diff Pill */}
-                <div className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-3.5 py-1 rounded-full bg-[#E1EFE8] border border-[#CEE1D7] text-[#14473B] text-[12px] sm:text-[13px] font-semibold mt-2 max-w-full">
-                  <span className="text-[#2C473C]">Compared with yesterday:</span>
-                  <span className="inline-flex items-center gap-1 font-bold text-[#14473B]">
-                    <span className="inline-flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#C8E0D3] text-[11px] font-bold">↓</span>
-                    ₹80 (0.64%)
                   </span>
                 </div>
               </div>
@@ -223,10 +224,10 @@ export function BilvaMetalRates({
               {/* Right Column: Yesterday Rate */}
               <div className="w-18 sm:w-22 shrink-0 text-right">
                 <span className="block text-[10.5px] sm:text-[11px] font-sans font-semibold text-[#3E594E] uppercase tracking-wider">
-                  Yesterday
+                  Today
                 </span>
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#D5E6DD] text-[15px] sm:text-[17px] font-serif font-bold text-[#0A2D23] leading-tight mt-0.5">
-                  ₹12,530
+                  {goldText ?? "—"}
                 </span>
               </div>
             </div>
@@ -234,7 +235,7 @@ export function BilvaMetalRates({
             {/* Design Preview Caption */}
             <div className="border-t border-[#D8C6A8]/70 text-center mt-2.5 pt-2">
               <span className="font-serif italic text-[12.5px] sm:text-[13.5px] font-medium text-[#466155]">
-                Sample rates for design preview
+                Bilva metal rate
               </span>
             </div>
           </div>
@@ -265,19 +266,10 @@ export function BilvaMetalRates({
 
                 <div className="flex items-baseline justify-center sm:justify-start gap-2 mt-0.5">
                   <span className="font-sans text-[15px] sm:text-[18px] font-bold tracking-[0.03em] text-[#0A2D23] leading-none">
-                    ₹165
+                    {silverText ?? "Unavailable"}
                   </span>
                   <span className="font-sans text-[15px] sm:text-[18px] text-[#3E594E] font-medium">
                     / gram
-                  </span>
-                </div>
-
-                {/* Diff Pill */}
-                <div className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-3.5 py-1 rounded-full bg-[#E1EFE8] border border-[#CEE1D7] text-[#14473B] text-[12px] sm:text-[13px] font-semibold mt-2 max-w-full">
-                  <span className="text-[#2C473C]">Compared with yesterday:</span>
-                  <span className="inline-flex items-center gap-1 font-bold text-[#7A541E]">
-                    <span className="inline-flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#F5E6C4] text-[#7A541E] text-[11px] font-bold">↑</span>
-                    ₹3 (1.85%)
                   </span>
                 </div>
               </div>
@@ -378,10 +370,10 @@ export function BilvaMetalRates({
               {/* Right Column: Yesterday Rate */}
               <div className="w-18 sm:w-22 shrink-0 text-right">
                 <span className="block text-[10.5px] sm:text-[11px] font-sans font-semibold text-[#3E594E] uppercase tracking-wider">
-                  Yesterday
+                  Today
                 </span>
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#D5E6DD] text-[15px] sm:text-[17px] font-serif font-bold text-[#0A2D23] leading-tight mt-0.5">
-                  ₹162
+                  {silverText ?? "—"}
                 </span>
               </div>
             </div>
@@ -389,7 +381,7 @@ export function BilvaMetalRates({
             {/* Design Preview Caption */}
             <div className="border-t border-[#D8C6A8]/70 text-center mt-2.5 pt-2">
               <span className="font-serif italic text-[12.5px] sm:text-[13.5px] font-medium text-[#466155]">
-                Sample rates for design preview
+                Bilva metal rate
               </span>
             </div>
           </div>

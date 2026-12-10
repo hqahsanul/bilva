@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SilverCoinsBarsPage from "@/routes/silver-coins-bars";
 import { loadPageChrome } from "@/lib/bilva-landing-chrome-server";
+import { fetchMetalRates, ratePerGram } from "@/lib/bilva-landing-content";
 
 export const metadata: Metadata = {
   title: "Silver coins & bars | Sri Bilva Jewels",
@@ -9,13 +10,18 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const { chrome, shelf, global } = await loadPageChrome("silver-coins-and-bars");
+  const [{ chrome, shelf, catalog, global }, rates] = await Promise.all([
+    loadPageChrome("silver-coins-and-bars"),
+    fetchMetalRates(),
+  ]);
   return (
     <SilverCoinsBarsPage
       chrome={chrome}
       shelf={shelf}
+      catalog={catalog}
       nav={global.nav}
       footer={global.footer}
+      spotRatePerGram={ratePerGram(rates, "Silver", "999")}
     />
   );
 }

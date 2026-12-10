@@ -1,11 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRight, MapPin, Minus, Plus, ShoppingBag } from "lucide-react";
 import { BILVA_SITE_FRAME_CLASS, BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { BAG_PATH, CHECKOUT_PATH } from "@/lib/bilva-collection-routes";
 import { LAKSHMI_SILVER_COIN_DATA } from "@/data/bilva/lakshmi-silver-coin";
+import { useBilvaBag } from "@/lib/bilva-bag-store";
+import { resolvePurchaseCopy } from "@/lib/bilva-catalog-purchase";
+import { formatInrRate } from "@/lib/bilva-landing-content";
+import type { CatalogProductCard } from "@/lib/bilva-landing-content";
 
 function SpecIcon({ name }: { name: "purity" | "weight" | "finish" | "gift" }) {
   const common = {
@@ -90,17 +94,55 @@ function PackIcon({ id }: { id: string }) {
   );
 }
 
-export function BilvaLakshmiSilverPurchase() {
-  const { product, purchase } = LAKSHMI_SILVER_COIN_DATA;
-  const [weight, setWeight] = useState("20 g");
+export function BilvaLakshmiSilverPurchase({
+  catalog,
+  cmsTitle,
+  cmsDescription,
+  ratePerGram: liveRate,
+}: {
+  catalog?: CatalogProductCard | null;
+  cmsTitle?: string;
+  cmsDescription?: string;
+  ratePerGram?: number | null;
+}) {
+  const data = LAKSHMI_SILVER_COIN_DATA;
+  const copy = resolvePurchaseCopy({
+    catalog,
+    cmsTitle,
+    cmsDescription,
+    title: data.product.title,
+    description: data.product.description,
+  });
+  const product = { ...data.product, title: copy.title, description: copy.description };
+  const { purchase } = data;
+  const router = useRouter();
+  const bag = useBilvaBag();
+  const [weight, setWeight] = useState(catalog?.weightG ? `${catalog.weightG} g` : "20 g");
   const [packaging, setPackaging] = useState("box");
   const [qty, setQty] = useState(1);
   const [pin, setPin] = useState("");
 
   const grams = Number.parseInt(weight, 10);
-  const unit = useMemo(() => Math.round(grams * purchase.ratePerGram), [grams, purchase.ratePerGram]);
-  const total = unit * qty;
-  const rateLabel = purchase.ratePerGram.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rateUnit = liveRate != null && liveRate > 0 ? Math.round(grams * liveRate) : null;
+  const unit = copy.unitPrice ?? rateUnit;
+  const total = unit == null ? null : unit * qty;
+  const rateLabel = liveRate != null && liveRate > 0 ? formatInrRate(liveRate) : null;
+
+  const addPiece = (href: string) => {
+    if (unit == null || unit <= 0) return;
+    bag.add({
+      id: copy.sku ?? `static-${product.title.toLowerCase().replace(/\s+/g, "-")}`,
+      title: product.title,
+      subtitle: copy.subtitle || weight,
+      href: copy.href || href,
+      image: copy.imageSrc || "/images/bilva/bestseller-silver-coin-master.webp",
+      alt: copy.imageAlt || product.title,
+      price: `₹${Math.round(unit).toLocaleString("en-IN")}`,
+      unitPrice: Math.round(unit),
+      quantity: qty,
+    });
+    router.push(href);
+  };
 
   return (
     <section id="purchase" className="w-full select-none bg-[#FAF7F2] py-0">
@@ -221,7 +263,7 @@ export function BilvaLakshmiSilverPurchase() {
                     {purchase.priceLabel}
                   </span>
                   <p className="mt-1 font-serif text-[36px] font-semibold leading-none text-[#1A3324] sm:text-[40px]">
-                    ₹{total.toLocaleString("en-IN")}
+                    {total == null ? "Rate unavailable" : `₹${total.toLocaleString("en-IN")}`}
                   </p>
                   <p className="mt-1.5 font-sans text-[14.5px] text-[#5C6B62]">For {weight} (Silver 999)</p>
                 </div>
@@ -229,24 +271,28 @@ export function BilvaLakshmiSilverPurchase() {
                   <span className="block max-w-[10.5rem] font-sans text-[11px] font-semibold uppercase leading-tight tracking-[0.1em] text-[#5C6B62]">
                     {purchase.rateLabel}
                   </span>
-                  <p className="mt-1 font-serif text-[20px] font-semibold leading-none text-[#1A3324]">₹{rateLabel} / g</p>
-                  <p className="mt-1 font-sans text-[13.5px] text-[#5C6B62]">(illustrative)</p>
+                  <p className="mt-1 font-serif text-[20px] font-semibold leading-none text-[#1A3324]">
+                    {rateLabel ? `${rateLabel} / g` : "Unavailable"}
+                  </p>
+                  <p className="mt-1 font-sans text-[13.5px] text-[#5C6B62]">Bilva rate</p>
                 </div>
               </div>
 
-              <Link
-                href={BAG_PATH}
+              <button
+                type="button"
+                onClick={() => addPiece(BAG_PATH)}
                 className="mt-5 flex h-[3.15rem] w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#1A3324] font-sans text-[16px] font-medium text-white hover:bg-[#12241A]"
               >
                 <ShoppingBag size={16} strokeWidth={1.75} />
                 {purchase.addToBag}
-              </Link>
-              <Link
-                href={CHECKOUT_PATH}
+              </button>
+              <button
+                type="button"
+                onClick={() => addPiece(CHECKOUT_PATH)}
                 className="mt-2 flex h-[3.15rem] w-full cursor-pointer items-center justify-center rounded-[8px] border border-[#D7DACE] bg-white font-sans text-[16px] font-medium text-[#1A3324] hover:bg-[#F7F8F2]"
               >
                 {purchase.buyNow}
-              </Link>
+              </button>
 
               <div className="mt-4 flex items-center gap-2.5">
                 <MapPin size={16} className="shrink-0 text-[#1A3324]" />

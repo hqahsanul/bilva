@@ -261,6 +261,40 @@ export async function restoreCustomerSession(): Promise<CustomerSession | null> 
 /**
  * Revoke the refresh token on the server, then always clear the local session.
  */
+export type CustomerOrderLine = {
+  sku: string;
+  name: string;
+  subtitle: string;
+  qty: number;
+  lineTotalLabel: string;
+};
+
+export type CustomerOrder = {
+  orderId: string;
+  date: string;
+  paymentStatus: string;
+  fulfilmentStatus: string;
+  totalLabel: string;
+  items: CustomerOrderLine[];
+};
+
+/** Orders for the signed-in shopper. Empty when signed out or when this account has none. */
+export async function fetchCustomerOrders(): Promise<CustomerOrder[] | null> {
+  const session = getCustomerSession();
+  if (!session) return [];
+  try {
+    const res = await fetch(`${apiBase()}/auth/customer/orders`, {
+      headers: { Authorization: `Bearer ${session.accessToken}` },
+    });
+    if (res.status === 401 || res.status === 403) return [];
+    if (!res.ok) return null;
+    const body = (await res.json()) as { items?: CustomerOrder[] };
+    return body.items ?? [];
+  } catch {
+    return null;
+  }
+}
+
 export async function logoutCustomer(): Promise<void> {
   const session = getCustomerSession();
   try {

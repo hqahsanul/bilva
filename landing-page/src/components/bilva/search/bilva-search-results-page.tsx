@@ -20,6 +20,7 @@ import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { SEARCH_RESULTS_DATA } from "@/data/bilva/search-results";
 import styles from "./bilva-search-results-page.module.css";
 import type { ListPageChromePayload } from "@/lib/bilva-landing-chrome-server";
+import type { CatalogProductCard } from "@/lib/bilva-landing-content";
 import { mergeHeroChrome } from "@/lib/bilva-list-page-chrome";
 
 function CategoryIcon({ id }: { id: string }) {
@@ -46,8 +47,10 @@ function AssuranceIcon({ id }: { id: string }) {
 
 export function BilvaSearchResultsPage({
   chrome,
+  catalog,
 }: {
   chrome?: ListPageChromePayload | null;
+  catalog?: CatalogProductCard[] | null;
 } = {}) {
   const merged = mergeHeroChrome(SEARCH_RESULTS_DATA, chrome);
   const {
@@ -58,7 +61,7 @@ export function BilvaSearchResultsPage({
     didYouMeanQuery,
     relatedLabel,
     categories,
-    products,
+    products: staticProducts,
     priceBands,
     defaultChips,
     sortOptions,
@@ -95,8 +98,25 @@ export function BilvaSearchResultsPage({
   }, [isSortOpen]);
 
   const activeQuery = query.trim() || defaultQuery;
+  const products = catalog
+    ? catalog.map((card) => ({
+        id: card.sku,
+        grams: card.weightG ?? 0,
+        price: card.numericPrice,
+        title: card.title,
+        purity: card.purity || card.subtitle,
+        href: card.href,
+        imageSrc: card.imageSrc,
+        imageAlt: card.imageAlt,
+      }))
+    : staticProducts;
 
   const filteredProducts = products
+    .filter((item) => {
+      const haystack = `${item.title} ${item.purity}`.toLowerCase();
+      const tokens = activeQuery.toLowerCase().split(/\s+/).filter(Boolean);
+      return tokens.every((token) => haystack.includes(token));
+    })
     .filter((item) => {
       const weightMatch =
         selectedWeights.length === 0 || selectedWeights.includes(item.grams);

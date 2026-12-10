@@ -5,6 +5,8 @@ import {
   type CatalogProductCard,
   fetchCatalogProducts,
   fetchLandingContent,
+  fetchMetalRates,
+  ratePerGram,
   sectionPayload,
 } from "@/lib/bilva-landing-content";
 import type { BilvaLandingPageProps } from "@/lib/bilva-landing-page-props";
@@ -76,9 +78,10 @@ async function resolveShelfProducts(
 }
 
 export async function loadBilvaLandingPageProps(): Promise<BilvaLandingPageProps> {
-  const [homeSections, globalSections] = await Promise.all([
+  const [homeSections, globalSections, rates] = await Promise.all([
     fetchLandingContent("home"),
     fetchLandingContent("global"),
+    fetchMetalRates(),
   ]);
 
   const props: BilvaLandingPageProps = {};
@@ -88,6 +91,10 @@ export async function loadBilvaLandingPageProps(): Promise<BilvaLandingPageProps
 
   const metalRates = sectionPayload<Record<string, string>>(homeSections, "metal-rates");
   if (metalRates) props.metalRates = metalRates;
+  props.metalSpot = {
+    gold24k: ratePerGram(rates, "Gold", "24k"),
+    silver999: ratePerGram(rates, "Silver", "999"),
+  };
 
   const collections = sectionPayload<NonNullable<BilvaLandingPageProps["collections"]>>(
     homeSections,

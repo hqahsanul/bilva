@@ -10,7 +10,6 @@ import { useBilvaWishlist } from "@/lib/bilva-wishlist-store";
 import {
   GIFTING_FILTER_GROUPS,
   GIFTING_LIST_DATA,
-  type GiftingFilterKey,
   type GiftingListFilterGroup,
   type GiftingSortOption,
 } from "@/data/bilva/gifting-list";
@@ -19,7 +18,9 @@ import {
   toListFilterGroups,
 } from "@/lib/bilva-catalog-filters";
 import styles from "./bilva-gifting-list-page.module.css";
-import { mergeHeroChrome } from "@/lib/bilva-list-page-chrome";
+import { catalogSearchText, listingLabelMatches, mergeHeroChrome } from "@/lib/bilva-list-page-chrome";
+import type { CatalogProductCard } from "@/lib/bilva-landing-content";
+import { GIFTING_ENQUIRY_PATH } from "@/lib/bilva-collection-routes";
 import type {
   ListPageChromePayload,
   ProductShelfCms,
@@ -196,22 +197,46 @@ function FeatureIcon({ name }: { name: "award" | "gift" | "store" }) {
 export function BilvaGiftingListPage({
   chrome,
   shelf,
+  catalog,
 }: {
   chrome?: ListPageChromePayload | null;
   shelf?: ProductShelfCms | null;
+  catalog?: CatalogProductCard[] | null;
 } = {}) {
   const {
     hero: staticHero,
     strip: staticStrip,
     milestone,
     discover,
-    products,
+    products: staticProducts,
     scrollCue,
     features,
     reviews,
     cta,
     actions,
   } = GIFTING_LIST_DATA;
+  const products = catalog
+    ? catalog.map((card) => ({
+        id: card.sku,
+        badge: undefined,
+        title: card.title,
+        subtitle: card.subtitle,
+        price: card.price,
+        priceValue: card.numericPrice,
+        imageSrc: card.imageSrc,
+        imageAlt: card.imageAlt,
+        href: card.href,
+        quoteHref: GIFTING_ENQUIRY_PATH,
+        searchText: catalogSearchText(card),
+        facets: {
+          occasion: [],
+          recipient: [],
+          budget: [],
+          type: card.productType ? [card.productType] : [],
+          availability: [],
+        },
+      }))
+    : staticProducts;
 
   const hero = mergeHeroChrome(staticHero, chrome);
   const strip =
@@ -263,8 +288,9 @@ export function BilvaGiftingListPage({
       filterGroups.every((group) => {
         const selected = selectedFilters[group.id] ?? [];
         if (selected.length === 0) return true;
-        const facetValues = product.facets[group.id as GiftingFilterKey] ?? [];
-        return selected.some((label) => facetValues.includes(label));
+        return selected.some((label) =>
+          listingLabelMatches(label, product, group.id),
+        );
       }),
     );
 

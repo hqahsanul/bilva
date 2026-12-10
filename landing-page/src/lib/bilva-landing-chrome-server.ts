@@ -1,4 +1,5 @@
 import {
+  fetchCatalogListing,
   fetchCatalogProducts,
   fetchLandingContent,
   sectionPayload,
@@ -95,17 +96,33 @@ export async function loadGlobalChrome(): Promise<BilvaGlobalChrome> {
   };
 }
 
+const PAGE_COLLECTION: Record<string, string> = {
+  "gold-coins-and-bars": "gold",
+  "silver-coins-and-bars": "silver",
+  gifting: "gifting",
+  "corporate-gifting": "corporate",
+  gemstones: "gemstones",
+  rudraksh: "rudraksh",
+  "best-sellers": "best-sellers",
+  "signature-collection": "signature",
+  search: "search",
+  "search-discover": "search",
+};
+
 export async function loadPageChrome(pageKey: string): Promise<{
   chrome: ListPageChromePayload | null;
   shelf: ProductShelfCms | null;
+  catalog: CatalogProductCard[] | null;
   rich: RichPagePayload | null;
   pdp: PdpChromePayload | null;
   pdpRelatedProducts: CatalogProductCard[] | null;
   global: BilvaGlobalChrome;
 }> {
-  const [sections, global] = await Promise.all([
+  const collection = PAGE_COLLECTION[pageKey];
+  const [sections, global, catalog] = await Promise.all([
     fetchLandingContent(pageKey),
     loadGlobalChrome(),
+    collection ? fetchCatalogListing({ collection }) : Promise.resolve(null),
   ]);
 
   const chrome = sectionByTypeList<ListPageChromePayload>(sections, "list_page_chrome");
@@ -144,7 +161,7 @@ export async function loadPageChrome(pageKey: string): Promise<{
     pdpRelatedProducts = await fetchCatalogProducts(relatedSkus);
   }
 
-  return { chrome, shelf, rich, pdp, pdpRelatedProducts, global };
+  return { chrome, shelf, catalog, rich, pdp, pdpRelatedProducts, global };
 }
 
 export async function loadCommerceChrome(pageKey: string): Promise<{

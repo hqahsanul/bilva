@@ -13,7 +13,7 @@ import { BilvaRudrakshAssurance } from "./bilva-rudraksh-assurance";
 import { BilvaRudrakshCta } from "./bilva-rudraksh-cta";
 import styles from "./rudraksh.module.css";
 import type { BilvaCatalogPageProps } from "@/lib/bilva-catalog-page-props";
-import { mergeHeroChrome, shelfProductsToGoldCollection } from "@/lib/bilva-list-page-chrome";
+import { mergeHeroChrome, resolveListingProducts } from "@/lib/bilva-list-page-chrome";
 
 const STATIC_RUDRAKSH_DISCOVER_PRODUCTS = RUDRAKSH_PRODUCTS.map((product) => ({
   id: product.id,
@@ -29,13 +29,16 @@ const STATIC_RUDRAKSH_DISCOVER_PRODUCTS = RUDRAKSH_PRODUCTS.map((product) => ({
 export function BilvaRudrakshPage({
   chrome,
   shelf,
+  catalog,
   nav,
   footer,
 }: BilvaCatalogPageProps = {}) {
   const heroConfig = mergeHeroChrome(RUDRAKSH_HERO, chrome);
-  const discoverProducts =
-    shelfProductsToGoldCollection(shelf?.products) ??
-    STATIC_RUDRAKSH_DISCOVER_PRODUCTS;
+  const discoverProducts = resolveListingProducts(
+    catalog,
+    shelf,
+    STATIC_RUDRAKSH_DISCOVER_PRODUCTS,
+  );
 
   return (
     <main className={`bilva-page ${styles['page']}`}>

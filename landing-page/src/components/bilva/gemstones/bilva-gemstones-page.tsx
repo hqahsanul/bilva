@@ -13,7 +13,7 @@ import { BilvaGemstonesAssurance } from "./bilva-gemstones-assurance";
 import { BilvaGemstonesCta } from "./bilva-gemstones-cta";
 import styles from "./gemstones.module.css";
 import type { BilvaCatalogPageProps } from "@/lib/bilva-catalog-page-props";
-import { mergeHeroChrome, shelfProductsToGoldCollection } from "@/lib/bilva-list-page-chrome";
+import { mergeHeroChrome, resolveListingProducts } from "@/lib/bilva-list-page-chrome";
 
 const STATIC_GEMSTONE_DISCOVER_PRODUCTS = GEMSTONE_PRODUCTS.map((product) => ({
   id: product.id,
@@ -29,13 +29,16 @@ const STATIC_GEMSTONE_DISCOVER_PRODUCTS = GEMSTONE_PRODUCTS.map((product) => ({
 export function BilvaGemstonesPage({
   chrome,
   shelf,
+  catalog,
   nav,
   footer,
 }: BilvaCatalogPageProps = {}) {
   const heroConfig = mergeHeroChrome(GEMSTONES_HERO, chrome);
-  const discoverProducts =
-    shelfProductsToGoldCollection(shelf?.products) ??
-    STATIC_GEMSTONE_DISCOVER_PRODUCTS;
+  const discoverProducts = resolveListingProducts(
+    catalog,
+    shelf,
+    STATIC_GEMSTONE_DISCOVER_PRODUCTS,
+  );
 
   return (
     <main className={`bilva-page ${styles["page"]}`}>

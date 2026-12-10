@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { BilvaProviders } from "@/components/bilva/bilva-providers";
 import { fetchLandingContent, sectionPayload } from "@/lib/bilva-landing-content";
-import type { BilvaNavCmsPayload } from "@/lib/bilva-landing-page-props";
+import type { BilvaFooterCmsPayload, BilvaNavCmsPayload } from "@/lib/bilva-landing-page-props";
 import { BilvaNavCmsProvider } from "@/lib/bilva-nav-context";
 import type { BilvaSearchOverlayCms } from "@/lib/bilva-search-overlay-types";
 import "../src/styles.css";
@@ -35,13 +35,14 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const globalSections = await fetchLandingContent("global");
   const nav = sectionPayload<BilvaNavCmsPayload>(globalSections, "nav");
+  const footer = sectionPayload<BilvaFooterCmsPayload>(globalSections, "footer");
   const searchOverlay =
     sectionPayload<BilvaSearchOverlayCms>(globalSections, "search-overlay") ??
     sectionPayload<BilvaSearchOverlayCms>(globalSections, "search_overlay");
   return (
     <html lang="en">
       <body>
-        <BilvaNavCmsProvider value={{ nav, searchOverlay }}>
+        <BilvaNavCmsProvider value={{ nav, footer, searchOverlay }}>
           <BilvaProviders>{children}</BilvaProviders>
         </BilvaNavCmsProvider>
       </body>

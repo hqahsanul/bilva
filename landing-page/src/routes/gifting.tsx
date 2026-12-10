@@ -10,13 +10,14 @@ export type { BilvaCatalogPageProps };
 export default function GiftingPage({
   chrome,
   shelf,
+  catalog,
   nav,
   footer,
 }: BilvaCatalogPageProps) {
   return (
     <main className="bilva-page">
       <BilvaNavbar data={nav ?? undefined} />
-      <BilvaGiftingListPage chrome={chrome} shelf={shelf} />
+      <BilvaGiftingListPage chrome={chrome} shelf={shelf} catalog={catalog} />
       <BilvaFooter showPreFooterCta={false} data={footer ?? undefined} />
     </main>
   );

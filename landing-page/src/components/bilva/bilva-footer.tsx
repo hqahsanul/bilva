@@ -17,6 +17,7 @@ import {
 } from "@/data/bilva/footer";
 import { BilvaLogo } from "./bilva-logo";
 import type { BilvaFooterCmsPayload } from "@/lib/bilva-landing-page-props";
+import { useBilvaGlobalCms } from "@/lib/bilva-nav-context";
 
 export function BilvaFooter({
   showPreFooterCta = true,
@@ -27,14 +28,16 @@ export function BilvaFooter({
   fullBleedEmerald?: boolean;
   data?: BilvaFooterCmsPayload | null;
 }) {
-  const preCta = { ...FOOTER_PRE_CTA, ...data?.preCta };
-  const shopLinks = data?.shopLinks?.length ? data.shopLinks : FOOTER_SHOP_LINKS;
-  const careLinks = data?.careLinks?.length ? data.careLinks : FOOTER_CARE_LINKS;
-  const accountLinks = data?.accountLinks?.length ? data.accountLinks : FOOTER_ACCOUNT_LINKS;
-  const aboutLinks = data?.aboutLinks?.length ? data.aboutLinks : FOOTER_ABOUT_LINKS;
-  const legalLinks = data?.legalLinks?.length ? data.legalLinks : FOOTER_LEGAL_LINKS;
+  const siteFooter = useBilvaGlobalCms().footer;
+  const cms = data ?? siteFooter;
+  const preCta = { ...FOOTER_PRE_CTA, ...cms?.preCta };
+  const shopLinks = cms?.shopLinks?.length ? cms.shopLinks : FOOTER_SHOP_LINKS;
+  const careLinks = cms?.careLinks?.length ? cms.careLinks : FOOTER_CARE_LINKS;
+  const accountLinks = cms?.accountLinks?.length ? cms.accountLinks : FOOTER_ACCOUNT_LINKS;
+  const aboutLinks = cms?.aboutLinks?.length ? cms.aboutLinks : FOOTER_ABOUT_LINKS;
+  const legalLinks = cms?.legalLinks?.length ? cms.legalLinks : FOOTER_LEGAL_LINKS;
   const newsletterPrompt =
-    data?.newsletterPrompt ??
+    cms?.newsletterPrompt ??
     "Product stories, new collections and thoughtful inspiration.";
   const preCtaImageSrc = preCta.imageSrc ?? "/images/bilva/prefooter-lakshmi-ganesha-coins-raw.webp";
   const preCtaImageAlt =

@@ -14,12 +14,19 @@ export default function LakshmiGoldCoinPage({
   footer,
   pdp,
   relatedProducts,
+  product,
+  ratePerGram,
 }: BilvaPdpChromePageProps) {
   return (
     <main className="bilva-page">
       <BilvaNavbar data={nav ?? undefined} />
       <BilvaLakshmiGoldHero />
-      <BilvaLakshmiGoldSelection />
+      <BilvaLakshmiGoldSelection
+        catalog={product}
+        cmsTitle={pdp?.productTitle}
+        cmsDescription={pdp?.productDescription}
+        ratePerGram={ratePerGram}
+      />
       <BilvaLakshmiGoldAuthenticity />
       <BilvaLakshmiGoldReviews />
       <BilvaLakshmiGoldRelated

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { Types } from "mongoose";
 import { z } from "zod";
+import { notifyLandingRevalidate } from "../lib/crm/notify-landing-revalidate.js";
 import {
   ApiError,
   asyncHandler,
@@ -1987,6 +1988,7 @@ crmRouter.put(
       },
       { upsert: true, new: true },
     ).lean();
+    notifyLandingRevalidate();
     res.json({
       id: rate!.pub_id,
       metal: rate!.metal,
@@ -2026,6 +2028,7 @@ crmRouter.post(
       created += 1;
     }
     const rates = await BilwaMetalRateModel.find({}).sort({ metal: 1, purity: 1 }).lean();
+    notifyLandingRevalidate();
     res.status(201).json({
       ok: true,
       created,
@@ -2577,6 +2580,7 @@ crmRouter.post(
         { upsert: true },
       );
     }
+    notifyLandingRevalidate();
 
     const customersSeed = [
       {

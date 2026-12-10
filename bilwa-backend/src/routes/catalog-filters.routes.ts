@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   ApiError,
   asyncHandler,
+  rateLimit,
   requireAuth,
   requireRole,
   validate,
@@ -12,11 +13,21 @@ import {
 } from "../lib/index.js";
 import { CATALOG_FILTER_DEFAULTS } from "../lib/crm/catalog-filter-defaults.js";
 import { slugify } from "../lib/crm/format.js";
+import {
+  readPublicCache,
+  setPublicCacheHeaders,
+  writePublicCache,
+  bustPublicCache,
+} from "../lib/cache/public-cache.js";
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 export const catalogFiltersCrmRouter = Router();
 export const catalogFiltersPublicRouter = Router();
+
+catalogFiltersPublicRouter.use(
+  rateLimit({ bucket: "public-catalog-filters", windowSeconds: 60, max: 120 }),
+);
 
 catalogFiltersCrmRouter.use(requireAuth, requireRole("staff", "admin"));
 
@@ -84,15 +95,27 @@ catalogFiltersPublicRouter.get(
   }),
   asyncHandler(async (req, res) => {
     const surface = (req.query as { surface?: string }).surface;
+    const cacheKey = `filters:${surface ?? "all"}`;
+    const cached = await readPublicCache<unknown>(cacheKey);
+    if (cached) {
+      setPublicCacheHeaders(res);
+      res.setHeader("X-Cache", "HIT");
+      res.json(cached);
+      return;
+    }
     const filter: Record<string, unknown> = { enabled: true };
     if (surface) filter.surface = surface;
     const items = await BilwaCatalogFilterModel.find(filter)
       .sort({ sortOrder: 1, label: 1 })
       .lean();
-    res.json({
+    const body = {
       items: items.map(serializePublic),
       surfaces: [...BILWA_FILTER_SURFACES],
-    });
+    };
+    await writePublicCache(cacheKey, body);
+    setPublicCacheHeaders(res);
+    res.setHeader("X-Cache", "MISS");
+    res.json(body);
   }),
 );
 
@@ -173,6 +196,7 @@ catalogFiltersCrmRouter.post(
       enabled: body.enabled ?? true,
       options,
     });
+    void bustPublicCache("filters:");
     res.status(201).json(serializeGroup(created.toObject()));
   }),
 );
@@ -228,6 +252,7 @@ catalogFiltersCrmRouter.patch(
       );
     }
     await group.save();
+    void bustPublicCache("filters:");
     res.json(serializeGroup(group.toObject()));
   }),
 );
@@ -266,6 +291,7 @@ catalogFiltersCrmRouter.post(
       enabled: body.enabled ?? true,
     });
     await group.save();
+    void bustPublicCache("filters:");
     res.status(201).json(serializeGroup(group.toObject()));
   }),
 );
@@ -296,6 +322,7 @@ catalogFiltersCrmRouter.patch(
     if (body.sortOrder != null) option.sortOrder = body.sortOrder;
     if (body.enabled != null) option.enabled = body.enabled;
     await group.save();
+    void bustPublicCache("filters:");
     res.json(serializeGroup(group.toObject()));
   }),
 );

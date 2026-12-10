@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { LATEST_ORDER_DATA } from "@/data/bilva/latest-order";
+import { fetchCustomerOrders, type CustomerOrder } from "@/lib/bilva-customer-session";
+import { useCustomerSession } from "@/lib/bilva-customer-session-context";
 import styles from "./bilva-latest-order-page.module.css";
 
 function HelpIcon({ id }: { id: string }) {
@@ -50,7 +52,21 @@ export function BilvaLatestOrderPage() {
   } = LATEST_ORDER_DATA;
 
   const headingId = useId();
+  const { user } = useCustomerSession();
+  const [orders, setOrders] = useState<CustomerOrder[] | null>(null);
   const [activePill, setActivePill] = useState<string>("overview");
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchCustomerOrders().then((next) => {
+      if (!cancelled) setOrders(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  const latest = orders?.[0];
 
   return (
     <section className={styles["page"]} aria-labelledby={headingId}>
@@ -101,7 +117,28 @@ export function BilvaLatestOrderPage() {
             aria-label={latestOrder.title}
           >
             <h2 className={styles["orderTitle"]}>{latestOrder.title}</h2>
-            <p className={styles["subtitle"]}>You have no orders yet. A purchase will show up here after checkout.</p>
+            {orders == null ? (
+              <p className={styles["subtitle"]}>Loading your latest order…</p>
+            ) : !latest ? (
+              <p className={styles["subtitle"]}>You have no orders yet. A purchase will show up here after checkout.</p>
+            ) : (
+              <div className="mt-4">
+                <p className="font-serif text-[22px] text-[#1A2723]">
+                  {latest.orderId} · {latest.totalLabel}
+                </p>
+                <p className={styles["subtitle"]}>
+                  {latest.date} · {latest.fulfilmentStatus} · {latest.paymentStatus}
+                </p>
+                <ul className="mt-3 flex flex-col gap-2">
+                  {latest.items.map((item) => (
+                    <li key={item.sku} className={styles["subtitle"]}>
+                      {item.name}
+                      {item.subtitle ? ` · ${item.subtitle}` : ""} · Qty {item.qty} · {item.lineTotalLabel}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
 
           {/* Right column: Documents & Help */}

@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { MapPin, Minus, Plus, ShoppingBag, ArrowRight } from "lucide-react";
 import { BILVA_SITE_FRAME_CLASS, BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { BAG_PATH, CHECKOUT_PATH } from "@/lib/bilva-collection-routes";
 import { FIVE_MUKHI_DATA } from "@/data/bilva/five-mukhi-rudraksha";
+import { useBilvaBag } from "@/lib/bilva-bag-store";
+import { resolvePurchaseCopy } from "@/lib/bilva-catalog-purchase";
+import type { CatalogProductCard } from "@/lib/bilva-landing-content";
 
 function chipClass(selected: boolean) {
   return `inline-flex h-10 cursor-pointer items-center justify-center rounded-full px-5 font-sans text-[14.5px] font-medium whitespace-nowrap transition-colors sm:h-11 sm:px-6 sm:text-[15px] ${
@@ -68,8 +71,27 @@ function SpecIcon({ name }: { name: "mukhi" | "origin" | "size" | "stringing" })
   }
 }
 
-export function BilvaFiveMukhiPurchase() {
-  const { product, purchase } = FIVE_MUKHI_DATA;
+export function BilvaFiveMukhiPurchase({
+  catalog,
+  cmsTitle,
+  cmsDescription,
+}: {
+  catalog?: CatalogProductCard | null;
+  cmsTitle?: string;
+  cmsDescription?: string;
+}) {
+  const data = FIVE_MUKHI_DATA;
+  const copy = resolvePurchaseCopy({
+    catalog,
+    cmsTitle,
+    cmsDescription,
+    title: data.product.title,
+    description: data.product.description,
+  });
+  const product = { ...data.product, title: copy.title, description: copy.description };
+  const { purchase } = data;
+  const router = useRouter();
+  const bag = useBilvaBag();
   const [beadSize, setBeadSize] = useState("18 mm");
   const [form, setForm] = useState("Single Bead");
   const [threading, setThreading] = useState("With Thread");
@@ -77,8 +99,24 @@ export function BilvaFiveMukhiPurchase() {
   const [pincode, setPincode] = useState("");
   const titleLines = product.title.split("\n");
 
-  const unitPrice = purchase.priceBySize[beadSize] ?? purchase.basePriceInr;
+  const sized = purchase.priceBySize[beadSize] ?? purchase.basePriceInr;
+  const unitPrice = copy.unitPrice ?? sized;
   const total = useMemo(() => unitPrice * qty, [unitPrice, qty]);
+
+  const addPiece = (href: string) => {
+    bag.add({
+      id: copy.sku ?? `static-${product.title.toLowerCase().replace(/\s+/g, "-")}`,
+      title: product.title.replace("\n", " "),
+      subtitle: copy.subtitle || `${beadSize} · ${form}`,
+      href: copy.href || href,
+      image: copy.imageSrc || "/images/bilva/brand/category-rudraksh.png",
+      alt: copy.imageAlt || product.title,
+      price: `₹${Math.round(unitPrice).toLocaleString("en-IN")}`,
+      unitPrice: Math.round(unitPrice),
+      quantity: qty,
+    });
+    router.push(href);
+  };
 
   return (
     <section id="purchase" className="w-full select-none bg-[#FAF7F2] py-0">
@@ -262,20 +300,22 @@ export function BilvaFiveMukhiPurchase() {
                   </p>
                 </div>
 
-                <Link
-                  href={BAG_PATH}
+                <button
+                  type="button"
+                  onClick={() => addPiece(BAG_PATH)}
                   className="flex h-[3.25rem] w-full cursor-pointer items-center justify-center gap-2.5 rounded-[12px] bg-[#1A3324] font-sans text-[16px] font-medium text-white transition-colors hover:bg-[#12241A]"
                 >
                   <ShoppingBag size={18} strokeWidth={1.75} />
                   <span>{purchase.addToBag}</span>
-                </Link>
+                </button>
 
-                <Link
-                  href={CHECKOUT_PATH}
+                <button
+                  type="button"
+                  onClick={() => addPiece(CHECKOUT_PATH)}
                   className="flex h-[3.15rem] w-full cursor-pointer items-center justify-center rounded-[12px] border border-[#C9C6B6] bg-transparent font-sans text-[15.5px] font-medium text-[#1A3324] transition-colors hover:bg-white/40"
                 >
                   {purchase.buyNow}
-                </Link>
+                </button>
 
                 <div className="relative">
                   <MapPin

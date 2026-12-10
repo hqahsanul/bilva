@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { ChevronDown, ChevronUp, Heart, X, Check } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -627,6 +627,51 @@ const COLLECTION_PRESETS: Record<CollectionCategoryKey, CollectionPreset> = {
   },
 };
 
+function productPrice(product: (typeof GOLD_COLLECTION_PRODUCTS)[number]) {
+  if (product.priceValue != null) return product.priceValue;
+  const parsed = Number(product.price.replace(/[^\d.]/g, ""));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function productMatchesOption(
+  product: (typeof GOLD_COLLECTION_PRODUCTS)[number],
+  filterId: string,
+  label: string,
+) {
+  const blob = [
+    product.title,
+    product.subtitle,
+    product.purity,
+    product.metal,
+    product.productType,
+    product.category,
+    ...(product.tags ?? []),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  const needle = label.toLowerCase();
+  if (filterId === "weight") {
+    const weight = product.weightG;
+    if (weight == null) return blob.includes(needle);
+    const under = /under\s*([\d.]+)/i.exec(label);
+    if (under) return weight < Number(under[1]);
+    const above = /([\d.]+)\s*g[^0-9]*above/i.exec(label);
+    if (above) return weight >= Number(above[1]);
+    const range = /([\d.]+)\s*[–-]\s*([\d.]+)/.exec(label);
+    if (range) return weight >= Number(range[1]) && weight <= Number(range[2]);
+    const exact = /([\d.]+)\s*g/i.exec(label);
+    if (exact) return Math.abs(weight - Number(exact[1])) < 0.05;
+  }
+  if (filterId === "metal" && product.metal) {
+    return product.metal.toLowerCase() === needle || blob.includes(needle);
+  }
+  if (filterId === "purity" && product.purity) {
+    return product.purity.toLowerCase().includes(needle) || blob.includes(needle);
+  }
+  return blob.includes(needle);
+}
+
 const SORT_OPTIONS = [
   "Sort by: Featured",
   "Price: low to high",
@@ -777,6 +822,27 @@ export function BilvaMetalDiscoverSection({
   }, [presetKey]);
 
   const { has: isWishlisted, toggle: toggleWishlistItem } = useBilvaWishlist();
+  const visibleProducts = useMemo(() => {
+    const matched = products.filter((product) =>
+      filterGroups.every((group) => {
+        const selected = selectedFilters[group.id] ?? [];
+        if (!selected.length) return true;
+        return selected.some((label) => productMatchesOption(product, group.id, label));
+      }),
+    );
+    const sorted = [...matched];
+    if (currentSort.startsWith("Price: low")) {
+      sorted.sort((a, b) => productPrice(a) - productPrice(b));
+    } else if (currentSort.startsWith("Price: high")) {
+      sorted.sort((a, b) => productPrice(b) - productPrice(a));
+    } else if (currentSort.startsWith("Weight")) {
+      sorted.sort((a, b) => (a.weightG ?? 0) - (b.weightG ?? 0));
+    } else if (currentSort.startsWith("Purity")) {
+      sorted.sort((a, b) => (b.purity ?? "").localeCompare(a.purity ?? ""));
+    }
+    return sorted;
+  }, [currentSort, filterGroups, products, selectedFilters]);
+
   const { add: addToBag, has: isInBag, remove: removeFromBag } = useBilvaBag();
   const { show: showToast } = useBilvaToast();
 
@@ -1165,7 +1231,7 @@ export function BilvaMetalDiscoverSection({
 
           {/* Right Footnote: Illustrative catalogue filters */}
           <p className="font-serif italic text-[13px] text-[#5A7369] ml-auto">
-            Illustrative catalogue filters
+            Showing {visibleProducts.length} of {products.length} pieces
           </p>
         </div>
 
@@ -1173,7 +1239,12 @@ export function BilvaMetalDiscoverSection({
         {/* PRODUCT GRID                                                      */}
         {/* ================================================================= */}
         <div className="mt-6 grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
-          {products.map((product) => {
+          {visibleProducts.length === 0 ? (
+            <p className="col-span-full py-12 text-center font-serif text-[18px] text-[#5A7369]">
+              No pieces match these filters.
+            </p>
+          ) : null}
+          {visibleProducts.map((product) => {
             const saved = isWishlisted(product.id);
             const isAdded = isInBag(product.id);
             return (

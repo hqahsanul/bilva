@@ -12,6 +12,13 @@ export type GoldCollectionProduct = {
   alt: string;
   href: string;
   badge?: string;
+  priceValue?: number | null;
+  weightG?: number | null;
+  purity?: string;
+  metal?: string;
+  productType?: string;
+  category?: string;
+  tags?: string[];
 };
 
 export const GOLD_COLLECTION_PRODUCTS: GoldCollectionProduct[] = [

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,6 +23,8 @@ import {
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { LOGIN_PATH } from "@/lib/bilva-collection-routes";
 import { useCustomerSession } from "@/lib/bilva-customer-session-context";
+import { fetchCustomerOrders, type CustomerOrder } from "@/lib/bilva-customer-session";
+import { useBilvaWishlist } from "@/lib/bilva-wishlist-store";
 import { MY_ACCOUNT_DATA } from "@/data/bilva/my-account";
 import type { CommerceChromePayload } from "@/lib/bilva-landing-chrome-server";
 import styles from "./bilva-my-account-page.module.css";
@@ -98,9 +100,21 @@ export function BilvaMyAccountPage({
   const headingId = useId();
   const router = useRouter();
   const { user, logout } = useCustomerSession();
+  const { items: savedItems } = useBilvaWishlist();
+  const [orders, setOrders] = useState<CustomerOrder[] | null>(null);
   const [activeTab, setActiveTab] = useState<string>("overview");
   const [signingOut, setSigningOut] = useState(false);
   const heroSubtitle = chrome?.subtitle?.trim() || hero.subtitle;
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchCustomerOrders().then((next) => {
+      if (!cancelled) setOrders(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   const signOut = async () => {
     if (signingOut) return;
@@ -211,7 +225,30 @@ export function BilvaMyAccountPage({
         <section className={styles["splitGrid"]} aria-label="Orders and documents">
           <div id="recent-orders" className={`${styles["box"]} ${styles["ordersCard"]}`}>
             <h2 className={styles["sectionTitle"]}>{recentOrders.title}</h2>
-            <p className={styles["orderNote"]}>You have no orders yet. Purchases appear here after you buy.</p>
+            {orders == null ? (
+              <p className={styles["orderNote"]}>Loading your orders…</p>
+            ) : orders.length === 0 ? (
+              <p className={styles["orderNote"]}>You have no orders yet. Purchases appear here after you buy.</p>
+            ) : (
+              <ul className="mt-3 flex flex-col gap-3">
+                {orders.slice(0, 4).map((order) => (
+                  <li key={order.orderId} className="border-b border-[#e6dfd2] pb-3 last:border-0">
+                    <p className="font-serif text-[16px] text-[#1A2723]">
+                      {order.orderId} · {order.totalLabel}
+                    </p>
+                    <p className={styles["orderNote"]}>
+                      {order.date} · {order.fulfilmentStatus} · {order.paymentStatus}
+                    </p>
+                    {order.items[0] ? (
+                      <p className={styles["orderNote"]}>
+                        {order.items[0].name}
+                        {order.items.length > 1 ? ` + ${order.items.length - 1} more` : ""}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div
@@ -252,7 +289,23 @@ export function BilvaMyAccountPage({
           aria-label={savedPieces.title}
         >
           <h2 className={styles["sectionTitle"]}>{savedPieces.title}</h2>
-          <p className={styles["orderNote"]}>You have not saved any pieces yet.</p>
+          {savedItems.length === 0 ? (
+            <p className={styles["orderNote"]}>You have not saved any pieces yet.</p>
+          ) : (
+            <ul className="mt-3 flex flex-col gap-3">
+              {savedItems.slice(0, 4).map((item) => (
+                <li key={item.id}>
+                  <Link href={item.href} className="font-serif text-[16px] text-[#1A2723] hover:text-[#0B6B5C]">
+                    {item.title}
+                  </Link>
+                  <p className={styles["orderNote"]}>
+                    {item.subtitle}
+                    {item.price ? ` · ${item.price}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         {/* Help */}

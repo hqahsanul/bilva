@@ -6,6 +6,9 @@ export interface DiscoverProduct {
   price: number;
   imageSrc: string;
   imageAlt: string;
+  title?: string;
+  metal?: string;
+  purity?: string;
 }
 
 export interface DiscoverFilterGroup {

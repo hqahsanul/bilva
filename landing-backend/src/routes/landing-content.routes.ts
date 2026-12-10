@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   ApiError,
   asyncHandler,
+  rateLimit,
   requireAuth,
   requireRole,
   validate,
@@ -17,10 +18,22 @@ import {
   importLandingMedia,
 } from "../lib/crm/content-bootstrap.js";
 import { notifyLandingRevalidate } from "../lib/crm/notify-landing-revalidate.js";
+import {
+  readPublicCache,
+  setPublicCacheHeaders,
+  writePublicCache,
+} from "../lib/cache/public-cache.js";
 
 export const landingContentCrmRouter = Router();
 export const landingContentPublicRouter = Router();
 export const catalogProductsPublicRouter = Router();
+
+landingContentPublicRouter.use(
+  rateLimit({ bucket: "public-landing-content", windowSeconds: 60, max: 120 }),
+);
+catalogProductsPublicRouter.use(
+  rateLimit({ bucket: "public-catalog", windowSeconds: 60, max: 120 }),
+);
 
 landingContentCrmRouter.use(requireAuth, requireRole("staff", "admin"));
 
@@ -56,6 +69,75 @@ function formatInr(n: number) {
   }).format(n);
 }
 
+function productBlob(p: {
+  name?: string | null;
+  detailLine?: string | null;
+  metalLine?: string | null;
+  metal?: string | null;
+  productType?: string | null;
+  collectionName?: string | null;
+  category?: string | null;
+  purity?: string | null;
+  thumb?: string | null;
+  tags?: string[] | null;
+}) {
+  return [
+    p.name,
+    p.detailLine,
+    p.metalLine,
+    p.metal,
+    p.productType,
+    p.collectionName,
+    p.category,
+    p.purity,
+    p.thumb,
+    ...(p.tags ?? []),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+function matchesCollection(
+  p: {
+    metal?: string | null;
+    productType?: string | null;
+    collectionName?: string | null;
+    category?: string | null;
+    name?: string | null;
+    detailLine?: string | null;
+    thumb?: string | null;
+    tags?: string[] | null;
+    featuredOnStorefront?: boolean | null;
+    visibleInSearch?: boolean | null;
+  },
+  collection: string,
+) {
+  const blob = productBlob(p);
+  switch (collection) {
+    case "gold":
+      return /\bgold\b/.test(blob) && !/\bsilver\b/.test(blob);
+    case "silver":
+      return /\bsilver\b/.test(blob);
+    case "gifting":
+      return /\bgift/.test(blob) || p.thumb === "gift";
+    case "corporate":
+      return /corporate/.test(blob);
+    case "gemstones":
+      return /gem|ruby|sapphire|emerald/.test(blob) || p.thumb === "gem";
+    case "rudraksh":
+      return /rudrak/.test(blob) || p.thumb === "rud";
+    case "best-sellers":
+      return p.featuredOnStorefront === true || /best seller/.test(blob);
+    case "signature":
+      return /signature/.test(blob);
+    case "search":
+      return p.visibleInSearch !== false;
+    default:
+      return true;
+  }
+}
+
 function serializeProductCard(p: {
   sku: string;
   name: string;
@@ -67,6 +149,9 @@ function serializeProductCard(p: {
   metalWeightG?: number | null;
   collectionName?: string | null;
   productType?: string | null;
+  metal?: string | null;
+  category?: string | null;
+  tags?: string[] | null;
 }) {
   const photos = [...(p.photos ?? [])].sort(
     (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
@@ -86,6 +171,13 @@ function serializeProductCard(p: {
     imageSrc: cover?.url || "/images/bilva/bestseller-gold-coin-master.webp",
     imageAlt: p.name,
     href: productHref(p),
+    metal: p.metal ?? "",
+    purity: p.purity ?? "",
+    weightG: p.metalWeightG ?? null,
+    productType: p.productType ?? "",
+    category: p.category ?? "",
+    collectionName: p.collectionName ?? "",
+    tags: p.tags ?? [],
   };
 }
 
@@ -110,16 +202,28 @@ landingContentPublicRouter.get(
   }),
   asyncHandler(async (req, res) => {
     const page = (req.query as { page?: string }).page;
+    const cacheKey = `landing:${page ?? "all"}`;
+    const cached = await readPublicCache<unknown>(cacheKey);
+    if (cached) {
+      setPublicCacheHeaders(res);
+      res.setHeader("X-Cache", "HIT");
+      res.json(cached);
+      return;
+    }
     const filter: Record<string, unknown> = { enabled: true };
     if (page) filter.pageKey = page;
     const items = await BilwaLandingSectionModel.find(filter)
       .sort({ pageKey: 1, sortOrder: 1, label: 1 })
       .lean();
-    res.json({
+    const body = {
       items: items.map(serializeSection),
       pages: [...BILWA_LANDING_PAGE_KEYS],
       types: [...BILWA_LANDING_SECTION_TYPES],
-    });
+    };
+    await writePublicCache(cacheKey, body);
+    setPublicCacheHeaders(res);
+    res.setHeader("X-Cache", "MISS");
+    res.json(body);
   }),
 );
 
@@ -128,29 +232,56 @@ catalogProductsPublicRouter.get(
   validate({
     query: z.object({
       skus: z.string().optional(),
+      collection: z.string().trim().max(40).optional(),
+      q: z.string().trim().max(80).optional(),
     }),
   }),
   asyncHandler(async (req, res) => {
-    const raw = (req.query as { skus?: string }).skus ?? "";
-    const skus = raw
+    const query = req.query as { skus?: string; collection?: string; q?: string };
+    const skus = (query.skus ?? "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 50);
-    if (!skus.length) {
-      res.json({ items: [] });
+    const collection = (query.collection ?? "").toLowerCase();
+    const q = (query.q ?? "").trim().toLowerCase();
+    const cacheKey = `catalog:${skus.join(",")}|${collection}|${q}`;
+    const cached = await readPublicCache<{ items: unknown[] }>(cacheKey);
+    if (cached) {
+      setPublicCacheHeaders(res);
+      res.setHeader("X-Cache", "HIT");
+      res.json(cached);
       return;
     }
-    const found = await BilwaProductModel.find({
-      sku: { $in: skus },
-      status: "Published",
-    }).lean();
-    const bySku = new Map(found.map((p) => [p.sku, p]));
-    const items = skus
-      .map((sku) => bySku.get(sku))
-      .filter(Boolean)
-      .map((p) => serializeProductCard(p!));
-    res.json({ items });
+
+    let items: ReturnType<typeof serializeProductCard>[] = [];
+    if (skus.length) {
+      const found = await BilwaProductModel.find({
+        sku: { $in: skus },
+        status: "Published",
+      }).lean();
+      const bySku = new Map(found.map((p) => [p.sku, p]));
+      items = skus
+        .map((sku) => bySku.get(sku))
+        .filter(Boolean)
+        .map((p) => serializeProductCard(p!));
+    } else if (collection || q) {
+      const found = await BilwaProductModel.find({ status: "Published" })
+        .sort({ featuredOnStorefront: -1, name: 1 })
+        .limit(80)
+        .lean();
+      items = found
+        .filter((p) => (collection ? matchesCollection(p, collection) : true))
+        .filter((p) => (q ? productBlob(p).includes(q) : true))
+        .slice(0, 60)
+        .map((p) => serializeProductCard(p));
+    }
+
+    const body = { items };
+    await writePublicCache(cacheKey, body);
+    setPublicCacheHeaders(res);
+    res.setHeader("X-Cache", "MISS");
+    res.json(body);
   }),
 );
 

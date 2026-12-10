@@ -16,17 +16,17 @@ import {
   SIGNATURE_HERO,
 } from "@/data/bilva/signature";
 import type { BilvaCatalogPageProps } from "@/lib/bilva-catalog-page-props";
-import { mergeHeroChrome, shelfProductsToGoldCollection } from "@/lib/bilva-list-page-chrome";
+import { mergeHeroChrome, resolveListingProducts } from "@/lib/bilva-list-page-chrome";
 
 export function BilvaSignatureCollectionPage({
   chrome,
   shelf,
+  catalog,
   nav,
   footer,
 }: BilvaCatalogPageProps = {}) {
   const hero = mergeHeroChrome(SIGNATURE_HERO, chrome);
-  const catalogueProducts =
-    shelfProductsToGoldCollection(shelf?.products) ?? SIGNATURE_CATALOGUE_PRODUCTS;
+  const catalogueProducts = resolveListingProducts(catalog, shelf, SIGNATURE_CATALOGUE_PRODUCTS);
 
   return (
     <main className="bilva-page">

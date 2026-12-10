@@ -51,6 +51,7 @@ export function BilvaMetalReferenceTicker({
       >
         {config.pricePerGram}
       </p>
+      {config.changeLabel ? (
       <p
         className={
           s === 1
@@ -62,6 +63,7 @@ export function BilvaMetalReferenceTicker({
         <TrendingDown size={trendIcon} strokeWidth={2} className="text-[#1B786A]" aria-hidden />
         {config.changeLabel}
       </p>
+      ) : null}
       <Link
         href="/#pricing-works"
         className={

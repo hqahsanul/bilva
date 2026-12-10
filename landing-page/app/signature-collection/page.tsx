@@ -9,11 +9,12 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const { chrome, shelf, global } = await loadPageChrome("signature-collection");
+  const { chrome, shelf, catalog, global } = await loadPageChrome("signature-collection");
   return (
     <SignatureCollectionRoute
       chrome={chrome}
       shelf={shelf}
+      catalog={catalog}
       nav={global.nav}
       footer={global.footer}
     />

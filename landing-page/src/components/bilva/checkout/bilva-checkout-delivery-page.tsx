@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { BAG_PATH, CHECKOUT_REVIEW_PATH, LOGIN_PATH } from "@/lib/bilva-collection-routes";
+import { writeCheckoutAddress } from "@/lib/bilva-account-commerce";
 import { CHECKOUT_DELIVERY_DATA } from "@/data/bilva/checkout-delivery";
 import {
   DEMO_UNSERVICEABLE_PIN,
@@ -84,6 +85,16 @@ export function BilvaCheckoutDeliveryPage() {
   const handleContinue = (e: React.FormEvent) => {
     e.preventDefault();
     if (!verifyPincode(pincode)) return;
+    const lines = [addressLine1, addressLine2, landmark, city, selectedState]
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (lines.length && /^\d{6}$/.test(pincode)) {
+      writeCheckoutAddress({
+        shippingAddress: lines.join(", "),
+        shippingAddressLines: lines,
+        pin: pincode,
+      });
+    }
     setCurrentStep(2);
     router.push(CHECKOUT_REVIEW_PATH);
   };

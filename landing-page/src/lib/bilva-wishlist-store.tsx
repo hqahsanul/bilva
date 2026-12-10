@@ -10,6 +10,11 @@ import {
   type ReactNode,
 } from "react";
 import { LAKSHMI_GOLD_COIN_PATH } from "@/lib/bilva-collection-routes";
+import {
+  fetchAccountWishlist,
+  isAccountSku,
+  saveAccountWishlist,
+} from "@/lib/bilva-account-commerce";
 
 export type BilvaWishlistEntry = {
   id: string;
@@ -88,13 +93,27 @@ export function BilvaWishlistProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setItems(readStorage());
-    setReady(true);
+    let cancelled = false;
+    const local = readStorage();
+    void fetchAccountWishlist().then((remote) => {
+      if (cancelled) return;
+      if (remote === null) setItems(local);
+      else if (remote.length) {
+        const samples = local.filter((item) => !isAccountSku(item.id));
+        setItems([...remote, ...samples]);
+      } else setItems(local);
+      setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
     if (!ready) return;
     writeStorage(items);
+    if (!items.some((item) => isAccountSku(item.id)) && items.length) return;
+    void saveAccountWishlist(items).catch(() => undefined);
   }, [items, ready]);
 
   const has = useCallback((id: string) => items.some((item) => item.id === id), [items]);

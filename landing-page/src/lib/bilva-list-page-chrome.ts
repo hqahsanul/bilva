@@ -43,6 +43,56 @@ export function mergeHeroChrome<T extends object>(
   return { ...base, ...patch } as T;
 }
 
+export function catalogSearchText(card: CatalogProductCard) {
+  return [
+    card.metal,
+    card.purity,
+    card.productType,
+    card.category,
+    card.collectionName,
+    card.weightG != null ? `${card.weightG} g` : "",
+    ...(card.tags ?? []),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function budgetLabelMatches(price: number | null | undefined, label: string) {
+  if (price == null) return false;
+  const nums = label.replace(/,/g, "").match(/[\d.]+/g)?.map(Number) ?? [];
+  if (!nums.length) return false;
+  if (/under|below/i.test(label)) return price < (nums[0] ?? 0);
+  if ((/above|over/i.test(label) || /& above/i.test(label)) && nums.length === 1) {
+    return price >= (nums[0] ?? 0);
+  }
+  if (nums.length >= 2) {
+    const low = Math.min(nums[0] ?? 0, nums[1] ?? 0);
+    const high = Math.max(nums[0] ?? 0, nums[1] ?? 0);
+    return price >= low && price <= high;
+  }
+  return false;
+}
+
+/** A selected filter matches a product when its facet list contains the label, the label appears in the product text, or a budget band covers the price. */
+export function listingLabelMatches(
+  label: string,
+  product: {
+    title: string;
+    subtitle?: string;
+    priceValue?: number | null;
+    searchText?: string;
+    facets?: Record<string, readonly string[] | undefined>;
+  },
+  groupId?: string,
+) {
+  const fromGroup = groupId ? (product.facets?.[groupId] ?? []) : [];
+  if (fromGroup.includes(label)) return true;
+  const blob = `${product.title} ${product.subtitle ?? ""} ${product.searchText ?? ""}`.toLowerCase();
+  if (blob.includes(label.toLowerCase())) return true;
+  if (groupId === "budget" || /₹/.test(label)) return budgetLabelMatches(product.priceValue, label);
+  return false;
+}
+
 export function catalogToGoldCollectionProduct(
   card: CatalogProductCard,
 ): GoldCollectionProduct {
@@ -54,7 +104,25 @@ export function catalogToGoldCollectionProduct(
     image: card.imageSrc,
     alt: card.imageAlt,
     href: card.href,
+    priceValue: card.numericPrice,
+    weightG: card.weightG ?? null,
+    purity: card.purity,
+    metal: card.metal,
+    productType: card.productType,
+    category: card.category,
+    tags: card.tags,
   };
+}
+
+/** Live catalog wins, including an empty list. Shelf products are next. Static is only for an API failure. */
+export function resolveListingProducts(
+  catalog: CatalogProductCard[] | null | undefined,
+  shelf: ProductShelfCms | null | undefined,
+  staticProducts: GoldCollectionProduct[],
+): GoldCollectionProduct[] {
+  if (catalog) return catalog.map(catalogToGoldCollectionProduct);
+  const fromShelf = shelfProductsToGoldCollection(shelf?.products);
+  return fromShelf ?? staticProducts;
 }
 
 export function shelfProductsToGoldCollection(
@@ -68,17 +136,12 @@ export function mergeMetalCollectionConfig(
   config: MetalCollectionPageConfig,
   chrome?: ListPageChromePayload | null,
   shelf?: ProductShelfCms | null,
+  catalog?: CatalogProductCard[] | null,
 ): MetalCollectionPageConfig {
   const hero = mergeHeroChrome(config.hero, chrome);
-  // No CMS shelf → static catalogue. CMS shelf with products (even []) wins.
-  // products omitted/undefined on shelf → treat as API failure / use static.
-  const shelfProducts =
-    shelf != null && shelf.products !== undefined
-      ? shelfProductsToGoldCollection(shelf.products) ?? []
-      : null;
   return {
     ...config,
     hero,
-    products: shelfProducts ?? config.products,
+    products: resolveListingProducts(catalog, shelf, config.products),
   };
 }

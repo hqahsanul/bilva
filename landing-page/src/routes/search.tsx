@@ -7,11 +7,11 @@ import type { BilvaCatalogPageProps } from "@/lib/bilva-catalog-page-props";
 
 export type { BilvaCatalogPageProps };
 
-export default function SearchRoute({ chrome, nav, footer }: BilvaCatalogPageProps) {
+export default function SearchRoute({ chrome, catalog, nav, footer }: BilvaCatalogPageProps) {
   return (
     <main className="bilva-page">
       <BilvaNavbar data={nav ?? undefined} />
-      <BilvaSearchResultsPage chrome={chrome} />
+      <BilvaSearchResultsPage chrome={chrome} catalog={catalog} />
       <BilvaFooter showPreFooterCta={false} data={footer ?? undefined} />
     </main>
   );

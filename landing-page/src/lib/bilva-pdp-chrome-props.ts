@@ -5,4 +5,6 @@ import type { BilvaShellCmsProps } from "@/lib/bilva-landing-page-props";
 export type BilvaPdpChromePageProps = BilvaShellCmsProps & {
   pdp?: PdpChromePayload | null;
   relatedProducts?: CatalogProductCard[] | null;
+  product?: CatalogProductCard | null;
+  ratePerGram?: number | null;
 };

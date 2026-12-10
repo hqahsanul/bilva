@@ -15,12 +15,17 @@ export default function FiveMukhiRudrakshaPage({
   footer,
   pdp,
   relatedProducts,
+  product,
 }: BilvaPdpChromePageProps) {
   return (
     <main className="bilva-page">
       <BilvaNavbar data={nav ?? undefined} />
       <BilvaFiveMukhiHero />
-      <BilvaFiveMukhiPurchase />
+      <BilvaFiveMukhiPurchase
+        catalog={product}
+        cmsTitle={pdp?.productTitle}
+        cmsDescription={pdp?.productDescription}
+      />
       <BilvaFiveMukhiAuthenticity />
       <BilvaFiveMukhiReviews />
       <BilvaFiveMukhiRelated

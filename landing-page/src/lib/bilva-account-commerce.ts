@@ -1,0 +1,203 @@
+"use client";
+
+import { apiBase } from "@/lib/bilva-api-base";
+import { getCustomerSession } from "@/lib/bilva-customer-session";
+import type { BilvaBagEntry } from "@/lib/bilva-bag-store";
+import type { BilvaWishlistEntry } from "@/lib/bilva-wishlist-store";
+
+export const CHECKOUT_ADDRESS_KEY = "bilwa-checkout-address-v1";
+export const CHECKOUT_IDEMPOTENCY_KEY = "bilwa-checkout-idempotency-v1";
+
+export type AccountLine = {
+  sku: string;
+  qty: number;
+  title: string;
+  subtitle: string;
+  unitPrice: number;
+  price: string;
+  imageSrc: string;
+  imageAlt: string;
+  href: string;
+};
+
+export type PlacedOrder = {
+  orderId: string;
+  paymentStatus: string;
+  fulfilmentStatus: string;
+  totalLabel: string;
+};
+
+type AddressDraft = {
+  shippingAddress: string;
+  shippingAddressLines: string[];
+  pin: string;
+};
+
+function authHeaders(idempotencyKey?: string) {
+  const session = getCustomerSession();
+  if (!session) return null;
+  return {
+    Authorization: `Bearer ${session.accessToken}`,
+    "Content-Type": "application/json",
+    ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+  };
+}
+
+async function idempotencyKey(scope: string, payload: unknown) {
+  const raw = `${scope}:${JSON.stringify(payload)}`;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+  const hex = Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  return `${scope}-${hex.slice(0, 40)}`;
+}
+
+/** Lines that belong to the signed-in account. Browser-only samples stay on this device. */
+export function isAccountSku(id: string) {
+  return Boolean(id) && !id.startsWith("static-");
+}
+
+function toBagEntry(line: AccountLine): BilvaBagEntry {
+  return {
+    id: line.sku,
+    title: line.title,
+    subtitle: line.subtitle,
+    href: line.href,
+    image: line.imageSrc,
+    alt: line.imageAlt,
+    price: line.price,
+    unitPrice: line.unitPrice,
+    quantity: line.qty,
+  };
+}
+
+function toWishlistEntry(line: AccountLine): BilvaWishlistEntry {
+  return {
+    id: line.sku,
+    title: line.title,
+    subtitle: line.subtitle,
+    href: line.href,
+    image: line.imageSrc,
+    alt: line.imageAlt,
+    price: line.price,
+  };
+}
+
+export async function fetchAccountBag(): Promise<BilvaBagEntry[] | null> {
+  const headers = authHeaders();
+  if (!headers) return [];
+  try {
+    const res = await fetch(`${apiBase()}/account/bag`, { headers, cache: "no-store" });
+    if (res.status === 401 || res.status === 403) return [];
+    if (!res.ok) return null;
+    const body = (await res.json()) as { items?: AccountLine[] };
+    return (body.items ?? []).map(toBagEntry);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveAccountBag(items: BilvaBagEntry[]): Promise<void> {
+  const payload = {
+    items: items.filter((item) => isAccountSku(item.id)).map((item) => ({ sku: item.id, qty: item.quantity })),
+  };
+  const headers = authHeaders(await idempotencyKey("bag", payload));
+  if (!headers) return;
+  await fetch(`${apiBase()}/account/bag`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+}
+
+export async function fetchAccountWishlist(): Promise<BilvaWishlistEntry[] | null> {
+  const headers = authHeaders();
+  if (!headers) return [];
+  try {
+    const res = await fetch(`${apiBase()}/account/wishlist`, { headers, cache: "no-store" });
+    if (res.status === 401 || res.status === 403) return [];
+    if (!res.ok) return null;
+    const body = (await res.json()) as { items?: AccountLine[] };
+    return (body.items ?? []).map(toWishlistEntry);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveAccountWishlist(items: BilvaWishlistEntry[]): Promise<void> {
+  const payload = { skus: items.filter((item) => isAccountSku(item.id)).map((item) => item.id) };
+  const headers = authHeaders(await idempotencyKey("wish", payload));
+  if (!headers) return;
+  await fetch(`${apiBase()}/account/wishlist`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+}
+
+export function readCheckoutAddress(): AddressDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(CHECKOUT_ADDRESS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AddressDraft;
+    if (!parsed.shippingAddress || !/^\d{6}$/.test(parsed.pin)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCheckoutAddress(address: AddressDraft) {
+  sessionStorage.setItem(CHECKOUT_ADDRESS_KEY, JSON.stringify(address));
+}
+
+export function checkoutIdempotencyKey() {
+  const existing = sessionStorage.getItem(CHECKOUT_IDEMPOTENCY_KEY);
+  if (existing) return existing;
+  const key = crypto.randomUUID();
+  sessionStorage.setItem(CHECKOUT_IDEMPOTENCY_KEY, key);
+  return key;
+}
+
+export function clearCheckoutIdempotencyKey() {
+  sessionStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY);
+}
+
+export async function placeAccountOrder(input: {
+  items: BilvaBagEntry[];
+  address: AddressDraft;
+  customerNote?: string;
+}): Promise<PlacedOrder> {
+  const payload = {
+    items: input.items
+      .filter((item) => isAccountSku(item.id))
+      .map((item) => ({ sku: item.id, qty: item.quantity })),
+    shippingAddress: input.address.shippingAddress,
+    shippingAddressLines: input.address.shippingAddressLines,
+    pin: input.address.pin,
+    customerNote: input.customerNote ?? "",
+  };
+  if (!payload.items.length) {
+    throw new Error("Add a published piece before placing the order.");
+  }
+  const headers = authHeaders(checkoutIdempotencyKey());
+  if (!headers) throw new Error("Sign in to place this order.");
+  const res = await fetch(`${apiBase()}/account/orders`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+  const body = (await res.json().catch(() => null)) as {
+    message?: string;
+    error?: { message?: string };
+    orderId?: string;
+  } | null;
+  if (!res.ok) {
+    throw new Error(body?.error?.message || body?.message || "The order could not be placed.");
+  }
+  return body as PlacedOrder;
+}

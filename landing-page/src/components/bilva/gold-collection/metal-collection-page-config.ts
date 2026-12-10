@@ -33,7 +33,7 @@ export type MetalCollectionTickerConfig = {
   label: string;
   badge: string;
   pricePerGram: string;
-  changeLabel: string;
+  changeLabel?: string;
 };
 
 export type MetalCollectionBrowseConfig = {

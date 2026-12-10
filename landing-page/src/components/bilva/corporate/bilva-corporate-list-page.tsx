@@ -9,7 +9,6 @@ import { useBilvaWishlist } from "@/lib/bilva-wishlist-store";
 import {
   CORPORATE_FILTER_GROUPS,
   CORPORATE_LIST_DATA,
-  type CorporateFilterKey,
   type CorporateListFilterGroup,
   type CorporateSortOption,
 } from "@/data/bilva/corporate-gifting-list";
@@ -18,7 +17,8 @@ import {
   toListFilterGroups,
 } from "@/lib/bilva-catalog-filters";
 import styles from "./bilva-corporate-list-page.module.css";
-import { mergeHeroChrome } from "@/lib/bilva-list-page-chrome";
+import { catalogSearchText, listingLabelMatches, mergeHeroChrome } from "@/lib/bilva-list-page-chrome";
+import type { CatalogProductCard } from "@/lib/bilva-landing-content";
 import type {
   ListPageChromePayload,
   ProductShelfCms,
@@ -100,22 +100,46 @@ function LaurelMark() {
 export function BilvaCorporateListPage({
   chrome,
   shelf,
+  catalog,
 }: {
   chrome?: ListPageChromePayload | null;
   shelf?: ProductShelfCms | null;
+  catalog?: CatalogProductCard[] | null;
 } = {}) {
   const {
     hero: staticHero,
     strip: staticStrip,
     milestone,
     discover,
-    products,
+    products: staticProducts,
     scrollCue,
     features,
     reviews,
     cta,
     actions,
   } = CORPORATE_LIST_DATA;
+  const products = catalog
+    ? catalog.map((card) => ({
+        id: card.sku,
+        badge: "",
+        title: card.title,
+        subtitle: card.subtitle,
+        price: card.price,
+        priceValue: card.numericPrice,
+        imageSrc: card.imageSrc,
+        imageAlt: card.imageAlt,
+        href: card.href,
+        searchText: catalogSearchText(card),
+        facets: {
+          occasion: [],
+          type: card.productType ? [card.productType] : [],
+          quantity: [],
+          budget: [],
+          presentation: [],
+          availability: [],
+        },
+      }))
+    : staticProducts;
 
   const hero = mergeHeroChrome(staticHero, chrome);
   const strip =
@@ -160,8 +184,7 @@ export function BilvaCorporateListPage({
       filterGroups.every((group) => {
         const selected = selectedFilters[group.id] ?? [];
         if (selected.length === 0) return true;
-        const facetValues = product.facets[group.id as CorporateFilterKey] ?? [];
-        return selected.some((label) => facetValues.includes(label));
+        return selected.some((label) => listingLabelMatches(label, product, group.id));
       }),
     );
 

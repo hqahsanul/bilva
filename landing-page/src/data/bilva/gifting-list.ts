@@ -24,6 +24,7 @@ export type GiftingListProduct = {
   imageAlt: string;
   href: string;
   quoteHref: string;
+  searchText?: string;
   facets: Record<GiftingFilterKey, string[]>;
 };
 

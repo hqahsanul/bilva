@@ -16,17 +16,17 @@ import {
   BEST_SELLERS_HERO,
 } from "@/data/bilva/best-sellers";
 import type { BilvaCatalogPageProps } from "@/lib/bilva-catalog-page-props";
-import { mergeHeroChrome, shelfProductsToGoldCollection } from "@/lib/bilva-list-page-chrome";
+import { mergeHeroChrome, resolveListingProducts } from "@/lib/bilva-list-page-chrome";
 
 export function BilvaBestSellersPage({
   chrome,
   shelf,
+  catalog,
   nav,
   footer,
 }: BilvaCatalogPageProps = {}) {
   const hero = mergeHeroChrome(BEST_SELLERS_HERO, chrome);
-  const catalogueProducts =
-    shelfProductsToGoldCollection(shelf?.products) ?? BEST_SELLERS_CATALOGUE_PRODUCTS;
+  const catalogueProducts = resolveListingProducts(catalog, shelf, BEST_SELLERS_CATALOGUE_PRODUCTS);
 
   return (
     <main className="bilva-page">

@@ -24,6 +24,7 @@ export type CorporateListProduct = {
   imageSrc: string;
   imageAlt: string;
   href: string;
+  searchText?: string;
   facets: Record<CorporateFilterKey, string[]>;
 };
 

@@ -12,6 +12,9 @@ import {
   signAccess,
   signRefresh,
   UserModel,
+  BilwaCustomerModel,
+  BilwaOrderModel,
+  BilwaOrderItemModel,
   validate,
 } from "../lib/index.js";
 
@@ -295,6 +298,74 @@ customerAuthRouter.get(
       phone: user.phone ?? null,
       email,
       role: user.role,
+    });
+  }),
+);
+
+function formatInr(n: number) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(n);
+}
+
+/** Orders placed by the signed-in shopper, matched to the CRM customer by phone or email. */
+customerAuthRouter.get(
+  "/orders",
+  requireAuth,
+  requireRole("shopper"),
+  asyncHandler(async (req, res) => {
+    const user = await UserModel.findOne({ pub_id: req.user!.sub }).lean();
+    if (!user) throw ApiError.unauthorized("Session user not found");
+
+    const phone = user.phone?.trim();
+    const email =
+      user.email && !String(user.email).endsWith("@customers.bilwa.local")
+        ? String(user.email).toLowerCase()
+        : "";
+    const customerQuery: { phone?: string; email?: string }[] = [];
+    if (phone) customerQuery.push({ phone });
+    if (email) customerQuery.push({ email });
+    const customers = customerQuery.length
+      ? await BilwaCustomerModel.find({ $or: customerQuery }).select("_id").lean()
+      : [];
+    if (!customers.length) {
+      res.json({ items: [] });
+      return;
+    }
+
+    const orders = await BilwaOrderModel.find({
+      customerId: { $in: customers.map((c) => c._id) },
+    })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+    const items = await BilwaOrderItemModel.find({
+      orderId: { $in: orders.map((o) => o._id) },
+    }).lean();
+
+    res.json({
+      items: orders.map((order) => ({
+        orderId: order.orderId,
+        date: new Date(order.createdAt ?? Date.now()).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        }),
+        paymentStatus: order.paymentStatus,
+        fulfilmentStatus: order.fulfilmentStatus,
+        totalLabel: formatInr(order.totalAmount ?? 0),
+        items: items
+          .filter((item) => String(item.orderId) === String(order._id))
+          .map((item) => ({
+            sku: item.sku,
+            name: item.name,
+            subtitle: item.subtitle || item.weight || "",
+            qty: item.qty,
+            lineTotalLabel: formatInr(item.lineTotal ?? 0),
+          })),
+      })),
     });
   }),
 );

@@ -9,11 +9,12 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const { chrome, shelf, global } = await loadPageChrome("search");
+  const { chrome, shelf, catalog, global } = await loadPageChrome("search");
   return (
     <SearchRoute
       chrome={chrome}
       shelf={shelf}
+      catalog={catalog}
       nav={global.nav}
       footer={global.footer}
     />

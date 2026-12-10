@@ -20,6 +20,13 @@ export type CatalogProductCard = {
   imageSrc: string;
   imageAlt: string;
   href: string;
+  metal?: string;
+  purity?: string;
+  weightG?: number | null;
+  productType?: string;
+  category?: string;
+  collectionName?: string;
+  tags?: string[];
 };
 
 export async function fetchLandingContent(
@@ -42,6 +49,29 @@ export async function fetchLandingContent(
     return items
       .slice()
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchCatalogListing(input: {
+  collection?: string;
+  q?: string;
+}): Promise<CatalogProductCard[] | null> {
+  const params = new URLSearchParams();
+  if (input.collection) params.set("collection", input.collection);
+  if (input.q) params.set("q", input.q);
+  if (!params.toString()) return [];
+  try {
+    const res = await fetch(`${apiBase()}/catalog/products?${params.toString()}`, {
+      next: {
+        revalidate: 30,
+        tags: ["catalog-products"],
+      },
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { items?: CatalogProductCard[] };
+    return body.items ?? [];
   } catch {
     return null;
   }
@@ -78,6 +108,46 @@ export function sectionPayload<T extends Record<string, unknown>>(
   const found = sections.find((s) => s.sectionKey === sectionKey && s.enabled);
   if (!found?.payload || typeof found.payload !== "object") return null;
   return found.payload as T;
+}
+
+export type MetalRateQuote = {
+  metal: string;
+  purity: string;
+  ratePerGram: number;
+  currency: string;
+  updatedAt?: string | null;
+};
+
+/** Published gram rates from CRM. `null` when the request fails. */
+export async function fetchMetalRates(): Promise<MetalRateQuote[] | null> {
+  try {
+    const res = await fetch(`${apiBase()}/catalog/metal-rates`, {
+      next: { revalidate: 30, tags: ["metal-rates"] },
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { items?: MetalRateQuote[] };
+    return Array.isArray(body.items) ? body.items : [];
+  } catch {
+    return null;
+  }
+}
+
+export function ratePerGram(
+  rates: MetalRateQuote[] | null | undefined,
+  metal: "Gold" | "Silver",
+  purityHint: string,
+): number | null {
+  if (!rates?.length) return null;
+  const hint = purityHint.toLowerCase();
+  const match = rates.find(
+    (rate) => rate.metal === metal && rate.purity.toLowerCase().includes(hint) && rate.ratePerGram > 0,
+  );
+  return match ? match.ratePerGram : null;
+}
+
+export function formatInrRate(value: number) {
+  const digits = Number.isInteger(value) ? 0 : 2;
+  return `₹${value.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 
 export function sectionByType<T extends Record<string, unknown>>(

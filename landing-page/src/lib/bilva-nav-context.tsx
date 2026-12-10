@@ -1,16 +1,18 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import type { BilvaNavCmsPayload } from "@/lib/bilva-landing-page-props";
+import type { BilvaFooterCmsPayload, BilvaNavCmsPayload } from "@/lib/bilva-landing-page-props";
 import type { BilvaSearchOverlayCms } from "@/lib/bilva-search-overlay-types";
 
 export type BilvaGlobalCms = {
   nav: BilvaNavCmsPayload | null;
+  footer: BilvaFooterCmsPayload | null;
   searchOverlay: BilvaSearchOverlayCms | null;
 };
 
 const BilvaNavCmsContext = createContext<BilvaGlobalCms>({
   nav: null,
+  footer: null,
   searchOverlay: null,
 });
 

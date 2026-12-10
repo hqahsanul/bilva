@@ -45,6 +45,7 @@ export type BilvaRichShellPageProps = BilvaShellCmsProps & {
 export type BilvaLandingPageProps = {
   hero?: { slides?: BilvaHeroSlide[] } | null;
   metalRates?: Record<string, string> | null;
+  metalSpot?: { gold24k: number | null; silver999: number | null } | null;
   collections?: {
     eyebrow?: string;
     title?: string;

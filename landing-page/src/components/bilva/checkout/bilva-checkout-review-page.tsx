@@ -18,6 +18,14 @@ import {
 } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { CHECKOUT_PAYMENT_PENDING_PATH } from "@/lib/bilva-collection-routes";
+import { loginRedirectPath } from "@/lib/bilva-auth-routes";
+import { getCustomerSession } from "@/lib/bilva-customer-session";
+import { useBilvaBag } from "@/lib/bilva-bag-store";
+import {
+  clearCheckoutIdempotencyKey,
+  placeAccountOrder,
+  readCheckoutAddress,
+} from "@/lib/bilva-account-commerce";
 import {
   CHECKOUT_REVIEW_DATA,
   type CheckoutPaymentMethod,
@@ -62,6 +70,7 @@ export function BilvaCheckoutReviewPage() {
   } = CHECKOUT_REVIEW_DATA;
 
   const router = useRouter();
+  const bag = useBilvaBag();
   const headingId = useId();
   const termsId = useId();
   const termsErrorId = useId();
@@ -72,6 +81,7 @@ export function BilvaCheckoutReviewPage() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [showTermsError, setShowTermsError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
   const [panValue, setPanValue] = useState("ABCDE1234");
   const [panError, setPanError] = useState<string | null>(USE_CASE_PAN_REVIEW.error);
   const [panMasked, setPanMasked] = useState(false);
@@ -97,8 +107,31 @@ export function BilvaCheckoutReviewPage() {
       return;
     }
     setShowTermsError(false);
+    if (!getCustomerSession()) {
+      router.push(loginRedirectPath("/checkout/review"));
+      return;
+    }
+    const address = readCheckoutAddress();
+    if (!address) {
+      setOrderError("Add a delivery address before placing the order.");
+      return;
+    }
+    setOrderError(null);
     setIsSubmitting(true);
-    router.push(CHECKOUT_PAYMENT_PENDING_PATH);
+    void placeAccountOrder({
+      items: bag.items,
+      address,
+      customerNote: `Payment: ${selectedMethod}`,
+    })
+      .then((order) => {
+        clearCheckoutIdempotencyKey();
+        bag.clear();
+        router.push(`${CHECKOUT_PAYMENT_PENDING_PATH}?order=${encodeURIComponent(order.orderId)}`);
+      })
+      .catch((err: unknown) => {
+        setOrderError(err instanceof Error ? err.message : "The order could not be placed.");
+        setIsSubmitting(false);
+      });
   };
 
   return (
@@ -309,6 +342,12 @@ export function BilvaCheckoutReviewPage() {
                 aria-live="polite"
               >
                 {termsRequiredError}
+              </p>
+            ) : null}
+
+            {orderError ? (
+              <p className={styles["termsError"]} role="alert">
+                {orderError}
               </p>
             ) : null}
 

@@ -26,6 +26,7 @@ import type {
   ListPageChromePayload,
   ProductShelfCms,
 } from "@/lib/bilva-landing-chrome-server";
+import type { CatalogProductCard } from "@/lib/bilva-landing-content";
 import { mergeHeroChrome } from "@/lib/bilva-list-page-chrome";
 
 type FilterKey = string;
@@ -38,9 +39,14 @@ function matchesFilter(
 ): boolean {
   switch (key) {
     case "metal":
-      return value === "Gold";
+      return product.metal
+        ? product.metal.toLowerCase() === value.toLowerCase()
+        : value === "Gold";
     case "purity":
-      return value === "24K (999)";
+      return product.purity
+        ? product.purity.toLowerCase().includes(value.toLowerCase()) ||
+            value.toLowerCase().includes(product.purity.toLowerCase())
+        : value === "24K (999)";
     case "weight": {
       const band = DISCOVER_WEIGHT_BANDS.find((w) => w.label === value);
       return band ? product.grams >= band.min && product.grams < band.max : true;
@@ -59,9 +65,11 @@ function matchesFilter(
 export function BilvaSearchDiscoverPage({
   chrome,
   shelf: _shelf,
+  catalog,
 }: {
   chrome?: ListPageChromePayload | null;
   shelf?: ProductShelfCms | null;
+  catalog?: CatalogProductCard[] | null;
 } = {}) {
   const merged = mergeHeroChrome(SEARCH_DISCOVER_DATA, chrome);
   const {
@@ -73,7 +81,7 @@ export function BilvaSearchDiscoverPage({
     suggestions,
     filters: staticFilters,
     sortOptions,
-    products,
+    products: staticProducts,
     scrollLabel,
     noMatchPrompt,
     clearFiltersLabel,
@@ -81,6 +89,31 @@ export function BilvaSearchDiscoverPage({
     askBilwaHref,
     emptyMessage,
   } = merged;
+
+  const products: DiscoverProduct[] = catalog
+    ? catalog.map((card) => {
+        const title = card.title.toLowerCase();
+        const motif: DiscoverProduct["motif"] = title.includes("lotus")
+          ? "Lotus"
+          : title.includes("ganesh")
+            ? "Ganesha"
+            : title.includes("tree")
+              ? "Tree of Life"
+              : "Lakshmi";
+        return {
+          id: card.sku,
+          motif,
+          grams: card.weightG ?? 0,
+          occasions: card.tags ?? [],
+          price: card.numericPrice,
+          imageSrc: card.imageSrc,
+          imageAlt: card.imageAlt,
+          title: card.title,
+          metal: card.metal,
+          purity: card.purity,
+        };
+      })
+    : staticProducts;
 
   const headingId = useId();
   const fbarRef = useRef<HTMLDivElement>(null);
@@ -152,7 +185,7 @@ export function BilvaSearchDiscoverPage({
   const filteredProducts = products
     .filter((item) => {
       const haystack =
-        `${item.motif} gold coin 24k 999 ${item.occasions.join(" ")}`.toLowerCase();
+        `${item.title ?? ""} ${item.motif} ${item.metal ?? "gold"} ${item.purity ?? "24k 999"} coin ${item.occasions.join(" ")}`.toLowerCase();
       if (!tokens.every((t) => haystack.includes(t))) return false;
       if (parsedWeight !== null && item.grams !== parsedWeight) return false;
       return filters.every((group) => {

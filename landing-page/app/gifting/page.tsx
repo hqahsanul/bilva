@@ -9,11 +9,12 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const { chrome, shelf, global } = await loadPageChrome("gifting");
+  const { chrome, shelf, catalog, global } = await loadPageChrome("gifting");
   return (
     <GiftingPage
       chrome={chrome}
       shelf={shelf}
+      catalog={catalog}
       nav={global.nav}
       footer={global.footer}
     />

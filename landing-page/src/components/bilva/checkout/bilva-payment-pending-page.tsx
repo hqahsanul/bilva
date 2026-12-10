@@ -38,6 +38,7 @@ export function BilvaPaymentPendingPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const failedFromUrl = searchParams.get("status") === "failed";
+  const placedOrderId = searchParams.get("order");
   const headingId = useId();
   const [isRechecking, setIsRechecking] = useState(false);
   const [hasRechecked, setHasRechecked] = useState(false);
@@ -90,6 +91,9 @@ export function BilvaPaymentPendingPage() {
           <h1 id={headingId} className={styles["heading"]}>
             {heading}
           </h1>
+          {placedOrderId ? (
+            <p className={styles["subtitle"]}>Order {placedOrderId} is saved against your account.</p>
+          ) : null}
           <p className={styles["subtitle"]}>{subtitle}</p>
           <div className={styles["rule"]} aria-hidden="true" />
         </header>

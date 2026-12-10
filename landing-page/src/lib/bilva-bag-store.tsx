@@ -10,6 +10,11 @@ import {
   type ReactNode,
 } from "react";
 import { LAKSHMI_GOLD_COIN_PATH } from "@/lib/bilva-collection-routes";
+import {
+  fetchAccountBag,
+  isAccountSku,
+  saveAccountBag,
+} from "@/lib/bilva-account-commerce";
 
 export type BilvaBagEntry = {
   id: string;
@@ -102,27 +107,46 @@ export function BilvaBagProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setItems(readStorage());
-    setReady(true);
+    let cancelled = false;
+    const local = readStorage();
+    const sessionItems = fetchAccountBag();
+    void sessionItems.then((remote) => {
+      if (cancelled) return;
+      if (remote === null) {
+        setItems(local);
+      } else if (remote.length) {
+        const samples = local.filter((item) => !isAccountSku(item.id));
+        setItems([...remote, ...samples]);
+      } else {
+        setItems(local);
+      }
+      setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
     if (!ready) return;
     writeStorage(items);
+    if (!items.some((item) => isAccountSku(item.id)) && items.length) return;
+    void saveAccountBag(items).catch(() => undefined);
   }, [items, ready]);
 
   const has = useCallback((id: string) => items.some((item) => item.id === id), [items]);
 
   const add = useCallback((entry?: Partial<BilvaBagEntry> & { id?: string }) => {
     const next = normalizeEntry(entry);
+    const qty = Math.min(20, Math.max(1, entry?.quantity ?? 1));
     setItems((current) => {
       const existing = current.find((item) => item.id === next.id);
       if (existing) {
         return current.map((item) =>
-          item.id === next.id ? { ...item, quantity: item.quantity + 1 } : item,
+          item.id === next.id ? { ...item, quantity: Math.min(20, item.quantity + qty) } : item,
         );
       }
-      return [{ ...next, quantity: 1 }, ...current];
+      return [{ ...next, quantity: qty }, ...current];
     });
   }, []);
 

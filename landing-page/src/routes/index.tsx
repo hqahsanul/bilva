@@ -19,6 +19,7 @@ export type { BilvaLandingPageProps, BilvaNavCmsPayload, BilvaFooterCmsPayload }
 export default function BilvaLandingPage({
   hero,
   metalRates,
+  metalSpot,
   collections,
   bestSellers,
   signature,
@@ -34,7 +35,7 @@ export default function BilvaLandingPage({
     <main className="bilva-page">
       <BilvaNavbar data={nav ?? undefined} />
       <BilvaHero data={hero ?? undefined} />
-      <BilvaMetalRates data={metalRates ?? undefined} />
+      <BilvaMetalRates data={metalRates ?? undefined} spot={metalSpot ?? undefined} />
       <BilvaCollectionsSection data={collections ?? undefined} />
       <BilvaBestSellers data={bestSellers ?? undefined} />
       <BilvaSignatureCollection data={signature ?? undefined} />
