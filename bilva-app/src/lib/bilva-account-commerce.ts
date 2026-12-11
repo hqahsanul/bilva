@@ -100,21 +100,31 @@ async function idempotencyKey(scope: string, payload: unknown) {
       // fall through — e.g. insecure context without SubtleCrypto
     }
   }
+  // Stable FNV-1a hex (no random) so HTTP retries stay idempotent.
   let hash = 2166136261;
   for (let i = 0; i < raw.length; i += 1) {
     hash ^= raw.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
-  const fingerprint = (hash >>> 0).toString(16).padStart(8, "0");
-  const nonce =
-    globalThis.crypto?.randomUUID?.() ??
-    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  return `${scope}-${fingerprint}-${nonce}`.slice(0, 64);
+  let extended = "";
+  let rolling = hash >>> 0;
+  for (let i = 0; i < 5; i += 1) {
+    rolling = Math.imul(rolling ^ (i + 1), 16777619) >>> 0;
+    extended += rolling.toString(16).padStart(8, "0");
+  }
+  return `${scope}-${extended.slice(0, 40)}`;
 }
 
-/** Lines that belong to the signed-in account. Browser-only samples stay on this device. */
+/** Published CRM SKUs only — mock / sample ids stay browser-local. */
 export function isAccountSku(id: string) {
-  return Boolean(id) && !id.startsWith("static-");
+  if (!id) return false;
+  const lower = id.toLowerCase();
+  if (lower.startsWith("static-")) return false;
+  if (lower.startsWith("sample-")) return false;
+  if (lower.startsWith("demo-")) return false;
+  if (lower.startsWith("heritage-")) return false;
+  if (lower.startsWith("mock-")) return false;
+  return true;
 }
 
 function toBagEntry(line: AccountLine): BilvaBagEntry {

@@ -52,9 +52,15 @@ export function BilvaLakshmiGoldSelection({
 
   const addPiece = (href: string) => {
     if (unit == null || unit <= 0) return;
-    const id = copy.sku ?? `static-${product.title.toLowerCase().replace(/\s+/g, "-")}`;
+    if (!copy.sku) {
+      // Without a published catalog SKU the order API cannot price this line.
+      window.alert(
+        "This page has no live catalog SKU yet. Open the piece from the catalogue, then add it to your bag.",
+      );
+      return;
+    }
     bag.add({
-      id,
+      id: copy.sku,
       title: product.title,
       subtitle: copy.subtitle || weight,
       href: copy.href || href,

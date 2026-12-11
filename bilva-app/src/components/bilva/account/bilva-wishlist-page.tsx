@@ -24,8 +24,16 @@ import {
   useBilvaWishlist,
   type BilvaWishlistEntry,
 } from "@/lib/bilva-wishlist-store";
+import { useBilvaBag } from "@/lib/bilva-bag-store";
 import type { CommerceChromePayload } from "@/lib/bilva-landing-chrome-server";
 import styles from "./bilva-wishlist-page.module.css";
+
+function parsePrice(value?: string) {
+  if (!value) return 0;
+  const digits = value.replace(/[^\d]/g, "");
+  const n = Number(digits);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
 
 function toWishlistProduct(entry: BilvaWishlistEntry): WishlistProduct {
   const meta = entry.subtitle
@@ -91,10 +99,26 @@ export function BilvaWishlistPage({ chrome }: { chrome?: CommerceChromePayload |
     remove: removeFromStore,
     ready,
   } = useBilvaWishlist();
+  const bag = useBilvaBag();
 
   const [items, setItems] = useState<WishlistProduct[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState("");
+
+  const moveEntryToBag = (entry: BilvaWishlistEntry) => {
+    bag.add({
+      id: entry.id,
+      title: entry.title,
+      subtitle: entry.subtitle,
+      href: entry.href,
+      image: entry.image,
+      alt: entry.alt,
+      price: entry.price,
+      unitPrice: parsePrice(entry.price),
+      quantity: 1,
+    });
+    removeFromStore(entry.id);
+  };
 
   useEffect(() => {
     if (!ready) return;
@@ -134,13 +158,23 @@ export function BilvaWishlistPage({ chrome }: { chrome?: CommerceChromePayload |
   };
 
   const handleMoveSingleToBag = (item: WishlistProduct) => {
-    setStatusMessage(`${item.name} noted for your bag.`);
+    const entry = storeItems.find((row) => row.id === item.id);
+    if (!entry) {
+      setStatusMessage("That piece is no longer in your wishlist.");
+      return;
+    }
+    moveEntryToBag(entry);
+    setSelectedIds((prev) => prev.filter((id) => id !== item.id));
+    setStatusMessage(`${item.name} moved to your bag.`);
   };
 
   const handleMoveSelectedToBag = () => {
     if (selectedCount === 0) return;
+    const moving = storeItems.filter((row) => selectedIds.includes(row.id));
+    moving.forEach(moveEntryToBag);
+    setSelectedIds([]);
     setStatusMessage(
-      `${selectedCount} selected ${selectedCount === 1 ? "item" : "items"} noted for your bag.`
+      `${moving.length} ${moving.length === 1 ? "item" : "items"} moved to your bag.`,
     );
   };
 
@@ -430,9 +464,20 @@ export function BilvaWishlistPage({ chrome }: { chrome?: CommerceChromePayload |
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
-                    setStatusMessage(`${item.name} noted for your bag.`)
-                  }
+                  onClick={() => {
+                    bag.add({
+                      id: item.id,
+                      title: item.name,
+                      subtitle: item.meta.join(" · "),
+                      href: continueHref || "/",
+                      image: item.imageSrc,
+                      alt: item.imageAlt,
+                      price: item.priceFormatted,
+                      unitPrice: parsePrice(item.priceFormatted),
+                      quantity: 1,
+                    });
+                    setStatusMessage(`${item.name} added to your bag.`);
+                  }}
                   aria-label={`Add ${item.name} to bag`}
                   className={styles["iconBtn"]}
                 >

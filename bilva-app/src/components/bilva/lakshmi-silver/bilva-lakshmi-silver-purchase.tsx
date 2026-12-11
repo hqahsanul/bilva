@@ -130,8 +130,14 @@ export function BilvaLakshmiSilverPurchase({
 
   const addPiece = (href: string) => {
     if (unit == null || unit <= 0) return;
+    if (!copy.sku) {
+      window.alert(
+        "This page has no live catalog SKU yet. Open the piece from the catalogue, then add it to your bag.",
+      );
+      return;
+    }
     bag.add({
-      id: copy.sku ?? `static-${product.title.toLowerCase().replace(/\s+/g, "-")}`,
+      id: copy.sku,
       title: product.title,
       subtitle: copy.subtitle || weight,
       href: copy.href || href,

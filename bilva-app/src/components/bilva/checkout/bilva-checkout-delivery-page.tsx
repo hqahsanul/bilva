@@ -42,10 +42,8 @@ import {
   restoreCustomerSession,
 } from "@/lib/bilva-customer-session";
 import { CHECKOUT_DELIVERY_DATA } from "@/data/bilva/checkout-delivery";
-import { DEMO_UNSERVICEABLE_PIN } from "@/data/bilva/use-cases";
 import {
   BilvaChooseAddressList,
-  BilvaDeliveryPinError,
 } from "@/components/bilva/use-cases/bilva-use-case-states";
 
 function splitPhone(raw?: string) {
@@ -99,7 +97,6 @@ export function BilvaCheckoutDeliveryPage() {
   const [savedAddresses, setSavedAddresses] = useState<SavedAccountAddress[]>([]);
   const [addressesLoading, setAddressesLoading] = useState(true);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
-  const [pinServiceError, setPinServiceError] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -119,7 +116,6 @@ export function BilvaCheckoutDeliveryPage() {
       setCountryCode(parsed.countryCode.startsWith("+") ? parsed.countryCode : `+${parsed.countryCode}`);
       setPhone(parsed.phone);
     }
-    setPinServiceError(false);
     setFormError(null);
   };
 
@@ -132,7 +128,6 @@ export function BilvaCheckoutDeliveryPage() {
     setSelectedState("");
     setPincode("");
     setAddressLabel("Home");
-    setPinServiceError(false);
     setFormError(null);
     if (!keepContact) {
       setFullName("");
@@ -171,13 +166,6 @@ export function BilvaCheckoutDeliveryPage() {
     if (!bag.items.length) router.replace(BAG_PATH);
   }, [bag.ready, bag.items.length, router]);
 
-  const verifyPincode = (value: string) => {
-    const unserviceable =
-      value.length === 6 && value === DEMO_UNSERVICEABLE_PIN;
-    setPinServiceError(unserviceable);
-    return !unserviceable;
-  };
-
   const handleSelectAddress = (id: string) => {
     const addr = savedAddresses.find((item) => item.id === id);
     if (addr) applyAddress(addr);
@@ -211,8 +199,8 @@ export function BilvaCheckoutDeliveryPage() {
       setFormError("Fill in name, address, city and state to continue.");
       return;
     }
-    if (!/^\d{6}$/.test(pincode) || !verifyPincode(pincode)) {
-      setFormError("Enter a serviceable 6-digit PIN code.");
+    if (!/^\d{6}$/.test(pincode)) {
+      setFormError("Enter a valid 6-digit PIN code.");
       return;
     }
     const phoneDigits = phone.replace(/\D/g, "").slice(-10);
@@ -599,27 +587,12 @@ export function BilvaCheckoutDeliveryPage() {
                         maxLength={6}
                         value={pincode}
                         onChange={(e) => {
-                          const next = e.target.value.replace(/\D/g, "");
-                          setPincode(next);
-                          if (pinServiceError && next !== DEMO_UNSERVICEABLE_PIN) {
-                            setPinServiceError(false);
-                          }
-                        }}
-                        onBlur={() => {
-                          if (pincode.length === 6) verifyPincode(pincode);
+                          setPincode(e.target.value.replace(/\D/g, "").slice(0, 6));
                         }}
                         placeholder={delivery.pincodePlaceholder}
-                        aria-invalid={pinServiceError || undefined}
                         className="flex-1 h-full bg-transparent font-sans text-[13.5px] text-[#1E3B30] placeholder-[#8A978E] outline-none"
                       />
                     </div>
-                    <BilvaDeliveryPinError
-                      visible={pinServiceError}
-                      onTryAnother={() => {
-                        setPincode("");
-                        setPinServiceError(false);
-                      }}
-                    />
                   </div>
                 </div>
 
@@ -824,7 +797,7 @@ export function BilvaCheckoutDeliveryPage() {
 
               <button
                 type="submit"
-                disabled={pinServiceError || saving}
+                disabled={saving}
                 className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-[8px] bg-[#183B2B] hover:bg-[#122F22] active:scale-[0.99] text-white font-sans text-[14.5px] font-medium transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <span>{saving ? "Saving…" : continueToReview}</span>

@@ -11,6 +11,7 @@ import {
   useBilvaBag,
   type BilvaBagEntry,
 } from "@/lib/bilva-bag-store";
+import { isAccountSku } from "@/lib/bilva-account-commerce";
 import {
   BilvaBagAttentionCard,
   BilvaEmptyBagState,
@@ -73,6 +74,7 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
 
   const pieceCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   const itemsTotal = useMemo(() => lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0), [lines]);
+  const hasOrderableSku = bagItems.some((item) => isAccountSku(item.id));
 
   function setQuantity(id: string, next: number) {
     setBagQuantity(id, Math.max(1, next));
@@ -283,6 +285,11 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
               {showAttention ? (
                 <p className="mt-4 rounded-[10px] border border-[#e8d4b0] bg-[#faf3e8] px-3 py-2 text-center font-sans text-[12.5px] font-medium text-[#4a4035]">
                   Review updated totals before you continue to checkout.
+                </p>
+              ) : null}
+              {!hasOrderableSku && lines.length > 0 ? (
+                <p className="mt-3 rounded-[10px] border border-[#e8d4b0] bg-[#faf3e8] px-3 py-2 text-center font-sans text-[12.5px] font-medium text-[#4a4035]">
+                  These are sample pieces. Add a catalog product (live SKU) before checkout can place an order.
                 </p>
               ) : null}
               <Link

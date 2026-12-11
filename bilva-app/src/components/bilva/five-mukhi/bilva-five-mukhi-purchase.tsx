@@ -104,8 +104,14 @@ export function BilvaFiveMukhiPurchase({
   const total = useMemo(() => unitPrice * qty, [unitPrice, qty]);
 
   const addPiece = (href: string) => {
+    if (!copy.sku) {
+      window.alert(
+        "This page has no live catalog SKU yet. Open the piece from the catalogue, then add it to your bag.",
+      );
+      return;
+    }
     bag.add({
-      id: copy.sku ?? `static-${product.title.toLowerCase().replace(/\s+/g, "-")}`,
+      id: copy.sku,
       title: product.title.replace("\n", " "),
       subtitle: copy.subtitle || `${beadSize} · ${form}`,
       href: copy.href || href,

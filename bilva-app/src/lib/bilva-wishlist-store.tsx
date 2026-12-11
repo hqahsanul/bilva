@@ -15,6 +15,7 @@ import {
   isAccountSku,
   saveAccountWishlist,
 } from "@/lib/bilva-account-commerce";
+import { CUSTOMER_SESSION_EVENT } from "@/lib/bilva-customer-session";
 
 export type BilvaWishlistEntry = {
   id: string;
@@ -94,18 +95,28 @@ export function BilvaWishlistProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    const local = readStorage();
-    void fetchAccountWishlist().then((remote) => {
-      if (cancelled) return;
-      if (remote === null) setItems(local);
-      else if (remote.length) {
-        const samples = local.filter((item) => !isAccountSku(item.id));
-        setItems([...remote, ...samples]);
-      } else setItems(local);
-      setReady(true);
-    });
+    const mergeRemote = () => {
+      const local = readStorage();
+      void fetchAccountWishlist().then((remote) => {
+        if (cancelled) return;
+        if (remote === null) setItems(local);
+        else if (remote.length) {
+          const samples = local.filter((item) => !isAccountSku(item.id));
+          const remoteIds = new Set(remote.map((item) => item.id));
+          const localExtras = local.filter(
+            (item) => isAccountSku(item.id) && !remoteIds.has(item.id),
+          );
+          setItems([...remote, ...localExtras, ...samples]);
+        } else setItems(local);
+        setReady(true);
+      });
+    };
+    mergeRemote();
+    const onSession = () => mergeRemote();
+    window.addEventListener(CUSTOMER_SESSION_EVENT, onSession);
     return () => {
       cancelled = true;
+      window.removeEventListener(CUSTOMER_SESSION_EVENT, onSession);
     };
   }, []);
 

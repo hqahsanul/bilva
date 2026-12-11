@@ -1,9 +1,8 @@
 /**
- * Demo query params for use-case UI mocks:
- * - /bag — remove all lines for empty bag; /bag?attention=1 — bag attention card
- * - /checkout/payment-pending?status=failed — payment unsuccessful
- * - /checkout/delivery — PIN 560001 triggers not-serviceable error
- * - /checkout — OTP accepts only 428710; any other 6-digit code shows invalid message
+ * Demo helpers / UI copy notes:
+ * - /bag?attention=1 — bag attention card
+ * - /checkout/payment-pending?status=failed — payment unsuccessful UI
+ * - OTP: use CUSTOMER_STATIC_OTP from the environment (compose default 000000)
  */
 
 import {

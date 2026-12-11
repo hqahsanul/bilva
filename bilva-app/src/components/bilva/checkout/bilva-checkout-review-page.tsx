@@ -29,6 +29,7 @@ import {
   CHECKOUT_RATE_NOTICE_KEY,
   clearCheckoutIdempotencyKey,
   formatInr,
+  isAccountSku,
   placeAccountOrder,
   readCheckoutAddress,
   type AddressDraft,
@@ -145,6 +146,12 @@ export function BilvaCheckoutReviewPage() {
     const shipping = address || readCheckoutAddress();
     if (!shipping) {
       setOrderError("Add a delivery address before placing the order.");
+      return;
+    }
+    if (!bag.items.some((item) => isAccountSku(item.id))) {
+      setOrderError(
+        "Your bag only has sample pieces. Open a catalog product (with a live SKU) and add it before placing the order.",
+      );
       return;
     }
     setOrderError(null);
