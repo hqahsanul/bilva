@@ -389,7 +389,8 @@ services:
       context: ./bilva-app
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${APP_API_PUBLIC_URL:-${LANDING_API_PUBLIC_URL:-http://localhost:8410/api/v1}}
+        # Must be a browser-reachable host (not localhost) when the site is opened remotely.
+        NEXT_PUBLIC_API_URL: ${APP_API_PUBLIC_URL:-${LANDING_API_PUBLIC_URL:-http://37.27.0.200:8410/api/v1}}
         NEXT_PUBLIC_MINIO_HOST: ${NEXT_PUBLIC_MINIO_HOST:-37.27.0.200}
         NEXT_PUBLIC_MINIO_PORT: ${MINIO_PORT:-8900}
     image: bilva-app:local
@@ -402,7 +403,7 @@ services:
       NODE_ENV: production
       PORT: "8000"
       HOSTNAME: 0.0.0.0
-      NEXT_PUBLIC_API_URL: ${APP_API_PUBLIC_URL:-${LANDING_API_PUBLIC_URL:-http://localhost:8410/api/v1}}
+      NEXT_PUBLIC_API_URL: ${APP_API_PUBLIC_URL:-${LANDING_API_PUBLIC_URL:-http://37.27.0.200:8410/api/v1}}
       NEXT_PUBLIC_MINIO_HOST: ${NEXT_PUBLIC_MINIO_HOST:-37.27.0.200}
       NEXT_PUBLIC_MINIO_PORT: ${MINIO_PORT:-8900}
       # Server-side rendering runs inside the container and calls the app API on the compose network.
