@@ -8,6 +8,11 @@ import type { BilvaWishlistEntry } from "@/lib/bilva-wishlist-store";
 export const CHECKOUT_ADDRESS_KEY = "bilva-checkout-address-v1";
 export const CHECKOUT_IDEMPOTENCY_KEY = "bilva-checkout-idempotency-v1";
 export const CHECKOUT_RATE_NOTICE_KEY = "bilva-checkout-rate-notice-v1";
+export const CHECKOUT_LAST_ORDER_KEY = "bilva-checkout-last-order-v1";
+
+export function formatInr(value: number) {
+  return `₹${Math.round(value).toLocaleString("en-IN")}`;
+}
 
 export type AccountLine = {
   sku: string;
@@ -30,11 +35,45 @@ export type PlacedOrder = {
   rateNotice?: string | null;
 };
 
-type AddressDraft = {
+export type AddressDraft = {
   shippingAddress: string;
   shippingAddressLines: string[];
   pin: string;
+  fullName?: string;
+  email?: string;
+  phone?: string;
 };
+
+export type LastOrderSnapshot = {
+  orderId: string;
+  totalLabel: string;
+  rateNotice?: string | null;
+  items: Array<{
+    id: string;
+    title: string;
+    subtitle: string;
+    quantity: number;
+    lineTotal: number;
+    image: string;
+    alt: string;
+  }>;
+};
+
+export function writeLastOrderSnapshot(snapshot: LastOrderSnapshot) {
+  if (typeof window === "undefined") return;
+  sessionStorage.setItem(CHECKOUT_LAST_ORDER_KEY, JSON.stringify(snapshot));
+}
+
+export function readLastOrderSnapshot(): LastOrderSnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(CHECKOUT_LAST_ORDER_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as LastOrderSnapshot;
+  } catch {
+    return null;
+  }
+}
 
 function authHeaders(idempotencyKey?: string) {
   const session = getCustomerSession();
@@ -206,5 +245,22 @@ export async function placeAccountOrder(input: {
   if (!res.ok) {
     throw new Error(body?.error?.message || body?.message || "The order could not be placed.");
   }
-  return body as PlacedOrder;
+  const order = body as PlacedOrder;
+  writeLastOrderSnapshot({
+    orderId: order.orderId,
+    totalLabel: order.totalLabel || formatInr(
+      input.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+    ),
+    rateNotice: order.rateNotice ?? null,
+    items: input.items.map((item) => ({
+      id: item.id,
+      title: item.title,
+      subtitle: item.subtitle,
+      quantity: item.quantity,
+      lineTotal: item.unitPrice * item.quantity,
+      image: item.image,
+      alt: item.alt,
+    })),
+  });
+  return order;
 }

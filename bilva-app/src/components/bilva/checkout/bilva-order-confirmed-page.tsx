@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Check, FileText, ShieldCheck } from "lucide-react";
 import { BILVA_SITE_FRAME_CLASS } from "@/lib/bilva-site-shell";
+import {
+  formatInr,
+  readLastOrderSnapshot,
+  type LastOrderSnapshot,
+} from "@/lib/bilva-account-commerce";
 import { ORDER_CONFIRMED_DATA } from "@/data/bilva/order-confirmed";
 import styles from "./bilva-order-confirmed-page.module.css";
 
@@ -22,9 +28,17 @@ export function BilvaOrderConfirmedPage() {
     hero,
   } = ORDER_CONFIRMED_DATA;
 
+  const searchParams = useSearchParams();
+  const orderFromUrl = searchParams.get("order");
+  const [order, setOrder] = useState<LastOrderSnapshot | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(actions.initialSeconds);
   const [isPaused, setIsPaused] = useState(false);
   const [showDashboardNote, setShowDashboardNote] = useState(false);
+
+  useEffect(() => {
+    const snapshot = readLastOrderSnapshot();
+    setOrder(snapshot);
+  }, []);
 
   useEffect(() => {
     if (isPaused || secondsLeft <= 0) return;
@@ -41,6 +55,42 @@ export function BilvaOrderConfirmedPage() {
 
     return () => window.clearInterval(timer);
   }, [isPaused, secondsLeft]);
+
+  const orderId = orderFromUrl || order?.orderId || meta.find((m) => m.id === "order-id")?.value;
+  const totalLabel =
+    order?.totalLabel ||
+    (order?.items.length
+      ? formatInr(order.items.reduce((sum, item) => sum + item.lineTotal, 0))
+      : meta.find((m) => m.isTotal)?.value);
+  const orderDate = new Date().toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const products = useMemo(() => {
+    if (order?.items.length) {
+      return order.items.map((item) => ({
+        id: item.id,
+        title: `${item.title}${item.quantity > 1 ? ` × ${item.quantity}` : ""}`,
+        imageSrc: item.image,
+        imageAlt: item.alt,
+      }));
+    }
+    return summary.products;
+  }, [order, summary.products]);
+
+  const dynamicMeta = meta.map((item) => {
+    if (item.id === "order-id") {
+      return { ...item, value: orderId || item.value };
+    }
+    if (item.id === "order-date" && order) {
+      return { ...item, value: orderDate };
+    }
+    if (item.isTotal) {
+      return { ...item, value: totalLabel || item.value };
+    }
+    return item;
+  });
 
   const countdownLabel = isPaused
     ? actions.pausedLabel
@@ -60,7 +110,6 @@ export function BilvaOrderConfirmedPage() {
     <section className={styles["page"]} aria-labelledby="order-confirmed-heading">
       <div className={`${BILVA_SITE_FRAME_CLASS} ${styles["frame"]}`}>
         <div className={styles["layout"]}>
-          {/* Left Side: Top band + Main Order Confirmed content */}
           <div className={styles["leftSide"]}>
             <div className={styles["topBand"]} aria-hidden="true" />
             <div className={styles["leftCol"]}>
@@ -78,9 +127,8 @@ export function BilvaOrderConfirmedPage() {
 
               <p className={styles["lead"]}>{lead}</p>
 
-              {/* Metadata strip */}
               <div className={styles["meta"]}>
-                {meta.map((item) => (
+                {dynamicMeta.map((item) => (
                   <div key={item.id} className={styles["metaItem"]}>
                     <small className={styles["metaLabel"]}>{item.label}</small>
                     <strong
@@ -92,7 +140,6 @@ export function BilvaOrderConfirmedPage() {
                 ))}
               </div>
 
-              {/* What happens next timeline */}
               <h2 className={styles["sectionTitle"]}>{timelineTitle}</h2>
               <div className={styles["timeline"]}>
                 {timeline.map((step) => {
@@ -119,7 +166,6 @@ export function BilvaOrderConfirmedPage() {
                 })}
               </div>
 
-              {/* Delivery insurance banner */}
               <div className={styles["insurance"]}>
                 <ShieldCheck size={30} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
                 <span className={styles["insuranceSep"]} aria-hidden="true" />
@@ -129,7 +175,6 @@ export function BilvaOrderConfirmedPage() {
                 </div>
               </div>
 
-              {/* CTAs */}
               <div className={styles["ctaRow"]}>
                 <button
                   type="button"
@@ -164,16 +209,19 @@ export function BilvaOrderConfirmedPage() {
                 </p>
               ) : null}
 
-              {/* Order Summary & Receipt */}
               <section id="order-summary" className={styles["summary"]} aria-labelledby="order-summary-heading">
                 <h3 id="order-summary-heading" className={styles["summaryHeader"]}>
                   <span>{summary.title}</span>
-                  <span className={styles["summaryCount"]}>{summary.countLabel}</span>
+                  <span className={styles["summaryCount"]}>
+                    {order?.items.length
+                      ? `${order.items.reduce((sum, item) => sum + item.quantity, 0)} items`
+                      : summary.countLabel}
+                  </span>
                 </h3>
 
                 <div className={styles["summaryGrid"]}>
                   <div className={styles["productsList"]}>
-                    {summary.products.map((product) => (
+                    {products.map((product) => (
                       <div key={product.id} className={styles["productRow"]}>
                         <div className={styles["thumbWrap"]}>
                           <Image
@@ -204,12 +252,11 @@ export function BilvaOrderConfirmedPage() {
             </div>
           </div>
 
-          {/* Right Side: Bilva Gold Coin Hero Photograph flushed to frame right */}
           <div className={styles["heroSide"]}>
             <div className={styles["heroFrame"]}>
               <Image
-                src={hero.imageSrc}
-                alt={hero.imageAlt}
+                src={order?.items[0]?.image || hero.imageSrc}
+                alt={order?.items[0]?.alt || hero.imageAlt}
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 42vw"

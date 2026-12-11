@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,30 +14,44 @@ import {
   Smartphone,
 } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
-import { CHECKOUT_DELIVERY_PATH, LOGIN_PATH } from "@/lib/bilva-collection-routes";
+import { BAG_PATH, CHECKOUT_DELIVERY_PATH, LOGIN_PATH } from "@/lib/bilva-collection-routes";
 import { CHECKOUT_DATA } from "@/data/bilva/checkout";
 import type { CommerceChromePayload } from "@/lib/bilva-landing-chrome-server";
-import { startCustomerOtp, verifyCustomerOtp } from "@/lib/bilva-customer-session";
+import { formatInr } from "@/lib/bilva-account-commerce";
+import { useBilvaBag } from "@/lib/bilva-bag-store";
+import {
+  getCustomerSession,
+  restoreCustomerSession,
+  signupCustomer,
+  startCustomerOtp,
+  verifyCustomerOtp,
+} from "@/lib/bilva-customer-session";
 import styles from "./bilva-checkout-page.module.css";
 
 const COUNTRY_CODES = ["+91", "+1", "+44", "+971", "+65"];
 
 export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload | null } = {}) {
-  const { title: titleBase, mobileOtp, guest, guestNote, bag, insuredBanner } =
+  const { title: titleBase, mobileOtp, guest, guestNote, bag: bagCopy, insuredBanner } =
     CHECKOUT_DATA;
   const title = chrome?.identifyTitle?.trim() || chrome?.title?.trim() || titleBase;
 
   const router = useRouter();
+  const bag = useBilvaBag();
   const headingId = useId();
   const mobileInputId = useId();
   const emailInputId = useId();
   const otpFirstId = useId();
+  const guestOtpFirstId = useId();
   const ccListId = useId();
+
+  const [sessionReady, setSessionReady] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const [countryCode, setCountryCode] = useState(mobileOtp.defaultCountryCode);
   const [isCcOpen, setIsCcOpen] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
+  const [otpSent, setOtpSent] = useState(false);
   const [otpMessage, setOtpMessage] = useState<{
     text: string;
     tone: "neutral" | "ok" | "err";
@@ -45,15 +59,43 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
   const [guestEmail, setGuestEmail] = useState("");
+  const [guestOtpDigits, setGuestOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
+  const [guestOtpSent, setGuestOtpSent] = useState(false);
+  const [guestExists, setGuestExists] = useState(false);
   const [guestMessage, setGuestMessage] = useState<{
     text: string;
     tone: "neutral" | "ok" | "err";
   }>({ text: "", tone: "neutral" });
+  const [guestCooldown, setGuestCooldown] = useState(0);
 
   const mobileRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const guestOtpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const ccWrapRef = useRef<HTMLDivElement>(null);
+
+  const bagTotal = useMemo(
+    () => bag.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+    [bag.items],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void restoreCustomerSession().then((session) => {
+      if (cancelled) return;
+      setSessionReady(true);
+      if (session) router.replace(CHECKOUT_DELIVERY_PATH);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
+  useEffect(() => {
+    if (!bag.ready || !sessionReady) return;
+    if (getCustomerSession()) return;
+    if (!bag.items.length) router.replace(BAG_PATH);
+  }, [bag.ready, bag.items.length, sessionReady, router]);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return;
@@ -62,6 +104,14 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
     }, 1000);
     return () => window.clearInterval(timer);
   }, [cooldownSeconds]);
+
+  useEffect(() => {
+    if (guestCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setGuestCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [guestCooldown]);
 
   useEffect(() => {
     if (!isCcOpen) return;
@@ -74,100 +124,99 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [isCcOpen]);
 
-  const handleOtpChange = (index: number, value: string) => {
+  const fillOtp = (
+    digits: string[],
+    setDigits: (next: string[]) => void,
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    index: number,
+    value: string,
+  ) => {
     const cleaned = value.replace(/\D/g, "").slice(0, 1);
-    const next = [...otpDigits];
+    const next = [...digits];
     next[index] = cleaned;
-    setOtpDigits(next);
-    if (cleaned && index < otpDigits.length - 1) {
-      otpRefs.current[index + 1]?.focus();
-    }
+    setDigits(next);
+    if (cleaned && index < digits.length - 1) refs.current[index + 1]?.focus();
   };
 
   const handleOtpKeyDown = (
+    digits: string[],
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>,
     index: number,
-    e: React.KeyboardEvent<HTMLInputElement>
+    e: React.KeyboardEvent<HTMLInputElement>,
   ) => {
-    if (e.key === "Backspace" && !otpDigits[index] && index > 0) {
-      otpRefs.current[index - 1]?.focus();
+    if (e.key === "Backspace" && !digits[index] && index > 0) {
+      refs.current[index - 1]?.focus();
     }
   };
 
-  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    const pasted = e.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, otpDigits.length);
+  const handleOtpPaste = (
+    setDigits: (next: string[]) => void,
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    length: number,
+    e: React.ClipboardEvent<HTMLInputElement>,
+  ) => {
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, length);
     if (!pasted) return;
     e.preventDefault();
-    const next = [...otpDigits];
-    pasted.split("").forEach((ch, idx) => {
-      next[idx] = ch;
-    });
-    setOtpDigits(next);
-    otpRefs.current[Math.min(pasted.length, otpDigits.length - 1)]?.focus();
+    const next = Array.from({ length }, (_, idx) => pasted[idx] ?? "");
+    setDigits(next);
+    refs.current[Math.min(pasted.length, length - 1)]?.focus();
   };
 
-  const handleResendOtp = () => {
-    if (countryCode !== "+91" || phoneNumber.length !== 10) {
-      setOtpMessage({
-        text: "Enter a valid 10-digit Indian mobile number first.",
-        tone: "err",
-      });
-      mobileRef.current?.focus();
-      return;
-    }
-    void startCustomerOtp({ channel: "phone", phone: phoneNumber })
-      .then(() => {
-        setOtpMessage({
-          text: `Enter the WhatsApp code for ${countryCode} ${phoneNumber}.`,
-          tone: "ok",
-        });
-        setCooldownSeconds(30);
-      })
-      .catch((err: unknown) => {
-        setOtpMessage({
-          text: err instanceof Error ? err.message : "We could not start sign-in.",
-          tone: "err",
-        });
-      });
-  };
-
-  const handleMobileContinue = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const sendPhoneOtp = async () => {
     if (countryCode !== "+91" || phoneNumber.length !== 10) {
       setOtpMessage({
         text: "Enter a valid 10-digit Indian mobile number.",
         tone: "err",
       });
       mobileRef.current?.focus();
-      return;
+      return false;
     }
-    const code = otpDigits.join("");
-    if (code.length < otpDigits.length) {
+    const started = await startCustomerOtp({ channel: "phone", phone: phoneNumber });
+    if (!started.exists) {
       setOtpMessage({
-        text: `Enter the ${otpDigits.length}-digit code to continue.`,
+        text: "No account for this number. Create an account, then come back to checkout.",
         tone: "err",
       });
-      const firstEmpty = otpDigits.findIndex((d) => !d);
-      otpRefs.current[firstEmpty > -1 ? firstEmpty : 0]?.focus();
-      return;
+      setOtpSent(false);
+      return false;
     }
+    setOtpSent(true);
+    setCooldownSeconds(30);
+    setOtpMessage({
+      text: `Enter the WhatsApp code for ${countryCode} ${phoneNumber}.`,
+      tone: "ok",
+    });
+    otpRefs.current[0]?.focus();
+    return true;
+  };
+
+  const handleResendOtp = () => {
+    if (busy) return;
+    setBusy(true);
+    void sendPhoneOtp()
+      .catch((err: unknown) => {
+        setOtpMessage({
+          text: err instanceof Error ? err.message : "We could not start sign-in.",
+          tone: "err",
+        });
+      })
+      .finally(() => setBusy(false));
+  };
+
+  const handleMobileContinue = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (busy) return;
     void (async () => {
+      setBusy(true);
       try {
-        const started = await startCustomerOtp({ channel: "phone", phone: phoneNumber });
-        if (!started.exists) {
-          setOtpMessage({
-            text: "No account for this number. Create an account, then come back to checkout.",
-            tone: "err",
-          });
+        const code = otpDigits.join("");
+        if (!otpSent || code.length < otpDigits.length) {
+          await sendPhoneOtp();
           return;
         }
         await verifyCustomerOtp({ channel: "phone", phone: phoneNumber, code });
-        setOtpMessage({
-          text: "Signed in. Continuing to delivery…",
-          tone: "ok",
-        });
+        setOtpMessage({ text: "Signed in. Continuing to delivery…", tone: "ok" });
         router.push(CHECKOUT_DELIVERY_PATH);
       } catch (err) {
         setOtpMessage({
@@ -175,45 +224,91 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
           tone: "err",
         });
         otpRefs.current[0]?.focus();
+      } finally {
+        setBusy(false);
       }
     })();
   };
 
-  const handleGuestContinue = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const sendGuestOtp = async () => {
     const trimmed = guestEmail.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed)) {
-      setGuestMessage({
-        text: "Enter a valid email address.",
-        tone: "err",
-      });
+      setGuestMessage({ text: "Enter a valid email address.", tone: "err" });
       emailRef.current?.focus();
-      return;
+      return false;
     }
+    const started = await startCustomerOtp({ channel: "email", email: trimmed });
+    setGuestExists(Boolean(started.exists));
+    setGuestOtpSent(true);
+    setGuestCooldown(30);
     setGuestMessage({
-      text: `Continuing as guest with ${trimmed}…`,
+      text: started.exists
+        ? `Enter the code sent to ${trimmed}.`
+        : `Enter the code sent to ${trimmed} to continue as a guest.`,
       tone: "ok",
     });
-    router.push(CHECKOUT_DELIVERY_PATH);
+    guestOtpRefs.current[0]?.focus();
+    return true;
   };
+
+  const handleGuestContinue = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (busy) return;
+    void (async () => {
+      setBusy(true);
+      try {
+        const trimmed = guestEmail.trim();
+        const code = guestOtpDigits.join("");
+        if (!guestOtpSent || code.length < guestOtpDigits.length) {
+          await sendGuestOtp();
+          return;
+        }
+        if (guestExists) {
+          await verifyCustomerOtp({ channel: "email", email: trimmed, code });
+        } else {
+          const nameFromEmail = trimmed.split("@")[0]?.replace(/[._-]+/g, " ").trim() || "Guest";
+          await signupCustomer({
+            channel: "email",
+            email: trimmed,
+            code,
+            name: nameFromEmail,
+          });
+        }
+        setGuestMessage({ text: "Continuing to delivery…", tone: "ok" });
+        router.push(CHECKOUT_DELIVERY_PATH);
+      } catch (err) {
+        setGuestMessage({
+          text: err instanceof Error ? err.message : "That code is not correct. Please try again.",
+          tone: "err",
+        });
+        guestOtpRefs.current[0]?.focus();
+      } finally {
+        setBusy(false);
+      }
+    })();
+  };
+
+  if (!bag.ready || !sessionReady) {
+    return (
+      <section className={styles["page"]} aria-busy="true">
+        <div className={BILVA_SITE_SHELL_CLASS}>
+          <p className={styles["optSub"]}>Loading checkout…</p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className={styles["page"]} aria-labelledby={headingId}>
       <div className={BILVA_SITE_SHELL_CLASS}>
         <div className={styles["grid"]}>
-          {/* Left: Sign-in options */}
           <div aria-label="Sign-in options">
             <h1 id={headingId} className={styles["heading"]}>
               {title}
             </h1>
 
             <div className={styles["opts"]}>
-              {/* Mobile OTP card */}
-              <form
-                onSubmit={handleMobileContinue}
-                className={styles["opt"]}
-                noValidate
-              >
+              <form onSubmit={handleMobileContinue} className={styles["opt"]} noValidate>
                 <div className={styles["optHeader"]}>
                   <div className={styles["iconBox"]} aria-hidden="true">
                     <Smartphone size={24} strokeWidth={1.6} />
@@ -298,50 +393,60 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
                   />
                 </div>
 
-                <label
-                  htmlFor={otpFirstId}
-                  className={`${styles["label"]} ${styles["otpLabel"]}`}
-                >
-                  {mobileOtp.otpLabel}
-                </label>
-                <div className={styles["otpRow"]}>
-                  <div className={styles["otpGroup"]}>
-                    {otpDigits.map((digit, index) => (
-                      <input
-                        key={index}
-                        id={index === 0 ? otpFirstId : undefined}
-                        ref={(el) => {
-                          otpRefs.current[index] = el;
-                        }}
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={1}
-                        autoComplete={index === 0 ? "one-time-code" : undefined}
-                        aria-label={`OTP digit ${index + 1}`}
-                        value={digit}
-                        onChange={(e) => handleOtpChange(index, e.target.value)}
-                        onKeyDown={(e) => handleOtpKeyDown(index, e)}
-                        onPaste={handleOtpPaste}
-                        className={styles["otpInput"]}
-                      />
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    disabled={cooldownSeconds > 0}
-                    onClick={handleResendOtp}
-                    className={styles["resendBtn"]}
-                  >
-                    {cooldownSeconds > 0
-                      ? `Resend in ${cooldownSeconds}s`
-                      : mobileOtp.resendLabel}
-                  </button>
-                </div>
+                {otpSent ? (
+                  <>
+                    <label
+                      htmlFor={otpFirstId}
+                      className={`${styles["label"]} ${styles["otpLabel"]}`}
+                    >
+                      {mobileOtp.otpLabel}
+                    </label>
+                    <div className={styles["otpRow"]}>
+                      <div className={styles["otpGroup"]}>
+                        {otpDigits.map((digit, index) => (
+                          <input
+                            key={index}
+                            id={index === 0 ? otpFirstId : undefined}
+                            ref={(el) => {
+                              otpRefs.current[index] = el;
+                            }}
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={1}
+                            autoComplete={index === 0 ? "one-time-code" : undefined}
+                            aria-label={`OTP digit ${index + 1}`}
+                            value={digit}
+                            onChange={(e) =>
+                              fillOtp(otpDigits, setOtpDigits, otpRefs, index, e.target.value)
+                            }
+                            onKeyDown={(e) => handleOtpKeyDown(otpDigits, otpRefs, index, e)}
+                            onPaste={(e) =>
+                              handleOtpPaste(setOtpDigits, otpRefs, otpDigits.length, e)
+                            }
+                            className={styles["otpInput"]}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={cooldownSeconds > 0 || busy}
+                        onClick={handleResendOtp}
+                        className={styles["resendBtn"]}
+                      >
+                        {cooldownSeconds > 0
+                          ? `Resend in ${cooldownSeconds}s`
+                          : mobileOtp.resendLabel}
+                      </button>
+                    </div>
+                  </>
+                ) : null}
 
                 <div className={styles["spacer"]} />
 
-                <button type="submit" className={styles["btn"]}>
-                  <span>{mobileOtp.cta}</span>
+                <button type="submit" className={styles["btn"]} disabled={busy}>
+                  <span>
+                    {otpSent ? "Verify and continue" : mobileOtp.cta}
+                  </span>
                   <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true" />
                 </button>
                 <p
@@ -367,12 +472,7 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
                 </p>
               </form>
 
-              {/* Guest card */}
-              <form
-                onSubmit={handleGuestContinue}
-                className={styles["opt"]}
-                noValidate
-              >
+              <form onSubmit={handleGuestContinue} className={styles["opt"]} noValidate>
                 <div className={styles["optHeader"]}>
                   <div className={styles["iconBox"]} aria-hidden="true">
                     <Mail size={24} strokeWidth={1.6} />
@@ -402,10 +502,83 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
                   />
                 </div>
 
+                {guestOtpSent ? (
+                  <>
+                    <label
+                      htmlFor={guestOtpFirstId}
+                      className={`${styles["label"]} ${styles["otpLabel"]}`}
+                    >
+                      Enter OTP
+                    </label>
+                    <div className={styles["otpRow"]}>
+                      <div className={styles["otpGroup"]}>
+                        {guestOtpDigits.map((digit, index) => (
+                          <input
+                            key={index}
+                            id={index === 0 ? guestOtpFirstId : undefined}
+                            ref={(el) => {
+                              guestOtpRefs.current[index] = el;
+                            }}
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={1}
+                            autoComplete={index === 0 ? "one-time-code" : undefined}
+                            aria-label={`Guest OTP digit ${index + 1}`}
+                            value={digit}
+                            onChange={(e) =>
+                              fillOtp(
+                                guestOtpDigits,
+                                setGuestOtpDigits,
+                                guestOtpRefs,
+                                index,
+                                e.target.value,
+                              )
+                            }
+                            onKeyDown={(e) =>
+                              handleOtpKeyDown(guestOtpDigits, guestOtpRefs, index, e)
+                            }
+                            onPaste={(e) =>
+                              handleOtpPaste(
+                                setGuestOtpDigits,
+                                guestOtpRefs,
+                                guestOtpDigits.length,
+                                e,
+                              )
+                            }
+                            className={styles["otpInput"]}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={guestCooldown > 0 || busy}
+                        onClick={() => {
+                          if (busy) return;
+                          setBusy(true);
+                          void sendGuestOtp()
+                            .catch((err: unknown) => {
+                              setGuestMessage({
+                                text:
+                                  err instanceof Error
+                                    ? err.message
+                                    : "We could not send the code.",
+                                tone: "err",
+                              });
+                            })
+                            .finally(() => setBusy(false));
+                        }}
+                        className={styles["resendBtn"]}
+                      >
+                        {guestCooldown > 0 ? `Resend in ${guestCooldown}s` : "Resend OTP"}
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+
                 <div className={styles["spacer"]} />
 
-                <button type="submit" className={styles["btn"]}>
-                  <span>{guest.cta}</span>
+                <button type="submit" className={styles["btn"]} disabled={busy}>
+                  <span>{guestOtpSent ? "Verify and continue" : guest.cta}</span>
                   <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true" />
                 </button>
                 <p
@@ -430,35 +603,44 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
             </div>
           </div>
 
-          {/* Right: Your bag */}
-          <aside className={styles["bag"]} aria-label={bag.title}>
-            <h2 className={styles["bagTitle"]}>{bag.title}</h2>
+          <aside className={styles["bag"]} aria-label={bagCopy.title}>
+            <h2 className={styles["bagTitle"]}>{bagCopy.title}</h2>
 
-            {bag.items.map((item) => (
-              <div key={item.id} className={styles["bagItem"]}>
-                <div className={styles["picWrap"]}>
-                  <Image
-                    src={item.imageSrc}
-                    alt={item.imageAlt}
-                    fill
-                    sizes="88px"
-                    className="object-cover"
-                  />
+            {bag.items.length ? (
+              bag.items.map((item) => (
+                <div key={item.id} className={styles["bagItem"]}>
+                  <div className={styles["picWrap"]}>
+                    <Image
+                      src={item.image}
+                      alt={item.alt}
+                      fill
+                      sizes="88px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className={styles["bagItemMeta"]}>
+                    <strong className={styles["bagItemName"]}>
+                      {item.title}
+                      {item.quantity > 1 ? ` × ${item.quantity}` : ""}
+                    </strong>
+                    <span className={styles["bagItemPrice"]}>
+                      {formatInr(item.unitPrice * item.quantity)}
+                    </span>
+                  </div>
                 </div>
-                <div className={styles["bagItemMeta"]}>
-                  <strong className={styles["bagItemName"]}>{item.title}</strong>
-                  <span className={styles["bagItemPrice"]}>
-                    {item.formattedPrice}
-                  </span>
-                </div>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className={styles["optSub"]}>
+                Your bag is empty.{" "}
+                <Link href={BAG_PATH} className="underline">
+                  Return to bag
+                </Link>
+              </p>
+            )}
 
             <div className={styles["totalBox"]}>
-              <span>{bag.totalLabel}</span>
-              <strong className={styles["totalAmount"]}>
-                {bag.formattedTotal}
-              </strong>
+              <span>{bagCopy.totalLabel}</span>
+              <strong className={styles["totalAmount"]}>{formatInr(bagTotal)}</strong>
             </div>
           </aside>
         </div>

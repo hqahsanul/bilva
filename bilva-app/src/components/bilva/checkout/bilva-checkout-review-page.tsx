@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,15 +17,21 @@ import {
   Smartphone,
 } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
-import { CHECKOUT_PAYMENT_PENDING_PATH } from "@/lib/bilva-collection-routes";
+import {
+  BAG_PATH,
+  CHECKOUT_DELIVERY_PATH,
+  CHECKOUT_PAYMENT_PENDING_PATH,
+} from "@/lib/bilva-collection-routes";
 import { loginRedirectPath } from "@/lib/bilva-auth-routes";
 import { getCustomerSession } from "@/lib/bilva-customer-session";
 import { useBilvaBag } from "@/lib/bilva-bag-store";
 import {
   CHECKOUT_RATE_NOTICE_KEY,
   clearCheckoutIdempotencyKey,
+  formatInr,
   placeAccountOrder,
   readCheckoutAddress,
+  type AddressDraft,
 } from "@/lib/bilva-account-commerce";
 import {
   CHECKOUT_REVIEW_DATA,
@@ -57,7 +63,6 @@ export function BilvaCheckoutReviewPage() {
     subtitle,
     verifiedBadge,
     deliveryAddress,
-    items,
     paymentSectionTitle,
     paymentMethods,
     securityNote,
@@ -65,7 +70,6 @@ export function BilvaCheckoutReviewPage() {
     termsLinkLabel,
     termsHref,
     termsRequiredError,
-    payButtonLabel,
     redirectNote,
     summary,
   } = CHECKOUT_REVIEW_DATA;
@@ -77,15 +81,41 @@ export function BilvaCheckoutReviewPage() {
   const termsErrorId = useId();
   const termsInputRef = useRef<HTMLInputElement>(null);
 
+  const [address, setAddress] = useState<AddressDraft | null>(null);
   const [selectedMethod, setSelectedMethod] =
     useState<CheckoutPaymentMethod["id"]>("upi");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [showTermsError, setShowTermsError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
-  const [panValue, setPanValue] = useState("ABCDE1234");
-  const [panError, setPanError] = useState<string | null>(USE_CASE_PAN_REVIEW.error);
+  const [panValue, setPanValue] = useState("");
+  const [panError, setPanError] = useState<string | null>(null);
   const [panMasked, setPanMasked] = useState(false);
+
+  const bagTotal = useMemo(
+    () => bag.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+    [bag.items],
+  );
+  const bagCount = bag.count;
+  const payButtonLabel = `Pay ${formatInr(bagTotal)} →`;
+
+  useEffect(() => {
+    if (!getCustomerSession()) {
+      router.replace(loginRedirectPath("/checkout/review"));
+      return;
+    }
+    const saved = readCheckoutAddress();
+    if (!saved) {
+      router.replace(CHECKOUT_DELIVERY_PATH);
+      return;
+    }
+    setAddress(saved);
+  }, [router]);
+
+  useEffect(() => {
+    if (!bag.ready) return;
+    if (!bag.items.length) router.replace(BAG_PATH);
+  }, [bag.ready, bag.items.length, router]);
 
   const handlePanContinue = () => {
     if (!isValidPan(panValue)) {
@@ -112,8 +142,8 @@ export function BilvaCheckoutReviewPage() {
       router.push(loginRedirectPath("/checkout/review"));
       return;
     }
-    const address = readCheckoutAddress();
-    if (!address) {
+    const shipping = address || readCheckoutAddress();
+    if (!shipping) {
       setOrderError("Add a delivery address before placing the order.");
       return;
     }
@@ -121,7 +151,7 @@ export function BilvaCheckoutReviewPage() {
     setIsSubmitting(true);
     void placeAccountOrder({
       items: bag.items,
-      address,
+      address: shipping,
       customerNote: `Payment: ${selectedMethod}`,
     })
       .then((order) => {
@@ -208,13 +238,13 @@ export function BilvaCheckoutReviewPage() {
               <span className={styles["sepVertical"]} aria-hidden="true" />
               <div className={styles["who"]}>
                 <strong className={styles["whoName"]}>
-                  {deliveryAddress.recipient}
+                  {address?.fullName || deliveryAddress.recipient}
                 </strong>
-                {deliveryAddress.cityPin}
+                {address?.shippingAddress || deliveryAddress.cityPin}
                 <br />
-                {deliveryAddress.phone}
+                {address?.phone || deliveryAddress.phone}
               </div>
-              <Link href={deliveryAddress.editHref} className={styles["editLink"]}>
+              <Link href={CHECKOUT_DELIVERY_PATH} className={styles["editLink"]}>
                 <Pencil size={14} strokeWidth={1.8} aria-hidden="true" />
                 {deliveryAddress.editLabel}
               </Link>
@@ -225,12 +255,12 @@ export function BilvaCheckoutReviewPage() {
               className={`${styles["card"]} ${styles["itemsCard"]}`}
               aria-label="Order items"
             >
-              {items.map((item) => (
+              {bag.items.map((item) => (
                 <div key={item.id} className={styles["itemRow"]}>
                   <div className={styles["thumbWrap"]}>
                     <Image
-                      src={item.imageSrc}
-                      alt={item.imageAlt}
+                      src={item.image}
+                      alt={item.alt}
                       fill
                       sizes="104px"
                       className="object-cover"
@@ -239,12 +269,14 @@ export function BilvaCheckoutReviewPage() {
                   <div className={styles["itemInfo"]}>
                     <strong className={styles["itemTitle"]}>{item.title}</strong>
                     <span className={styles["itemMeta"]}>
-                      {item.purity}
+                      {item.subtitle}
                       <em className={styles["itemDivider"]}>|</em>
-                      {item.qtyLabel}
+                      {`Qty: ${item.quantity}`}
                     </span>
                   </div>
-                  <div className={styles["itemPrice"]}>{item.priceFormatted}</div>
+                  <div className={styles["itemPrice"]}>
+                    {formatInr(item.unitPrice * item.quantity)}
+                  </div>
                 </div>
               ))}
             </section>
@@ -370,41 +402,51 @@ export function BilvaCheckoutReviewPage() {
               <div className={styles["panelBody"]}>
                 <h2 className={styles["panelTitle"]}>{summary.title}</h2>
 
-                {summary.rows.map((row) => (
-                  <div key={row.id} className={styles["summaryRow"]}>
-                    <span className={styles["summaryLabelWrap"]}>
-                      {row.hasShield ? (
-                        <ShieldCheck
-                          size={17}
-                          strokeWidth={1.9}
-                          className="shrink-0 text-[#17402b]"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                      <span>{row.label}</span>
-                    </span>
-                    <span
-                      className={
-                        row.isMutedValue
-                          ? styles["summaryMutedValue"]
-                          : styles["summaryValue"]
-                      }
-                    >
-                      {row.value}
-                    </span>
-                  </div>
-                ))}
+                <div className={styles["summaryRow"]}>
+                  <span className={styles["summaryLabelWrap"]}>
+                    <span>{`Items (${bagCount})`}</span>
+                  </span>
+                  <span className={styles["summaryValue"]}>{formatInr(bagTotal)}</span>
+                </div>
+                <div className={styles["summaryRow"]}>
+                  <span className={styles["summaryLabelWrap"]}>
+                    <span>Delivery</span>
+                  </span>
+                  <span className={styles["summaryValue"]}>{formatInr(0)}</span>
+                </div>
+                <div className={styles["summaryRow"]}>
+                  <span className={styles["summaryLabelWrap"]}>
+                    <span>Taxes</span>
+                  </span>
+                  <span className={styles["summaryMutedValue"]}>
+                    Included in live metal price
+                  </span>
+                </div>
+                <div className={styles["summaryRow"]}>
+                  <span className={styles["summaryLabelWrap"]}>
+                    <ShieldCheck
+                      size={17}
+                      strokeWidth={1.9}
+                      className="shrink-0 text-[#17402b]"
+                      aria-hidden="true"
+                    />
+                    <span>Delivery insurance</span>
+                  </span>
+                  <span className={styles["summaryValue"]}>₹0 — Covered by Bilva</span>
+                </div>
 
                 <div className={styles["totalRow"]}>
                   <span className={styles["totalLabel"]}>
                     {summary.totalLabel}
                   </span>
                   <span className={styles["totalAmount"]}>
-                    {summary.totalValue}
+                    {formatInr(bagTotal)}
                   </span>
                 </div>
 
-                <p className={styles["panelNote"]}>{summary.illustrativeNote}</p>
+                <p className={styles["panelNote"]}>
+                  Final amount is confirmed at place-order using the current metal rate.
+                </p>
 
                 <div className={styles["confirmedCard"]}>
                   <Clock

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,8 +22,19 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
-import { BAG_PATH, CHECKOUT_REVIEW_PATH, LOGIN_PATH } from "@/lib/bilva-collection-routes";
-import { writeCheckoutAddress } from "@/lib/bilva-account-commerce";
+import {
+  BAG_PATH,
+  CHECKOUT_PATH,
+  CHECKOUT_REVIEW_PATH,
+  LOGIN_PATH,
+} from "@/lib/bilva-collection-routes";
+import { loginRedirectPath } from "@/lib/bilva-auth-routes";
+import { formatInr, writeCheckoutAddress } from "@/lib/bilva-account-commerce";
+import { useBilvaBag } from "@/lib/bilva-bag-store";
+import {
+  getCustomerSession,
+  restoreCustomerSession,
+} from "@/lib/bilva-customer-session";
 import { CHECKOUT_DELIVERY_DATA } from "@/data/bilva/checkout-delivery";
 import {
   DEMO_UNSERVICEABLE_PIN,
@@ -49,9 +60,16 @@ export function BilvaCheckoutDeliveryPage() {
     continueToReview,
   } = CHECKOUT_DELIVERY_DATA;
 
+  const bag = useBilvaBag();
+  const bagTotal = useMemo(
+    () => bag.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
+    [bag.items],
+  );
+  const bagCount = bag.count;
+
   // Form State
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState(contact.defaultPhone);
+  const [phone, setPhone] = useState("");
   const [countryCode, setCountryCode] = useState(contact.defaultCountryCode);
   const [isCountryOpen, setIsCountryOpen] = useState(false);
   const [sendUpdates, setSendUpdates] = useState(true);
@@ -68,12 +86,34 @@ export function BilvaCheckoutDeliveryPage() {
   const [billingSame, setBillingSame] = useState(true);
 
   const router = useRouter();
-  // Stepper state
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
     USE_CASE_SAVED_ADDRESSES[0]?.id ?? null,
   );
   const [pinServiceError, setPinServiceError] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void restoreCustomerSession().then((session) => {
+      if (cancelled) return;
+      if (!session) {
+        router.replace(loginRedirectPath(CHECKOUT_PATH));
+        return;
+      }
+      setEmail(session.user.email || "");
+      setPhone((session.user.phone || "").replace(/\D/g, "").slice(-10));
+      setFullName(session.user.name || "");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
+  useEffect(() => {
+    if (!bag.ready) return;
+    if (!bag.items.length) router.replace(BAG_PATH);
+  }, [bag.ready, bag.items.length, router]);
 
   const verifyPincode = (value: string) => {
     const unserviceable =
@@ -84,17 +124,40 @@ export function BilvaCheckoutDeliveryPage() {
 
   const handleContinue = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!verifyPincode(pincode)) return;
+    if (!getCustomerSession()) {
+      router.replace(loginRedirectPath(CHECKOUT_PATH));
+      return;
+    }
+    if (!fullName.trim() || !addressLine1.trim() || !city.trim() || !selectedState) {
+      setFormError("Fill in name, address, city and state to continue.");
+      return;
+    }
+    if (!/^\d{6}$/.test(pincode) || !verifyPincode(pincode)) {
+      setFormError("Enter a serviceable 6-digit PIN code.");
+      return;
+    }
+    const phoneDigits = phone.replace(/\D/g, "").slice(-10);
+    if (phoneDigits.length !== 10) {
+      setFormError("Enter a valid 10-digit phone number.");
+      return;
+    }
+    const emailTrimmed = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailTrimmed)) {
+      setFormError("Enter a valid email address.");
+      return;
+    }
     const lines = [addressLine1, addressLine2, landmark, city, selectedState]
       .map((line) => line.trim())
       .filter(Boolean);
-    if (lines.length && /^\d{6}$/.test(pincode)) {
-      writeCheckoutAddress({
-        shippingAddress: lines.join(", "),
-        shippingAddressLines: lines,
-        pin: pincode,
-      });
-    }
+    writeCheckoutAddress({
+      shippingAddress: lines.join(", "),
+      shippingAddressLines: lines,
+      pin: pincode,
+      fullName: fullName.trim(),
+      email: emailTrimmed,
+      phone: `${countryCode} ${phoneDigits}`,
+    });
+    setFormError(null);
     setCurrentStep(2);
     router.push(CHECKOUT_REVIEW_PATH);
   };
@@ -561,6 +624,12 @@ export function BilvaCheckoutDeliveryPage() {
               </div>
             </div>
 
+            {formError ? (
+              <p className="mt-2 font-sans text-[13px] font-medium text-[#B42318]" role="alert">
+                {formError}
+              </p>
+            ) : null}
+
             {/* Bottom Form Actions */}
             <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
               <Link
@@ -592,20 +661,17 @@ export function BilvaCheckoutDeliveryPage() {
 
             {/* Order Items List */}
             <div className="space-y-4">
-              {summary.items.map((item) => (
+              {bag.items.map((item) => (
                 <div key={item.id} className="flex items-start gap-4">
-                  {/* Thumbnail in light square */}
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[10px] bg-[#FAF8F2] border border-[#CCD8CA] flex items-center justify-center shadow-2xs">
                     <Image
-                      src={item.imageSrc}
-                      alt={item.imageAlt}
+                      src={item.image}
+                      alt={item.alt}
                       fill
                       sizes="64px"
                       className="object-contain p-1"
                     />
                   </div>
-
-                  {/* Details & Price */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -613,14 +679,14 @@ export function BilvaCheckoutDeliveryPage() {
                           {item.title}
                         </h3>
                         <p className="mt-0.5 font-sans text-[12px] text-[#556961]">
-                          {item.specs}
+                          {item.subtitle}
                         </p>
                         <p className="mt-1 font-sans text-[11.5px] text-[#6A7B72]">
-                          Qty: {item.qty}
+                          Qty: {item.quantity}
                         </p>
                       </div>
                       <span className="font-serif text-[16px] sm:text-[17px] font-semibold text-[#12352A] shrink-0">
-                        {item.formattedPrice}
+                        {formatInr(item.unitPrice * item.quantity)}
                       </span>
                     </div>
                   </div>
@@ -628,11 +694,10 @@ export function BilvaCheckoutDeliveryPage() {
               ))}
             </div>
 
-            {/* Subtotal & Taxes Breakdown */}
             <div className="mt-6 pt-5 border-t border-[#CCD8CA] space-y-2.5 font-sans text-[13.5px] text-[#3E4E46]">
               <div className="flex justify-between items-center">
-                <span>{summary.itemsCountLabel}</span>
-                <span className="font-semibold text-[#12352A]">{summary.itemsTotalFormatted}</span>
+                <span>{`Items (${bagCount})`}</span>
+                <span className="font-semibold text-[#12352A]">{formatInr(bagTotal)}</span>
               </div>
               <div className="flex justify-between items-center text-[13px]">
                 <span>{summary.deliveryLabel}</span>
@@ -677,7 +742,7 @@ export function BilvaCheckoutDeliveryPage() {
                 </span>
                 <div className="flex items-baseline gap-1.5">
                   <span className="font-serif text-[24px] sm:text-[26px] font-bold text-[#12352A]">
-                    {summary.totalFormatted}
+                    {formatInr(bagTotal)}
                   </span>
                   <span className="font-sans text-[12px] text-[#556961]">
                     {summary.indicativeTag}

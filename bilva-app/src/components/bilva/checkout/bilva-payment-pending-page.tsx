@@ -22,7 +22,11 @@ import {
   BilvaPaymentUnsuccessfulCard,
 } from "@/components/bilva/use-cases/bilva-use-case-states";
 import { USE_CASE_PAYMENT_PENDING_CARD } from "@/data/bilva/use-cases";
-import { CHECKOUT_RATE_NOTICE_KEY } from "@/lib/bilva-account-commerce";
+import {
+  CHECKOUT_RATE_NOTICE_KEY,
+  formatInr,
+  readLastOrderSnapshot,
+} from "@/lib/bilva-account-commerce";
 import styles from "./bilva-payment-pending-page.module.css";
 
 export function BilvaPaymentPendingPage() {
@@ -41,9 +45,27 @@ export function BilvaPaymentPendingPage() {
   const failedFromUrl = searchParams.get("status") === "failed";
   const placedOrderId = searchParams.get("order");
   const [rateNotice, setRateNotice] = useState<string | null>(null);
+  const [lastTotal, setLastTotal] = useState<string | null>(null);
+  const [lastItems, setLastItems] = useState<
+    Array<{ id: string; title: string; meta: string; price: string; image: string; alt: string }>
+  >([]);
   useEffect(() => {
     const notice = sessionStorage.getItem(CHECKOUT_RATE_NOTICE_KEY);
     if (notice) setRateNotice(notice);
+    const snapshot = readLastOrderSnapshot();
+    if (snapshot) {
+      setLastTotal(snapshot.totalLabel);
+      setLastItems(
+        snapshot.items.map((item) => ({
+          id: item.id,
+          title: item.title,
+          meta: `${item.subtitle} · Qty ${item.quantity}`,
+          price: formatInr(item.lineTotal),
+          image: item.image,
+          alt: item.alt,
+        })),
+      );
+    }
   }, []);
   const headingId = useId();
   const [isRechecking, setIsRechecking] = useState(false);
@@ -54,10 +76,18 @@ export function BilvaPaymentPendingPage() {
     setShowFailed(failedFromUrl);
   }, [failedFromUrl]);
 
+  const confirmedHref = placedOrderId
+    ? `${CHECKOUT_CONFIRMED_PATH}?order=${encodeURIComponent(placedOrderId)}`
+    : CHECKOUT_CONFIRMED_PATH;
+
   const handleCheckAgain = () => {
     if (isRechecking) return;
     if (showFailed) {
-      router.replace("/checkout/payment-pending");
+      router.replace(
+        placedOrderId
+          ? `/checkout/payment-pending?order=${encodeURIComponent(placedOrderId)}`
+          : "/checkout/payment-pending",
+      );
       setShowFailed(false);
       return;
     }
@@ -65,7 +95,7 @@ export function BilvaPaymentPendingPage() {
     window.setTimeout(() => {
       setIsRechecking(false);
       setHasRechecked(true);
-      router.push(CHECKOUT_CONFIRMED_PATH);
+      router.push(confirmedHref);
     }, 900);
   };
 
@@ -218,11 +248,20 @@ export function BilvaPaymentPendingPage() {
             <span>{orderSummary.referenceLabel}</span>
             <span className={styles["refSep"]} aria-hidden="true" />
             <strong className={styles["refCode"]}>
-              {orderSummary.referenceValue}
+              {placedOrderId || orderSummary.referenceValue}
             </strong>
           </div>
 
-          {orderSummary.items.map((item) => (
+          {(lastItems.length
+            ? lastItems.map((item) => ({
+                id: item.id,
+                title: item.title,
+                imageSrc: item.image,
+                imageAlt: item.alt,
+                priceFormatted: item.price,
+              }))
+            : orderSummary.items
+          ).map((item) => (
             <div key={item.id} className={styles["itemLine"]}>
               <div className={styles["thumbWrap"]}>
                 <Image
@@ -254,7 +293,7 @@ export function BilvaPaymentPendingPage() {
               </span>
               <span className={styles["totalSep"]} aria-hidden="true" />
               <strong className={styles["totalAmt"]}>
-                {orderSummary.totalFormatted}
+                {lastTotal || orderSummary.totalFormatted}
               </strong>
             </div>
           </div>
