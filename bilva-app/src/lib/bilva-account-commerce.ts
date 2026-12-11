@@ -85,13 +85,31 @@ function authHeaders(idempotencyKey?: string) {
   };
 }
 
+/** Stable-enough key for retries. Avoids crypto.subtle (unavailable on plain HTTP). */
 async function idempotencyKey(scope: string, payload: unknown) {
   const raw = `${scope}:${JSON.stringify(payload)}`;
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
-  const hex = Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-  return `${scope}-${hex.slice(0, 40)}`;
+  const subtle = globalThis.crypto?.subtle;
+  if (subtle?.digest) {
+    try {
+      const digest = await subtle.digest("SHA-256", new TextEncoder().encode(raw));
+      const hex = Array.from(new Uint8Array(digest))
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+      return `${scope}-${hex.slice(0, 40)}`;
+    } catch {
+      // fall through — e.g. insecure context without SubtleCrypto
+    }
+  }
+  let hash = 2166136261;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const fingerprint = (hash >>> 0).toString(16).padStart(8, "0");
+  const nonce =
+    globalThis.crypto?.randomUUID?.() ??
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${scope}-${fingerprint}-${nonce}`.slice(0, 64);
 }
 
 /** Lines that belong to the signed-in account. Browser-only samples stay on this device. */
