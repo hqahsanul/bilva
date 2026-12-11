@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(
-  path.join(path.dirname(fileURLToPath(import.meta.url)), "../bilwa-backend/package.json"),
+  path.join(path.dirname(fileURLToPath(import.meta.url)), "../bilva-backend/package.json"),
 );
 const jwt = require("jsonwebtoken");
 const { S3Client, PutObjectCommand, HeadObjectCommand } = require("@aws-sdk/client-s3");
@@ -19,12 +19,12 @@ const API =
   process.env.NEXT_PUBLIC_API_URL ||
   "http://37.27.0.200:8410/api/v1";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const ASSETS = path.join(ROOT, "landing-page", "public");
+const ASSETS = path.join(ROOT, "bilva-app", "public");
 const PUBLIC_BASE =
-  process.env.S3_PUBLIC_URL?.replace(/\/$/, "") || "http://37.27.0.200:8900/bilwa";
+  process.env.S3_PUBLIC_URL?.replace(/\/$/, "") || "http://37.27.0.200:8900/bilva";
 const S3_ENDPOINT = process.env.S3_PRESIGN_ENDPOINT || "http://37.27.0.200:8900";
 const ACCESS_KEY =
-  process.env.S3_ACCESS_KEY_ID || process.env.MINIO_ROOT_USER || "bilwa";
+  process.env.S3_ACCESS_KEY_ID || process.env.MINIO_ROOT_USER || "bilva";
 const SECRET_KEY =
   process.env.S3_SECRET_ACCESS_KEY ||
   process.env.MINIO_ROOT_PASSWORD ||
@@ -302,7 +302,7 @@ async function ensureObject(sourcePath) {
   try {
     await s3.send(
       new HeadObjectCommand({
-        Bucket: process.env.S3_BUCKET || "bilwa",
+        Bucket: process.env.S3_BUCKET || "bilva",
         Key: key,
       }),
     );
@@ -317,7 +317,7 @@ async function ensureObject(sourcePath) {
   const body = await fs.readFile(file);
   await s3.send(
     new PutObjectCommand({
-      Bucket: process.env.S3_BUCKET || "bilwa",
+      Bucket: process.env.S3_BUCKET || "bilva",
       Key: key,
       Body: body,
       ContentType: mime,

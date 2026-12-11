@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Compatibility wrapper — prefer: bilwa start all
-# Forwards to scripts/bilwa (maps start-all → start all).
+# Compatibility wrapper — prefer: bilva start all
+# Forwards to scripts/bilva (maps start-all → start all).
 set -euo pipefail
 
 DIR="$(CDPATH= cd "$(dirname "$0")" && pwd)"
-BILVA="$DIR/bilwa"
+BILVA="$DIR/bilva"
 CMD="${1:-help}"
 shift || true
 

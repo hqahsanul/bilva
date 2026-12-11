@@ -19,7 +19,7 @@ Full stack for Sri Bilva Jewels: marketing site, CRM, and API — plus MongoDB, 
 ## Prerequisites
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Compose v2)
-- Node.js 20+ (only needed for `bilwa seed admin` and local non-Docker dev)
+- Node.js 20+ (only needed for `bilva seed admin` and local non-Docker dev)
 - Copy env before first start:
 
 ```bash
@@ -35,36 +35,36 @@ Edit `.env` for ports, secrets, and admin credentials (`ADMIN_EMAIL`, `ADMIN_PAS
 From the **repo root**, no install needed:
 
 ```powershell
-./bilwa help
-./bilwa start all
-./bilwa build backend crm landing
-./bilwa status
-./bilwa logs backend
-./bilwa seed admin
+./bilva help
+./bilva start all
+./bilva build backend crm landing
+./bilva status
+./bilva logs backend
+./bilva seed admin
 ```
 
-Same on Linux / macOS / Git Bash: `bash scripts/bilwa start all`. If `./bilwa` says "Permission denied", the script is not marked executable yet; `bash` still runs it.
+Same on Linux / macOS / Git Bash: `bash scripts/bilva start all`. If `./bilva` says "Permission denied", the script is not marked executable yet; `bash` still runs it.
 
 ### Optional: install globally
 
-Adds `bilwa` to PATH so it works from any directory (not only `./bilwa`).
+Adds `bilva` to PATH so it works from any directory (not only `./bilva`).
 
 **Windows (PowerShell):**
 
 ```powershell
-.\scripts\install-bilwa.ps1
+.\scripts\install-bilva.ps1
 ```
 
 **Linux / macOS:**
 
 ```bash
-bash scripts/install-bilwa.sh
+bash scripts/install-bilva.sh
 ```
 
 Then:
 
 ```bash
-bilwa start all
+bilva start all
 ```
 
 ---
@@ -74,9 +74,9 @@ bilwa start all
 ### Help
 
 ```bash
-./bilwa help
-./bilwa -h
-./bilwa --help
+./bilva help
+./bilva -h
+./bilva --help
 ```
 
 ### Start = build + start
@@ -84,57 +84,57 @@ bilwa start all
 Always runs `docker compose up --detach --build`. Rebuilds images when needed, creates containers if missing, and recreates/updates ones that are already running. The command exits when finished (no Docker Desktop menu / attached logs).
 
 ```bash
-./bilwa start all              # build + start entire stack
-./bilwa start                  # same as start all
-./bilwa up                     # same as start all
+./bilva start all              # build + start entire stack
+./bilva start                  # same as start all
+./bilva up                     # same as start all
 
-./bilwa start backend
-./bilwa start backend crm landing
-./bilwa start mongo redis kafka
+./bilva start backend
+./bilva start backend crm landing
+./bilva start mongo redis kafka
 ```
 
-`./bilwa build …` is an alias for the same behavior.
+`./bilva build …` is an alias for the same behavior.
 
 ### Restart = bounce only (no rebuild)
 
 Restarts existing containers. Does **not** rebuild images.
 
 ```bash
-./bilwa restart all
-./bilwa restart                # same as restart all
+./bilva restart all
+./bilva restart                # same as restart all
 
-./bilwa restart backend
-./bilwa restart crm landing
+./bilva restart backend
+./bilva restart crm landing
 ```
 
 ### Stop
 
 ```bash
-./bilwa stop all               # docker compose down (volumes kept)
-./bilwa stop                   # same as stop all
-./bilwa down                   # alias for stop all
+./bilva stop all               # docker compose down (volumes kept)
+./bilva stop                   # same as stop all
+./bilva down                   # alias for stop all
 
-./bilwa stop backend
-./bilwa stop crm landing
+./bilva stop backend
+./bilva stop crm landing
 ```
 
 ### Status & logs
 
 ```bash
-./bilwa status
+./bilva status
 
-./bilwa logs                   # follow all services
-./bilwa logs backend
-./bilwa logs backend crm
-./bilwa logs -n 50 backend crm
-./bilwa logs --tail=200 landing
-./bilwa logs --no-follow backend
+./bilva logs                   # follow all services
+./bilva logs backend
+./bilva logs backend crm
+./bilva logs -n 50 backend crm
+./bilva logs --tail=200 landing
+./bilva logs --no-follow backend
 ```
 
 ### Seed
 
 ```bash
-./bilwa seed admin             # create missing CRM admins from root .env
+./bilva seed admin             # create missing CRM admins from root .env
 ```
 
 Equivalent without CLI:
@@ -161,12 +161,12 @@ node scripts/seed-admin.mjs
 Examples:
 
 ```bash
-./bilwa start api frontend web
-./bilwa restart db
-./bilwa logs mq
+./bilva start api frontend web
+./bilva restart db
+./bilva logs mq
 ```
 
-Legacy forms also work: `./bilwa start-all`, `./bilwa restart-backend`, `./bilwa logs-crm`.
+Legacy forms also work: `./bilva start-all`, `./bilva restart-backend`, `./bilva logs-crm`.
 
 ---
 
@@ -175,13 +175,13 @@ Legacy forms also work: `./bilwa start-all`, `./bilwa restart-backend`, `./bilwa
 From the repo root:
 
 ```bash
-# same as ./bilwa start …
+# same as ./bilva start …
 docker compose up -d --build
 docker compose up -d --build backend crm landing
 
 docker compose ps
 docker compose logs -f --tail=100 backend
-docker compose restart backend      # same as ./bilwa restart backend
+docker compose restart backend      # same as ./bilva restart backend
 docker compose stop crm
 docker compose down                 # stop stack, keep volumes
 ```
@@ -190,12 +190,12 @@ docker compose down                 # stop stack, keep volumes
 
 ## Local development (without Docker apps)
 
-Infra still usually runs in Docker (`bilwa start mongo redis rabbitmq kafka`).
+Infra still usually runs in Docker (`bilva start mongo redis rabbitmq kafka`).
 
-### Backend (`bilwa-backend`)
+### Backend (`bilva-backend`)
 
 ```bash
-cd bilwa-backend
+cd bilva-backend
 cp .env.example .env.development   # if needed
 npm install
 npm run dev                        # tsx watch
@@ -204,10 +204,10 @@ npm start                          # production dist
 npm run clean
 ```
 
-### CRM (`bilwa-crm`)
+### CRM (`bilva-crm`)
 
 ```bash
-cd bilwa-crm
+cd bilva-crm
 npm install
 npm run dev                        # http://localhost:8001
 npm run build
@@ -218,10 +218,19 @@ npm run typecheck
 
 Set `NEXT_PUBLIC_API_URL=http://localhost:8400/api/v1` (or match your API).
 
-### Landing (`landing-page`)
+### App API (`bilva-app-backend`)
 
 ```bash
-cd landing-page
+cd bilva-app-backend
+cp .env.example .env.development   # if needed
+npm install
+npm run dev                        # http://localhost:8410
+```
+
+### Bilva app (`bilva-app`)
+
+```bash
+cd bilva-app
 npm install
 npm run dev                        # http://localhost:8000
 npm run build
@@ -230,7 +239,7 @@ npm run lint
 npm run typecheck
 ```
 
-Set `NEXT_PUBLIC_API_URL` the same way for live catalog filters.
+Set `NEXT_PUBLIC_API_URL=http://localhost:8410/api/v1` for the app.
 
 ---
 
@@ -254,15 +263,15 @@ Surfaces: `gifting`, `corporate`, `coins-bars`, `silver-coins-bars`, `search`.
 cp .env.example .env
 # edit ADMIN_* and secrets
 
-./bilwa build all
-./bilwa seed admin
+./bilva build all
+./bilva seed admin
 ```
 
 Then open:
 
 - Landing → http://localhost:8000  
 - CRM → http://localhost:8001 (sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`)  
-- Swagger → http://localhost:8400/api/docs  
+- Swagger → http://localhost:8400/api/docs (CRM) and http://localhost:8410/api/docs (app)  
 
 In CRM **Landing filters**, click **Seed defaults** (or call the seed API) so list pages pick up filter groups.
 
@@ -271,14 +280,15 @@ In CRM **Landing filters**, click **Seed defaults** (or call the seed API) so li
 ## Project layout
 
 ```
-bilwa/
-├── bilwa / bilwa.ps1 / bilwa.cmd   # ./bilwa entrypoint
-├── landing-page/                   # Marketing site
-├── bilwa-crm/                      # Admin CRM
-├── bilwa-backend/                  # API
+bilva/
+├── bilva / bilva.ps1 / bilva.cmd   # ./bilva entrypoint
+├── bilva-app/                      # Public site
+├── bilva-app-backend/              # Public site API (:8410)
+├── bilva-crm/                      # Admin CRM
+├── bilva-backend/                  # CRM API (:8400)
 ├── scripts/
-│   ├── bilwa.cmd / bilwa.ps1 / bilwa
-│   ├── install-bilwa.ps1 / .sh
+│   ├── bilva.cmd / bilva.ps1 / bilva
+│   ├── install-bilva.ps1 / .sh
 │   └── seed-admin.mjs
 ├── docker-compose.yml
 ├── .env.example
@@ -286,4 +296,4 @@ bilwa/
 ```
 
 Brand photography for the landing site lives under  
-`landing-page/public/images/bilva/brand/` (sourced from `Sri Bilva-eComm/`).
+`bilva-app/public/images/bilva/brand/` (sourced from `Sri Bilva - eComm/`).

@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Compact Bilva three-leaf mark for app icons / favicons. */
-const BILWA_ICON_SVG = `<?xml version="1.0" encoding="UTF-8"?>
+const BILVA_ICON_SVG = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Sri Bilva">
   <rect width="512" height="512" rx="112" fill="#0E3D30"/>
   <g fill="#F4E7C4" transform="translate(96 120) scale(5)">
@@ -19,7 +19,7 @@ const BILWA_ICON_SVG = `<?xml version="1.0" encoding="UTF-8"?>
 `;
 
 /** CRM uses slightly brighter green to match admin chrome. */
-const CRM_ICON_SVG = BILWA_ICON_SVG.replace("#0E3D30", "#0B5C2E");
+const CRM_ICON_SVG = BILVA_ICON_SVG.replace("#0E3D30", "#0B5C2E");
 
 function crc32(buf) {
   let c = ~0;
@@ -118,23 +118,23 @@ function write(rel, content) {
 }
 
 // Replace letter placeholders with Bilva leaf icons
-write("landing-page/public/icons/icon.svg", BILWA_ICON_SVG);
-write("bilwa-crm/public/icons/icon.svg", CRM_ICON_SVG);
+write("bilva-app/public/icons/icon.svg", BILVA_ICON_SVG);
+write("bilva-crm/public/icons/icon.svg", CRM_ICON_SVG);
 
 // Replace huge/duplicate or missing browser favicons with the compact Bilva mark.
-// Detailed emblem remains at landing-page/public/assets/logo/sri-bilwa-favicon.svg.
-write("landing-page/public/favicon.svg", BILWA_ICON_SVG);
-write("bilwa-crm/public/favicon.svg", CRM_ICON_SVG);
+// Detailed emblem remains at bilva-app/public/assets/logo/sri-bilva-favicon.svg.
+write("bilva-app/public/favicon.svg", BILVA_ICON_SVG);
+write("bilva-crm/public/favicon.svg", CRM_ICON_SVG);
 
 const landingPng = solidPng(32, 14, 61, 48);
 const crmPng = solidPng(32, 11, 92, 46);
-write("landing-page/public/favicon.ico", pngToIco(landingPng, 32));
-write("bilwa-crm/public/favicon.ico", pngToIco(crmPng, 32));
+write("bilva-app/public/favicon.ico", pngToIco(landingPng, 32));
+write("bilva-crm/public/favicon.ico", pngToIco(crmPng, 32));
 
 // Cleanup Lovable extract leftovers
 for (const rel of [
-  "landing-page/public/_favicon-extract.png",
-  "landing-page/public/_bilwa-favicon-source.png",
+  "bilva-app/public/_favicon-extract.png",
+  "bilva-app/public/_bilva-favicon-source.png",
 ]) {
   const abs = path.join(root, rel);
   if (fs.existsSync(abs)) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Put backups/minio/latest back into the MinIO bucket.
-# Usage: bilwa restore minio
+# Usage: bilva restore minio
 set -euo pipefail
 
 ROOT="$(CDPATH= cd "$(dirname "$0")/.." && pwd)"
@@ -30,15 +30,15 @@ dotenv_get() {
 
 USER_NAME="$(dotenv_get MINIO_ROOT_USER)"
 [ -n "$USER_NAME" ] || USER_NAME="$(dotenv_get S3_ACCESS_KEY_ID)"
-[ -n "$USER_NAME" ] || USER_NAME="bilwa"
+[ -n "$USER_NAME" ] || USER_NAME="bilva"
 PASS="$(dotenv_get MINIO_ROOT_PASSWORD)"
 [ -n "$PASS" ] || PASS="$(dotenv_get S3_SECRET_ACCESS_KEY)"
 [ -n "$PASS" ] || PASS="bilwa_minio_change_me"
 BUCKET="$(dotenv_get S3_BUCKET)"
-[ -n "$BUCKET" ] || BUCKET="bilwa"
+[ -n "$BUCKET" ] || BUCKET="bilva"
 
 BACKUP="$ROOT/backups/minio/latest"
-CONTAINER="bilwa-minio"
+CONTAINER="bilva-minio"
 
 if [ ! -d "$BACKUP" ]; then
   echo "No backup found at $BACKUP. Run a MinIO backup first." >&2

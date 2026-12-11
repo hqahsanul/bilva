@@ -1,5 +1,5 @@
-﻿# Compatibility wrapper — prefer: bilwa start all
-# Forwards to scripts\bilwa.ps1 (maps start-all → start all).
+# Compatibility wrapper — prefer: bilva start all
+# Forwards to scripts\bilva.ps1 (maps start-all → start all).
 
 param(
     [Parameter(Position = 0)]
@@ -10,7 +10,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Bilva = Join-Path $PSScriptRoot "bilwa.ps1"
+$Bilva = Join-Path $PSScriptRoot "bilva.ps1"
 
 $Action = $Command.ToLowerInvariant()
 $Targets = @($Rest)

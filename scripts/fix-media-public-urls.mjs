@@ -3,9 +3,9 @@
  * Rewrite stored localhost MinIO URLs to the public host.
  *
  * On the server (API container running):
- *   docker cp scripts/fix-media-public-urls.mjs bilwa-backend:/tmp/fix-media-public-urls.mjs
- *   docker exec -e SEED_IN_CONTAINER=1 -e S3_PUBLIC_URL=http://37.27.0.200:8900/bilwa \
- *     bilwa-backend node /tmp/fix-media-public-urls.mjs
+ *   docker cp scripts/fix-media-public-urls.mjs bilva-backend:/tmp/fix-media-public-urls.mjs
+ *   docker exec -e SEED_IN_CONTAINER=1 -e S3_PUBLIC_URL=http://37.27.0.200:8900/bilva \
+ *     bilva-backend node /tmp/fix-media-public-urls.mjs
  *
  * From repo root with Node:
  *   node scripts/fix-media-public-urls.mjs
@@ -19,7 +19,7 @@ const inContainer = process.env.SEED_IN_CONTAINER === "1";
 const requireFromBackend = inContainer
   ? createRequire("/app/package.json")
   : createRequire(
-      path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), "bilwa-backend", "package.json"),
+      path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), "bilva-backend", "package.json"),
     );
 const mongoose = requireFromBackend("mongoose");
 
@@ -47,7 +47,7 @@ function loadEnvFile(filePath) {
 
 function buildMongoUri(env) {
   if (env.MONGO_URI && String(env.MONGO_URI).trim()) return String(env.MONGO_URI).trim();
-  const user = env.MONGO_ROOT_USER || "bilwa";
+  const user = env.MONGO_ROOT_USER || "bilva";
   const pass = env.MONGO_ROOT_PASSWORD || "bilwa_mongo_change_me";
   const db = env.MONGO_DB || "bilwa_crm";
   const host = inContainer ? "mongo" : env.MONGO_HOST || "127.0.0.1";
@@ -63,8 +63,8 @@ const env = inContainer
       ...process.env,
     };
 
-const publicBase = String(env.S3_PUBLIC_URL || "http://37.27.0.200:8900/bilwa").replace(/\/$/, "");
-const bucket = env.S3_BUCKET || "bilwa";
+const publicBase = String(env.S3_PUBLIC_URL || "http://37.27.0.200:8900/bilva").replace(/\/$/, "");
+const bucket = env.S3_BUCKET || "bilva";
 const mongoUri = buildMongoUri(env);
 
 const oldBases = [

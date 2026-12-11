@@ -16,7 +16,7 @@
  *
  * Usage:
  *   node scripts/seed-admin.mjs
- *   bilwa seed admin
+ *   bilva seed admin
  */
 
 import crypto from "node:crypto";
@@ -29,7 +29,7 @@ const inContainer = process.env.SEED_IN_CONTAINER === "1";
 const requireFromBackend = inContainer
   ? createRequire("/app/package.json")
   : createRequire(
-      path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), "bilwa-backend", "package.json"),
+      path.join(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), "bilva-backend", "package.json"),
     );
 const mongoose = requireFromBackend("mongoose");
 const ROOT = inContainer ? "" : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -65,7 +65,7 @@ function newPubId(prefix = "usr") {
 function buildMongoUri(env) {
   if (env.MONGO_URI && env.MONGO_URI.trim()) return env.MONGO_URI.trim();
 
-  const user = env.MONGO_ROOT_USER || "bilwa";
+  const user = env.MONGO_ROOT_USER || "bilva";
   const pass = env.MONGO_ROOT_PASSWORD || "bilwa_mongo_change_me";
   const db = env.MONGO_DB || "bilwa_crm";
   const host = env.MONGO_HOST || "127.0.0.1";
@@ -105,7 +105,7 @@ function collectAdmins(source) {
 
 const admins = collectAdmins(env);
 if (admins.length === 0) {
-  console.error("Set ADMIN_EMAIL in the repo-root .env (e.g. admin@bilwa.com)");
+  console.error("Set ADMIN_EMAIL in the repo-root .env (e.g. admin@bilva.com)");
   process.exit(1);
 }
 

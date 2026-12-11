@@ -35,15 +35,15 @@ function Get-MinioSettings {
     $envFile = Join-Path $root ".env"
     $user = Read-DotEnvValue $envFile "MINIO_ROOT_USER"
     if (-not $user) { $user = Read-DotEnvValue $envFile "S3_ACCESS_KEY_ID" }
-    if (-not $user) { $user = "bilwa" }
+    if (-not $user) { $user = "bilva" }
     $pass = Read-DotEnvValue $envFile "MINIO_ROOT_PASSWORD"
     if (-not $pass) { $pass = Read-DotEnvValue $envFile "S3_SECRET_ACCESS_KEY" }
     if (-not $pass) { $pass = "bilwa_minio_change_me" }
     $bucket = Read-DotEnvValue $envFile "S3_BUCKET"
-    if (-not $bucket) { $bucket = "bilwa" }
+    if (-not $bucket) { $bucket = "bilva" }
     return @{
         Root      = $root
-        Container = "bilwa-minio"
+        Container = "bilva-minio"
         User      = $user
         Password  = $pass
         Bucket    = $bucket

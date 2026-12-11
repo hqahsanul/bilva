@@ -3,16 +3,14 @@
 #   cp .env.example .env
 #   docker compose up -d --build
 # Or via CLI (after install):
-#   bilwa start all | bilwa restart backend | bilwa logs crm
-#   Windows install:  .\scripts\install-bilwa.ps1
-#   Linux install:    ./scripts/install-bilwa.sh
+#   bilva start all | bilva restart bilva-backend | bilva logs bilva-crm
+#   Windows install:  .\scripts\install-bilva.ps1
+#   Linux install:    ./scripts/install-bilva.sh
 #
 # Services (default host ports — all 8xxx to avoid reserved locals):
-#   landing          http://localhost:8000
-#   crm              http://localhost:8001
-#   api (backend)    http://localhost:8400
-#   landing-backend  http://localhost:8410  (landing + admin APIs)
-#   swagger          http://localhost:8410/api/docs  (or :8400)
+#   bilva-app          http://localhost:8000   API http://localhost:8410
+#   bilva-crm          http://localhost:8001   API http://localhost:8400
+#   swagger            http://localhost:8400/api/docs  and  http://localhost:8410/api/docs
 #   mongo            localhost:8270
 #   redis            localhost:8379
 #   rabbitmq         amqp://localhost:8567  | UI http://localhost:8568
@@ -196,12 +194,12 @@ services:
       - bilwa-net
 
   # ── Apps ──────────────────────────────────────────────────
-  backend:
+  bilva-backend:
     build:
-      context: ./bilwa-backend
+      context: ./bilva-backend
       dockerfile: Dockerfile
-    image: bilwa-backend:local
-    container_name: bilwa-backend
+    image: bilva-backend:local
+    container_name: bilva-backend
     restart: unless-stopped
     depends_on:
       mongo:
@@ -216,7 +214,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      SERVICE_NAME: bilwa-crm
+      SERVICE_NAME: bilva-backend
       LOG_LEVEL: ${LOG_LEVEL:-info}
       PORT: "8400"
 
@@ -235,7 +233,7 @@ services:
 
       # Kafka — available for producers/consumers (backend currently uses RabbitMQ for queues)
       KAFKA_BROKERS: kafka:9092
-      KAFKA_CLIENT_ID: bilwa-backend
+      KAFKA_CLIENT_ID: bilva-backend
 
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8001,http://127.0.0.1:8001,http://localhost:8000},http://37.27.0.200:8000,http://37.27.0.200:8001
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://37.27.0.200:8001}
@@ -257,13 +255,19 @@ services:
       S3_PUBLIC_READ: ${S3_PUBLIC_READ:-true}
       RESEND_FROM: ${RESEND_FROM:-Bilva <noreply@bilwa.com>}
       LANDING_ASSETS_DIR: /app/landing-public
-      # Temporary customer sign-in code (landing site) until real OTP delivery is wired.
+      LANDING_REVALIDATE_URL: ${LANDING_REVALIDATE_URL:-http://bilva-app:8000/api/revalidate}
+      LANDING_REVALIDATE_SECRET: ${REVALIDATE_SECRET:-bilwa-revalidate-change-me}
+      # Metal rates: leave METAL_RATE_PROVIDER_URL empty to use the dummy feed.
+      METAL_RATE_PROVIDER_URL: ${METAL_RATE_PROVIDER_URL:-}
+      METAL_RATE_CRON_MS: ${METAL_RATE_CRON_MS:-14400000}
+      METAL_RATE_FETCH_ON_ORDER: ${METAL_RATE_FETCH_ON_ORDER:-true}
+      # Temporary customer sign-in code (the app) until real OTP delivery is wired.
       CUSTOMER_STATIC_OTP: ${CUSTOMER_STATIC_OTP:-000000}
       # Admin (CRM) sign-in step 1 code. Authenticator (TOTP) step stays dynamic. Dev default only.
       ADMIN_STATIC_OTP: ${ADMIN_STATIC_OTP:-000000}
     volumes:
       # Menu images are copied from here into MinIO on first boot.
-      - ./landing-page/public:/app/landing-public:ro
+      - ./bilva-app/public:/app/landing-public:ro
     ports:
       - "${API_PORT:-8400}:8400"
     networks:
@@ -275,12 +279,12 @@ services:
       retries: 6
       start_period: 40s
 
-  landing-backend:
+  bilva-app-backend:
     build:
-      context: ./landing-backend
+      context: ./bilva-app-backend
       dockerfile: Dockerfile
-    image: bilwa-landing-backend:local
-    container_name: bilwa-landing-backend
+    image: bilva-app-backend:local
+    container_name: bilva-app-backend
     restart: unless-stopped
     depends_on:
       mongo:
@@ -295,7 +299,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      SERVICE_NAME: landing-backend
+      SERVICE_NAME: bilva-app-backend
       LOG_LEVEL: ${LOG_LEVEL:-info}
       PORT: "8410"
 
@@ -313,7 +317,7 @@ services:
       RABBITMQ_DLX: ${RABBITMQ_DLX:-bilwa.events.dlx}
 
       KAFKA_BROKERS: kafka:9092
-      KAFKA_CLIENT_ID: landing-backend
+      KAFKA_CLIENT_ID: bilva-app-backend
 
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8001,http://127.0.0.1:8001,http://localhost:8000},http://37.27.0.200:8000,http://37.27.0.200:8001
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://37.27.0.200:8000}
@@ -334,10 +338,13 @@ services:
       LANDING_ASSETS_DIR: /app/landing-public
       CUSTOMER_STATIC_OTP: ${CUSTOMER_STATIC_OTP:-000000}
       ADMIN_STATIC_OTP: ${ADMIN_STATIC_OTP:-000000}
-      LANDING_REVALIDATE_URL: ${LANDING_REVALIDATE_URL:-http://landing:8000/api/revalidate}
+      LANDING_REVALIDATE_URL: ${LANDING_REVALIDATE_URL:-http://bilva-app:8000/api/revalidate}
       LANDING_REVALIDATE_SECRET: ${REVALIDATE_SECRET:-bilwa-revalidate-change-me}
+      METAL_RATE_PROVIDER_URL: ${METAL_RATE_PROVIDER_URL:-}
+      METAL_RATE_CRON_MS: ${METAL_RATE_CRON_MS:-14400000}
+      METAL_RATE_FETCH_ON_ORDER: ${METAL_RATE_FETCH_ON_ORDER:-true}
     volumes:
-      - ./landing-page/public:/app/landing-public:ro
+      - ./bilva-app/public:/app/landing-public:ro
     ports:
       - "${LANDING_API_PORT:-8410}:8410"
     networks:
@@ -349,23 +356,23 @@ services:
       retries: 6
       start_period: 40s
 
-  crm:
+  bilva-crm:
     build:
-      context: ./bilwa-crm
+      context: ./bilva-crm
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${LANDING_API_PUBLIC_URL:-${NEXT_PUBLIC_API_URL:-http://localhost:8410/api/v1}}
+        NEXT_PUBLIC_API_URL: ${CRM_API_PUBLIC_URL:-http://localhost:8400/api/v1}
         NEXT_PUBLIC_LANDING_URL: ${NEXT_PUBLIC_LANDING_URL:-http://localhost:${LANDING_PORT:-8000}}
-    image: bilwa-crm:local
-    container_name: bilwa-crm
+    image: bilva-crm:local
+    container_name: bilva-crm
     restart: unless-stopped
     depends_on:
-      landing-backend:
+      bilva-backend:
         condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: "8001"
-      NEXT_PUBLIC_API_URL: ${LANDING_API_PUBLIC_URL:-${NEXT_PUBLIC_API_URL:-http://localhost:8410/api/v1}}
+      NEXT_PUBLIC_API_URL: ${CRM_API_PUBLIC_URL:-http://localhost:8400/api/v1}
     ports:
       - "${CRM_PORT:-8001}:8001"
     networks:
@@ -377,29 +384,29 @@ services:
       retries: 5
       start_period: 50s
 
-  landing:
+  bilva-app:
     build:
-      context: ./landing-page
+      context: ./bilva-app
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${LANDING_API_PUBLIC_URL:-${NEXT_PUBLIC_API_URL:-http://localhost:8410/api/v1}}
+        NEXT_PUBLIC_API_URL: ${APP_API_PUBLIC_URL:-${LANDING_API_PUBLIC_URL:-http://localhost:8410/api/v1}}
         NEXT_PUBLIC_MINIO_HOST: ${NEXT_PUBLIC_MINIO_HOST:-37.27.0.200}
         NEXT_PUBLIC_MINIO_PORT: ${MINIO_PORT:-8900}
-    image: bilwa-landing-page:local
-    container_name: bilwa-landing
+    image: bilva-app:local
+    container_name: bilva-app
     restart: unless-stopped
     depends_on:
-      landing-backend:
+      bilva-app-backend:
         condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: "8000"
       HOSTNAME: 0.0.0.0
-      NEXT_PUBLIC_API_URL: ${LANDING_API_PUBLIC_URL:-${NEXT_PUBLIC_API_URL:-http://localhost:8410/api/v1}}
+      NEXT_PUBLIC_API_URL: ${APP_API_PUBLIC_URL:-${LANDING_API_PUBLIC_URL:-http://localhost:8410/api/v1}}
       NEXT_PUBLIC_MINIO_HOST: ${NEXT_PUBLIC_MINIO_HOST:-37.27.0.200}
       NEXT_PUBLIC_MINIO_PORT: ${MINIO_PORT:-8900}
-      # Server-side rendering runs inside the container — hit landing-backend on the compose network.
-      API_INTERNAL_URL: http://landing-backend:8410/api/v1
+      # Server-side rendering runs inside the container and calls the app API on the compose network.
+      API_INTERNAL_URL: http://bilva-app-backend:8410/api/v1
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-bilwa-revalidate-change-me}
     ports:
       - "${LANDING_PORT:-8000}:8000"

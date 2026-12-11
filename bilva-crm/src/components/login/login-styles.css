@@ -1,0 +1,607 @@
+.bilva-login-page {
+  --bilva-green: #0f5a22;
+  --bilva-green-dark: #0b3d17;
+  --bilva-green-soft: #dcebd0;
+  --bilva-gold: #c9a227;
+  --bilva-ink: #0c2415;
+  --bilva-text: #2b2f36;
+  --bilva-border: #c9d3e0;
+  --bilva-bg: #f8f6f1;
+  --bilva-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: var(--bilva-text);
+  background: var(--bilva-bg);
+}
+
+.bilva-login-left {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 40px 24px;
+  background: radial-gradient(circle at 30% 20%, #ffffff, var(--bilva-bg) 70%);
+}
+
+.bilva-login-brand {
+  display: flex;
+  align-items: center;
+}
+
+.bilva-login-brand img {
+  display: block;
+  height: 72px;
+  width: auto;
+  object-fit: contain;
+}
+
+.bilva-login-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 28px 0;
+}
+
+.bilva-login-card {
+  width: 100%;
+  max-width: 560px;
+  background: #fff;
+  border: 1px solid #eceee8;
+  border-radius: 18px;
+  padding: 44px 48px 38px;
+  box-shadow: 0 12px 36px rgba(30, 50, 30, 0.1);
+}
+
+.bilva-login-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.bilva-login-ornament span {
+  width: 72px;
+  height: 1px;
+  background: var(--bilva-gold);
+  opacity: 0.7;
+}
+
+.bilva-login-card h1 {
+  margin-top: 18px;
+  text-align: center;
+  font-family: var(--bilva-serif);
+  font-size: 38px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #0a1f10;
+}
+
+.bilva-login-step {
+  display: table;
+  margin: 14px auto 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--bilva-green-soft);
+  font-size: 14px;
+  font-weight: 500;
+  color: #1d3a24;
+}
+
+.bilva-login-card form {
+  margin-top: 26px;
+  padding: 0;
+}
+
+.bilva-login-lbl {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: #0c1a10;
+  margin-bottom: 10px;
+}
+
+.bilva-login-field {
+  display: flex;
+  align-items: center;
+  height: 54px;
+  border: 1.5px solid var(--bilva-border);
+  border-radius: 8px;
+  background: #fff;
+  margin-bottom: 24px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.bilva-login-field:focus-within {
+  border-color: var(--bilva-green);
+  box-shadow: 0 0 0 3px rgba(15, 90, 34, 0.15);
+}
+
+.bilva-login-field input {
+  flex: 1;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  outline: none;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 15px;
+  color: #111;
+  min-width: 0;
+}
+
+.bilva-login-code {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--bilva-border);
+  border-radius: 8px;
+  background: #fff;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.bilva-login-code:focus-within {
+  border-color: var(--bilva-green);
+  box-shadow: 0 0 0 3px rgba(15, 90, 34, 0.15);
+}
+
+.bilva-login-code-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1.5px solid #d6dbe3;
+  border-radius: 8px;
+  font-size: 22px;
+  font-weight: 600;
+  color: #0c1a10;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.bilva-login-code-slot > span[aria-hidden] {
+  color: #9aa3ae;
+  font-weight: 400;
+  font-size: 16px;
+}
+
+.bilva-login-code-slot.is-active {
+  border-color: var(--bilva-green);
+  box-shadow: 0 0 0 2px rgba(15, 90, 34, 0.15);
+}
+
+.bilva-login-code-slot.is-filled {
+  border-color: #9cb79f;
+}
+
+.bilva-login-code-caret {
+  width: 1.5px;
+  height: 22px;
+  background: var(--bilva-green);
+  animation: bilva-login-caret 1s steps(1) infinite;
+}
+
+@keyframes bilva-login-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.bilva-login-hint {
+  margin: 10px 0 18px;
+  font-size: 13.5px;
+  font-style: italic;
+  color: #4a515b;
+}
+
+.bilva-login-btn:focus-visible,
+.bilva-login-link:focus-visible,
+.bilva-login-mfa-key button:focus-visible,
+.bilva-login-page a:focus-visible {
+  outline: 3px solid rgba(15, 90, 34, 0.4);
+  outline-offset: 2px;
+}
+
+.bilva-login-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin: -6px 0 18px;
+}
+
+.bilva-login-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--bilva-green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.bilva-login-link:disabled {
+  color: #6b7280;
+  text-decoration: none;
+  cursor: default;
+}
+
+.bilva-login-page a {
+  color: var(--bilva-green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bilva-login-dev {
+  margin: -6px 0 16px;
+  border-radius: 8px;
+  background: #fff8e6;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #6b5310;
+}
+
+.bilva-login-notice {
+  margin: 0 0 14px;
+  border-radius: 8px;
+  background: #eef6ea;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #1d4d27;
+}
+
+.bilva-login-error {
+  margin: 0 0 14px;
+  border-radius: 8px;
+  background: #fef2f2;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #b91c1c;
+}
+
+.bilva-login-mfa {
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid #e3e8dc;
+  border-radius: 12px;
+  background: #fafbf7;
+}
+
+.bilva-login-mfa-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0c1a10;
+}
+
+.bilva-login-mfa-text {
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #4a515b;
+}
+
+.bilva-login-mfa-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.bilva-login-mfa-qr {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 160px;
+  height: 160px;
+  border: 1px solid #e3e8dc;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.bilva-login-mfa-key {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: #4a515b;
+}
+
+.bilva-login-mfa-key code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  color: #0c1a10;
+}
+
+.bilva-login-mfa-key button {
+  padding: 6px 12px;
+  border: 1px solid #c7d3c0;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--bilva-green);
+  cursor: pointer;
+}
+
+.bilva-login-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  width: 100%;
+  height: 56px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--bilva-green);
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 3px 9px rgba(15, 90, 34, 0.25);
+  transition: background 0.15s;
+}
+
+.bilva-login-btn:hover {
+  background: #0b4a1b;
+}
+
+.bilva-login-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.bilva-login-secure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 26px;
+  font-size: 14px;
+  color: #2b2f36;
+}
+
+.bilva-login-right {
+  min-width: 0;
+  padding: 24px 24px 24px 0;
+  background: var(--bilva-bg);
+}
+
+.bilva-login-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 560px;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 56px 48px 0;
+  background:
+    radial-gradient(ellipse at 25% 10%, rgba(255, 255, 255, 0.85), transparent 60%),
+    linear-gradient(180deg, #f6efe2 0%, #efe6d4 55%, #e9dfcb 100%);
+  box-shadow: 0 12px 36px rgba(30, 50, 30, 0.08);
+}
+
+.bilva-login-ornament-left {
+  justify-content: flex-start;
+}
+
+.bilva-login-right h2 {
+  margin-top: 20px;
+  font-family: var(--bilva-serif);
+  font-size: clamp(2.25rem, 3.4vw, 3rem);
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #0a1f10;
+}
+
+.bilva-login-features {
+  list-style: none;
+  margin: 26px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  position: relative;
+  z-index: 2;
+}
+
+.bilva-login-features li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 22ch;
+  font-size: clamp(1rem, 1.25vw, 1.125rem);
+  color: #16241a;
+}
+
+.bilva-login-tick {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #d5e6c6;
+  display: grid;
+  place-items: center;
+}
+
+.bilva-login-hero {
+  display: block;
+  flex: 1 1 0;
+  width: calc(100% + 96px);
+  max-width: none;
+  height: 0;
+  min-height: 240px;
+  margin: 28px -48px 0;
+  object-fit: cover;
+  object-position: 60% 70%;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22%);
+}
+
+.bilva-login-mobile-links {
+  display: none;
+  gap: 14px;
+  margin-top: 18px;
+  font-size: 14px;
+}
+
+/* Large tablet / small laptop: keep split, tighten spacing */
+@media (max-width: 1200px) {
+  .bilva-login-left {
+    padding: 24px 28px 20px;
+  }
+
+  .bilva-login-card {
+    padding: 32px 30px 26px;
+  }
+
+  .bilva-login-panel {
+    padding: 44px 32px 0;
+  }
+
+  .bilva-login-hero {
+    width: calc(100% + 64px);
+    margin: 28px -32px 0;
+  }
+
+  .bilva-login-code-slot {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Tablet: single column, wide centered card */
+@media (max-width: 960px) {
+  .bilva-login-page {
+    grid-template-columns: 1fr;
+  }
+
+  .bilva-login-left {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 24px 28px 28px;
+  }
+
+  .bilva-login-main {
+    padding: 36px 0 24px;
+  }
+
+  .bilva-login-right {
+    display: none;
+  }
+
+  .bilva-login-card h1 {
+    font-size: 30px;
+  }
+
+  .bilva-login-mobile-links {
+    display: flex;
+    justify-content: center;
+  }
+}
+
+/* Mobile */
+@media (max-width: 640px) {
+  .bilva-login-left {
+    padding: 18px 16px 22px;
+  }
+
+  .bilva-login-main {
+    align-items: flex-start;
+    padding: 28px 0 20px;
+  }
+
+  .bilva-login-card {
+    max-width: none;
+    padding: 26px 18px 22px;
+    border-radius: 14px;
+  }
+
+  .bilva-login-card h1 {
+    font-size: 26px;
+  }
+
+  .bilva-login-field {
+    height: 46px;
+  }
+
+  .bilva-login-field input {
+    font-size: 16px; /* avoids iOS zoom on focus */
+  }
+
+  .bilva-login-code {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .bilva-login-code-slot {
+    width: auto;
+    flex: 1;
+    max-width: 44px;
+    height: 44px;
+    font-size: 20px;
+  }
+
+  .bilva-login-mfa-body {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .bilva-login-mfa-key {
+    align-items: center;
+  }
+
+  .bilva-login-btn {
+    height: 48px;
+    font-size: 16px;
+  }
+
+  .bilva-login-secure {
+    font-size: 13px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .bilva-login-left {
+    padding: 14px 12px 18px;
+  }
+
+  .bilva-login-card {
+    padding: 22px 14px 18px;
+  }
+
+  .bilva-login-card h1 {
+    font-size: 23px;
+  }
+
+  .bilva-login-brand-name {
+    font-size: 20px;
+  }
+}
