@@ -179,6 +179,83 @@ export async function saveAccountWishlist(items: BilvaWishlistEntry[]): Promise<
   });
 }
 
+export type SavedAccountAddress = {
+  id: string;
+  label: string;
+  fullName: string;
+  addressLine1: string;
+  addressLine2: string;
+  landmark: string;
+  city: string;
+  state: string;
+  pin: string;
+  phone: string;
+  email: string;
+  isDefault: boolean;
+  lines: string[];
+};
+
+export async function fetchAccountAddresses(): Promise<SavedAccountAddress[]> {
+  const headers = authHeaders();
+  if (!headers) return [];
+  try {
+    const res = await fetch(`${apiBase()}/account/addresses`, { headers, cache: "no-store" });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { items?: SavedAccountAddress[] };
+    return body.items ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveAccountAddresses(
+  items: Array<Omit<SavedAccountAddress, "lines" | "id"> & { id?: string }>,
+): Promise<SavedAccountAddress[]> {
+  const payload = {
+    items: items.map((item) => ({
+      id: item.id,
+      label: item.label,
+      fullName: item.fullName,
+      addressLine1: item.addressLine1,
+      addressLine2: item.addressLine2 || "",
+      landmark: item.landmark || "",
+      city: item.city,
+      state: item.state,
+      pin: item.pin,
+      phone: item.phone || "",
+      email: item.email || "",
+      isDefault: Boolean(item.isDefault),
+    })),
+  };
+  const headers = authHeaders(await idempotencyKey("addresses", payload));
+  if (!headers) return [];
+  const res = await fetch(`${apiBase()}/account/addresses`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { message?: string; error?: { message?: string } } | null;
+    throw new Error(body?.error?.message || body?.message || "Could not save addresses.");
+  }
+  const body = (await res.json()) as { items?: SavedAccountAddress[] };
+  return body.items ?? [];
+}
+
+export async function deleteAccountAddress(addressId: string): Promise<void> {
+  const headers = authHeaders();
+  if (!headers) return;
+  const res = await fetch(`${apiBase()}/account/addresses/${encodeURIComponent(addressId)}`, {
+    method: "DELETE",
+    headers,
+    cache: "no-store",
+  });
+  if (!res.ok && res.status !== 404) {
+    throw new Error("Could not remove that address.");
+  }
+}
+
 export function readCheckoutAddress(): AddressDraft | null {
   if (typeof window === "undefined") return null;
   try {

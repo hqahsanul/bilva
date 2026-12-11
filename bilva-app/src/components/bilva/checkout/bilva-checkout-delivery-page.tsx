@@ -26,32 +26,41 @@ import {
   BAG_PATH,
   CHECKOUT_PATH,
   CHECKOUT_REVIEW_PATH,
-  LOGIN_PATH,
 } from "@/lib/bilva-collection-routes";
 import { loginRedirectPath } from "@/lib/bilva-auth-routes";
-import { formatInr, writeCheckoutAddress } from "@/lib/bilva-account-commerce";
+import {
+  deleteAccountAddress,
+  fetchAccountAddresses,
+  formatInr,
+  saveAccountAddresses,
+  type SavedAccountAddress,
+  writeCheckoutAddress,
+} from "@/lib/bilva-account-commerce";
 import { useBilvaBag } from "@/lib/bilva-bag-store";
 import {
   getCustomerSession,
   restoreCustomerSession,
 } from "@/lib/bilva-customer-session";
 import { CHECKOUT_DELIVERY_DATA } from "@/data/bilva/checkout-delivery";
-import {
-  DEMO_UNSERVICEABLE_PIN,
-  USE_CASE_SAVED_ADDRESSES,
-} from "@/data/bilva/use-cases";
+import { DEMO_UNSERVICEABLE_PIN } from "@/data/bilva/use-cases";
 import {
   BilvaChooseAddressList,
   BilvaDeliveryPinError,
 } from "@/components/bilva/use-cases/bilva-use-case-states";
+
+function splitPhone(raw?: string) {
+  const digits = (raw || "").replace(/\D/g, "");
+  if (digits.length > 10) {
+    return { countryCode: `+${digits.slice(0, digits.length - 10)}`, phone: digits.slice(-10) };
+  }
+  return { countryCode: "+91", phone: digits.slice(-10) };
+}
 
 export function BilvaCheckoutDeliveryPage() {
   const {
     steps,
     title,
     subtitle,
-    alreadyAccount,
-    signIn,
     contact,
     delivery,
     indianStates,
@@ -67,7 +76,7 @@ export function BilvaCheckoutDeliveryPage() {
   );
   const bagCount = bag.count;
 
-  // Form State
+  const [signedIn, setSignedIn] = useState(false);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [countryCode, setCountryCode] = useState(contact.defaultCountryCode);
@@ -82,28 +91,75 @@ export function BilvaCheckoutDeliveryPage() {
   const [selectedState, setSelectedState] = useState("");
   const [isStateOpen, setIsStateOpen] = useState(false);
   const [landmark, setLandmark] = useState("");
-  const [saveAddress, setSaveAddress] = useState(false);
+  const [addressLabel, setAddressLabel] = useState("Home");
+  const [saveAddress, setSaveAddress] = useState(true);
   const [billingSame, setBillingSame] = useState(true);
 
   const router = useRouter();
-  const [currentStep, setCurrentStep] = useState(1);
-  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
-    USE_CASE_SAVED_ADDRESSES[0]?.id ?? null,
-  );
+  const [savedAddresses, setSavedAddresses] = useState<SavedAccountAddress[]>([]);
+  const [addressesLoading, setAddressesLoading] = useState(true);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [pinServiceError, setPinServiceError] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const applyAddress = (addr: SavedAccountAddress) => {
+    setSelectedAddressId(addr.id);
+    setFullName(addr.fullName);
+    setAddressLine1(addr.addressLine1);
+    setAddressLine2(addr.addressLine2 || "");
+    setLandmark(addr.landmark || "");
+    setCity(addr.city);
+    setSelectedState(addr.state);
+    setPincode(addr.pin);
+    setAddressLabel(addr.label || "Home");
+    if (addr.email) setEmail(addr.email);
+    if (addr.phone) {
+      const parsed = splitPhone(addr.phone);
+      setCountryCode(parsed.countryCode.startsWith("+") ? parsed.countryCode : `+${parsed.countryCode}`);
+      setPhone(parsed.phone);
+    }
+    setPinServiceError(false);
+    setFormError(null);
+  };
+
+  const clearAddressForm = (keepContact = true) => {
+    setSelectedAddressId(null);
+    setAddressLine1("");
+    setAddressLine2("");
+    setLandmark("");
+    setCity("");
+    setSelectedState("");
+    setPincode("");
+    setAddressLabel("Home");
+    setPinServiceError(false);
+    setFormError(null);
+    if (!keepContact) {
+      setFullName("");
+      setEmail("");
+      setPhone("");
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
-    void restoreCustomerSession().then((session) => {
+    void restoreCustomerSession().then(async (session) => {
       if (cancelled) return;
       if (!session) {
         router.replace(loginRedirectPath(CHECKOUT_PATH));
         return;
       }
+      setSignedIn(true);
       setEmail(session.user.email || "");
       setPhone((session.user.phone || "").replace(/\D/g, "").slice(-10));
       setFullName(session.user.name || "");
+      setAddressesLoading(true);
+      const items = await fetchAccountAddresses();
+      if (cancelled) return;
+      setSavedAddresses(items);
+      setAddressesLoading(false);
+      const preferred = items.find((item) => item.isDefault) || items[0];
+      if (preferred) applyAddress(preferred);
     });
     return () => {
       cancelled = true;
@@ -122,8 +178,31 @@ export function BilvaCheckoutDeliveryPage() {
     return !unserviceable;
   };
 
+  const handleSelectAddress = (id: string) => {
+    const addr = savedAddresses.find((item) => item.id === id);
+    if (addr) applyAddress(addr);
+  };
+
+  const handleRemoveAddress = (id: string) => {
+    void (async () => {
+      try {
+        await deleteAccountAddress(id);
+        const next = savedAddresses.filter((item) => item.id !== id);
+        setSavedAddresses(next);
+        if (selectedAddressId === id) {
+          const preferred = next.find((item) => item.isDefault) || next[0];
+          if (preferred) applyAddress(preferred);
+          else clearAddressForm(true);
+        }
+      } catch (err) {
+        setFormError(err instanceof Error ? err.message : "Could not remove that address.");
+      }
+    })();
+  };
+
   const handleContinue = (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     if (!getCustomerSession()) {
       router.replace(loginRedirectPath(CHECKOUT_PATH));
       return;
@@ -149,17 +228,98 @@ export function BilvaCheckoutDeliveryPage() {
     const lines = [addressLine1, addressLine2, landmark, city, selectedState]
       .map((line) => line.trim())
       .filter(Boolean);
+    const phoneLabel = `${countryCode} ${phoneDigits}`;
     writeCheckoutAddress({
       shippingAddress: lines.join(", "),
       shippingAddressLines: lines,
       pin: pincode,
       fullName: fullName.trim(),
       email: emailTrimmed,
-      phone: `${countryCode} ${phoneDigits}`,
+      phone: phoneLabel,
     });
+
     setFormError(null);
-    setCurrentStep(2);
-    router.push(CHECKOUT_REVIEW_PATH);
+    setSaving(true);
+    void (async () => {
+      try {
+        if (saveAddress || selectedAddressId) {
+          const draft = {
+            id: selectedAddressId || undefined,
+            label: addressLabel.trim() || "Home",
+            fullName: fullName.trim(),
+            addressLine1: addressLine1.trim(),
+            addressLine2: addressLine2.trim(),
+            landmark: landmark.trim(),
+            city: city.trim(),
+            state: selectedState,
+            pin: pincode,
+            phone: phoneLabel,
+            email: emailTrimmed,
+            isDefault:
+              !savedAddresses.length ||
+              Boolean(
+                selectedAddressId &&
+                  savedAddresses.find((a) => a.id === selectedAddressId)?.isDefault,
+              ),
+          };
+          const nextItems = selectedAddressId
+            ? savedAddresses.map((item) =>
+                item.id === selectedAddressId
+                  ? {
+                      id: item.id,
+                      label: draft.label,
+                      fullName: draft.fullName,
+                      addressLine1: draft.addressLine1,
+                      addressLine2: draft.addressLine2,
+                      landmark: draft.landmark,
+                      city: draft.city,
+                      state: draft.state,
+                      pin: draft.pin,
+                      phone: draft.phone,
+                      email: draft.email,
+                      isDefault: draft.isDefault,
+                    }
+                  : {
+                      id: item.id,
+                      label: item.label,
+                      fullName: item.fullName,
+                      addressLine1: item.addressLine1,
+                      addressLine2: item.addressLine2,
+                      landmark: item.landmark,
+                      city: item.city,
+                      state: item.state,
+                      pin: item.pin,
+                      phone: item.phone,
+                      email: item.email,
+                      isDefault: item.isDefault,
+                    },
+              )
+            : [
+                ...savedAddresses.map((item) => ({
+                  id: item.id,
+                  label: item.label,
+                  fullName: item.fullName,
+                  addressLine1: item.addressLine1,
+                  addressLine2: item.addressLine2,
+                  landmark: item.landmark,
+                  city: item.city,
+                  state: item.state,
+                  pin: item.pin,
+                  phone: item.phone,
+                  email: item.email,
+                  isDefault: false,
+                })),
+                { ...draft, isDefault: !savedAddresses.length },
+              ];
+          const saved = await saveAccountAddresses(nextItems);
+          setSavedAddresses(saved);
+        }
+        router.push(CHECKOUT_REVIEW_PATH);
+      } catch (err) {
+        setFormError(err instanceof Error ? err.message : "Could not save this address.");
+        setSaving(false);
+      }
+    })();
   };
 
   return (
@@ -203,16 +363,15 @@ export function BilvaCheckoutDeliveryPage() {
           {/* Right: 3-Step Stepper (Details -> Review -> Payment) */}
           <div className="flex items-center gap-2 sm:gap-3">
             {steps.map((step, idx) => {
+              const currentStep = 1;
               const isCurrent = currentStep === step.number;
               const isPassed = currentStep > step.number;
               const isLast = idx === steps.length - 1;
 
               return (
                 <div key={step.number} className="flex items-center gap-2 sm:gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentStep(step.number)}
-                    className="flex items-center gap-2 cursor-pointer focus:outline-none"
+                  <div
+                    className="flex items-center gap-2"
                   >
                     <span
                       className={`h-6 w-6 rounded-full flex items-center justify-center font-sans text-[12px] font-semibold transition-all ${
@@ -232,7 +391,7 @@ export function BilvaCheckoutDeliveryPage() {
                     >
                       {step.label}
                     </span>
-                  </button>
+                  </div>
 
                   {!isLast && (
                     <span className="h-[1px] w-6 sm:w-10 bg-[#CCD5C5]" aria-hidden />
@@ -261,15 +420,16 @@ export function BilvaCheckoutDeliveryPage() {
             </p>
           </div>
 
-          <div className="font-sans text-[13.5px] text-[#556961]">
-            <span>{alreadyAccount} </span>
-            <Link
-              href={LOGIN_PATH}
-              className="font-medium text-[#12352A] underline underline-offset-2 hover:text-[#1F6B45] cursor-pointer"
-            >
-              {signIn}
-            </Link>
-          </div>
+          {!signedIn ? (
+            <div className="font-sans text-[13.5px] text-[#556961]">
+              <Link
+                href={loginRedirectPath(CHECKOUT_PATH)}
+                className="font-medium text-[#12352A] underline underline-offset-2 hover:text-[#1F6B45] cursor-pointer"
+              >
+                Sign in
+              </Link>
+            </div>
+          ) : null}
         </div>
 
         {/* 2-Column Grid */}
@@ -279,12 +439,12 @@ export function BilvaCheckoutDeliveryPage() {
           {/* =========================================================== */}
           <div className="flex flex-col gap-6">
             <BilvaChooseAddressList
-              addresses={USE_CASE_SAVED_ADDRESSES}
+              addresses={savedAddresses}
               selectedId={selectedAddressId}
-              onSelect={setSelectedAddressId}
-              onAddNew={() => {
-                setSelectedAddressId(null);
-              }}
+              onSelect={handleSelectAddress}
+              onAddNew={() => clearAddressForm(true)}
+              onRemove={handleRemoveAddress}
+              loading={addressesLoading}
             />
             {/* --------------------------------------------------------- */}
             {/* 1. Contact Card                                           */}
@@ -360,8 +520,9 @@ export function BilvaCheckoutDeliveryPage() {
                       type="tel"
                       required
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="98765 43210"
+                      maxLength={10}
+                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                      placeholder="10-digit mobile"
                       className="flex-1 h-full px-3 bg-transparent font-sans text-[13.5px] text-[#1E3B30] placeholder-[#8A978E] outline-none"
                     />
                   </div>
@@ -576,6 +737,25 @@ export function BilvaCheckoutDeliveryPage() {
                   </div>
                 </div>
 
+                {(saveAddress || !selectedAddressId) ? (
+                  <div>
+                    <label className="block font-sans text-[12.5px] font-semibold text-[#1E3B30] mb-1.5">
+                      Address label
+                    </label>
+                    <div className="relative flex items-center h-11 w-full rounded-[8px] bg-[#FAF9F6] border border-[#DAD5C9] focus-within:border-[#13382C] focus-within:ring-1 focus-within:ring-[#13382C] transition-all px-3.5">
+                      <Home size={16} className="text-[#8A978E] shrink-0 mr-2.5" />
+                      <input
+                        type="text"
+                        value={addressLabel}
+                        onChange={(e) => setAddressLabel(e.target.value)}
+                        placeholder="Home, Work, Parents…"
+                        maxLength={40}
+                        className="flex-1 h-full bg-transparent font-sans text-[13.5px] text-[#1E3B30] placeholder-[#8A978E] outline-none"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+
                 {/* Save Address Checkbox */}
                 <label className="pt-2 flex items-center gap-2.5 cursor-pointer">
                   <input
@@ -594,7 +774,9 @@ export function BilvaCheckoutDeliveryPage() {
                     {saveAddress && <Check size={12} strokeWidth={3} />}
                   </div>
                   <span className="font-sans text-[12.5px] text-[#3E4E46]">
-                    {delivery.saveAddressCheckbox}
+                    {selectedAddressId
+                      ? "Update this saved address for next time"
+                      : delivery.saveAddressCheckbox}
                   </span>
                 </label>
 
@@ -642,10 +824,10 @@ export function BilvaCheckoutDeliveryPage() {
 
               <button
                 type="submit"
-                disabled={pinServiceError}
+                disabled={pinServiceError || saving}
                 className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-[8px] bg-[#183B2B] hover:bg-[#122F22] active:scale-[0.99] text-white font-sans text-[14.5px] font-medium transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <span>{continueToReview}</span>
+                <span>{saving ? "Saving…" : continueToReview}</span>
                 <ArrowRight size={15} />
               </button>
             </div>

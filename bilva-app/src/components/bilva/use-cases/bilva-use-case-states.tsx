@@ -139,6 +139,8 @@ type ChooseAddressListProps = {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onAddNew: () => void;
+  onRemove?: (id: string) => void;
+  loading?: boolean;
 };
 
 export function BilvaChooseAddressList({
@@ -146,35 +148,62 @@ export function BilvaChooseAddressList({
   selectedId,
   onSelect,
   onAddNew,
+  onRemove,
+  loading = false,
 }: ChooseAddressListProps) {
   const copy = USE_CASE_CHOOSE_ADDRESS;
   return (
     <div className={`${s["root"]} ${s["card"]}`}>
       <h2 className={s["serifTitle"]}>{copy.title}</h2>
-      <p className={s["body"]}>{copy.subtitle}</p>
-      <ul className={s["addressList"]} role="listbox" aria-label={copy.title}>
-        {addresses.map((addr) => {
-          const selected = selectedId === addr.id;
-          return (
-            <li key={addr.id}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={selected}
-                className={`${s["addressOption"]} ${
-                  selected ? s["addressOptionSelected"] : ""
-                }`}
-                onClick={() => onSelect(addr.id)}
-              >
-                <span className={s["addressLabel"]}>{addr.label}</span>
-                <p className={s["addressLines"]}>
-                  {addr.lines.join(" · ")} · {addr.pin}
-                </p>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <p className={s["body"]}>
+        {addresses.length ? copy.subtitle : copy.emptySubtitle}
+      </p>
+      {loading ? (
+        <p className={s["body"]}>Loading your addresses…</p>
+      ) : addresses.length ? (
+        <ul className={s["addressList"]} role="listbox" aria-label={copy.title}>
+          {addresses.map((addr) => {
+            const selected = selectedId === addr.id;
+            return (
+              <li key={addr.id} className="relative">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  className={`${s["addressOption"]} ${
+                    selected ? s["addressOptionSelected"] : ""
+                  }`}
+                  onClick={() => onSelect(addr.id)}
+                >
+                  <span className={s["addressLabel"]}>
+                    {addr.label}
+                    {addr.isDefault ? " · Default" : ""}
+                  </span>
+                  <p className={s["addressLines"]}>
+                    {(addr.lines.length
+                      ? addr.lines
+                      : [addr.fullName, addr.addressLine1, `${addr.city}, ${addr.state}`]
+                    ).join(" · ")}{" "}
+                    · {addr.pin}
+                  </p>
+                </button>
+                {onRemove ? (
+                  <button
+                    type="button"
+                    className="absolute right-3 top-3 font-sans text-[11.5px] font-semibold text-[#8A4B3B] underline underline-offset-2"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRemove(addr.id);
+                    }}
+                  >
+                    Remove
+                  </button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       <button type="button" className={s["addNewBtn"]} onClick={onAddNew}>
         {copy.addNewLabel}
       </button>

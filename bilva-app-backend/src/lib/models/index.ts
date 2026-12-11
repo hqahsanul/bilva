@@ -18,5 +18,6 @@ export * from "./bilva-settings.model.js";
 export * from "./bilva-idempotency.model.js";
 export * from "./bilva-cart.model.js";
 export * from "./bilva-wishlist.model.js";
+export * from "./bilva-address.model.js";
 export * from "./bilva-outbox.model.js";
 export * from "./bilva-inbox.model.js";

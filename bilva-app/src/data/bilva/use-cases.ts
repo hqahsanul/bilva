@@ -77,6 +77,7 @@ export const USE_CASE_CHOOSE_ADDRESS = {
   title: "Choose delivery address",
   subtitle: "Select a saved address or add a new one below.",
   addNewLabel: "Add new address",
+  emptySubtitle: "No saved addresses yet. Add one below for a faster checkout next time.",
 };
 
 export type SavedAddressOption = {
@@ -84,22 +85,19 @@ export type SavedAddressOption = {
   label: string;
   lines: string[];
   pin: string;
+  fullName: string;
+  addressLine1: string;
+  addressLine2?: string;
+  landmark?: string;
+  city: string;
+  state: string;
+  phone?: string;
+  email?: string;
+  isDefault?: boolean;
 };
 
-export const USE_CASE_SAVED_ADDRESSES: SavedAddressOption[] = [
-  {
-    id: "home",
-    label: "Home",
-    lines: ["Aarav Mehta", "14, Palm Grove Avenue", "Indiranagar, Bengaluru"],
-    pin: "560038",
-  },
-  {
-    id: "work",
-    label: "Work",
-    lines: ["Aarav Mehta", "Bilva Commerce Tower, 3rd Floor", "MG Road, Bengaluru"],
-    pin: "560001",
-  },
-];
+/** @deprecated Demo fixtures — delivery uses /account/addresses. Kept empty for type imports. */
+export const USE_CASE_SAVED_ADDRESSES: SavedAddressOption[] = [];
 
 export const USE_CASE_BAG_ATTENTION = {
   title: "Your bag needs attention",

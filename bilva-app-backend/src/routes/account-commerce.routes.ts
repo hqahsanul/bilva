@@ -8,6 +8,7 @@ import {
   requireAuth,
   requireRole,
   validate,
+  BilvaAddressModel,
   BilvaCartModel,
   BilvaCustomerModel,
   BilvaOrderItemModel,
@@ -354,6 +355,142 @@ accountCommerceRouter.put(
         body: { items: skus.map((sku) => cardFromProduct(products.get(sku)!, 1)) },
       };
     });
+  }),
+);
+
+const addressSchema = z.object({
+  id: z.string().trim().min(1).max(40).optional(),
+  label: z.string().trim().min(1).max(40),
+  fullName: z.string().trim().min(2).max(120),
+  addressLine1: z.string().trim().min(3).max(200),
+  addressLine2: z.string().trim().max(200).optional(),
+  landmark: z.string().trim().max(200).optional(),
+  city: z.string().trim().min(2).max(80),
+  state: z.string().trim().min(2).max(80),
+  pin: z.string().trim().regex(/^\d{6}$/),
+  phone: z.string().trim().max(24).optional(),
+  email: z.string().trim().email().max(160).optional().or(z.literal("")),
+  isDefault: z.boolean().optional(),
+});
+
+function serializeAddress(row: {
+  pub_id: string;
+  label: string;
+  fullName: string;
+  addressLine1: string;
+  addressLine2?: string | null;
+  landmark?: string | null;
+  city: string;
+  state: string;
+  pin: string;
+  phone?: string | null;
+  email?: string | null;
+  isDefault?: boolean | null;
+}) {
+  const lines = [row.fullName, row.addressLine1, row.addressLine2, `${row.city}, ${row.state}`]
+    .map((line) => (line || "").trim())
+    .filter(Boolean);
+  return {
+    id: row.pub_id,
+    label: row.label,
+    fullName: row.fullName,
+    addressLine1: row.addressLine1,
+    addressLine2: row.addressLine2 || "",
+    landmark: row.landmark || "",
+    city: row.city,
+    state: row.state,
+    pin: row.pin,
+    phone: row.phone || "",
+    email: row.email || "",
+    isDefault: Boolean(row.isDefault),
+    lines,
+  };
+}
+
+accountCommerceRouter.get(
+  "/addresses",
+  asyncHandler(async (req, res) => {
+    const customer = await customerForShopper(req.authUserId!);
+    const rows = await BilvaAddressModel.find({ customerId: customer._id })
+      .sort({ isDefault: -1, updatedAt: -1 })
+      .lean();
+    res.json({ items: rows.map(serializeAddress) });
+  }),
+);
+
+accountCommerceRouter.put(
+  "/addresses",
+  validate({ body: z.object({ items: z.array(addressSchema).max(12) }) }),
+  asyncHandler(async (req, res) => {
+    const body = req.body as { items: Array<z.infer<typeof addressSchema>> };
+    await runIdempotent(req, res, "account-addresses", async () => {
+      const customer = await customerForShopper(req.authUserId!);
+      const existing = await BilvaAddressModel.find({ customerId: customer._id }).lean();
+      const keepIds = new Set(
+        body.items.map((item) => item.id).filter((id): id is string => Boolean(id)),
+      );
+      const remove = existing.filter((row) => !keepIds.has(row.pub_id)).map((row) => row._id);
+      if (remove.length) await BilvaAddressModel.deleteMany({ _id: { $in: remove } });
+
+      const saved = [];
+      for (const item of body.items) {
+        const payload = {
+          label: item.label,
+          fullName: item.fullName,
+          addressLine1: item.addressLine1,
+          addressLine2: item.addressLine2 || "",
+          landmark: item.landmark || "",
+          city: item.city,
+          state: item.state,
+          pin: item.pin,
+          phone: item.phone || "",
+          email: item.email || "",
+          isDefault: Boolean(item.isDefault),
+        };
+        if (item.id) {
+          const updated = await BilvaAddressModel.findOneAndUpdate(
+            { customerId: customer._id, pub_id: item.id },
+            { $set: payload },
+            { new: true },
+          ).lean();
+          if (updated) {
+            saved.push(updated);
+            continue;
+          }
+        }
+        const created = await BilvaAddressModel.create({
+          customerId: customer._id,
+          ...payload,
+        });
+        saved.push(created.toObject());
+      }
+
+      if (saved.some((row) => row.isDefault)) {
+        const defaultId = saved.find((row) => row.isDefault)!._id;
+        await BilvaAddressModel.updateMany(
+          { customerId: customer._id, _id: { $ne: defaultId } },
+          { $set: { isDefault: false } },
+        );
+      }
+
+      const rows = await BilvaAddressModel.find({ customerId: customer._id })
+        .sort({ isDefault: -1, updatedAt: -1 })
+        .lean();
+      return { status: 200, body: { items: rows.map(serializeAddress) } };
+    });
+  }),
+);
+
+accountCommerceRouter.delete(
+  "/addresses/:addressId",
+  asyncHandler(async (req, res) => {
+    const customer = await customerForShopper(req.authUserId!);
+    const deleted = await BilvaAddressModel.findOneAndDelete({
+      customerId: customer._id,
+      pub_id: req.params.addressId,
+    }).lean();
+    if (!deleted) throw ApiError.notFound("Address not found.");
+    res.json({ ok: true, id: deleted.pub_id });
   }),
 );
 
