@@ -370,8 +370,9 @@ export function BilvaNavbar({
               <BilvaLogo variant="navbar" />
             </Link>
 
-            {/* Right utilities: Search | Account | Wishlist | Bag */}
-            <div className="relative z-10 ml-auto flex items-center gap-3 sm:gap-4 text-[#0A2D23]">
+            {/* Right utilities: Search | Account | Wishlist | Bag.
+                z-[60] keeps these menus above the flyout dim layer (z-[45]). */}
+            <div className="relative z-[60] ml-auto flex items-center gap-3 sm:gap-4 text-[#0A2D23]">
               {/* Search */}
               <button
                 ref={searchTriggerRef}
