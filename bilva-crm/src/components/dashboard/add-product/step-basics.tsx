@@ -30,7 +30,7 @@ export function basicsFromProduct(p?: WizardProduct | null): BasicsForm {
     metal,
     name: p?.name ?? "",
     sku: p?.sku ?? "",
-    productType: p?.category || p?.productType || "",
+    productType: p?.productType || p?.category || "",
     collection: p?.collection ?? "",
     shortDescription: p?.shortDescription ?? "",
     tags: p?.tags?.length ? [...p.tags] : [],

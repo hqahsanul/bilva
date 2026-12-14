@@ -5,7 +5,9 @@ import { logger } from "../logger/index.js";
 import { BilvaCatalogFilterModel } from "../models/bilva-catalog-filter.model.js";
 import { BilvaLandingSectionModel } from "../models/bilva-landing-section.model.js";
 import { BilvaCategoryModel } from "../models/bilva-category.model.js";
+import { BilvaMetalRateModel } from "../models/bilva-metal-rate.model.js";
 import { BilvaProductModel } from "../models/bilva-product.model.js";
+import { computeProductPricing } from "./product-pricing.js";
 import { FileModel } from "../models/file.model.js";
 import { buildPublicUrl, putObject } from "../storage/s3.js";
 import { CATALOG_FILTER_DEFAULTS } from "./catalog-filter-defaults.js";
@@ -173,23 +175,96 @@ function boxCentimetres(box: string) {
   };
 }
 
-/** Fill CRM fields the marketing seed does not spell out, without touching stock. */
-function crmCatalogFields(product: (typeof LANDING_STOREFRONT_PRODUCTS)[number], categoryId?: string) {
-  const gstPercent = 3;
+/** Same parent → subcategory tree the add-product form reads. */
+const WIZARD_CATEGORIES = [
+  { parent: "Coins", children: ["Gold coin", "Silver coin"] },
+  { parent: "Bars", children: ["Gold bar", "Silver bar"] },
+  { parent: "Spiritual", children: ["Rudraksha"] },
+  { parent: "Gemstones", children: ["Gemstone"] },
+  { parent: "Gifting", children: ["Gift set"] },
+  { parent: "Corporate", children: ["Corporate gift set"] },
+] as const;
+
+function designFor(name: string) {
+  const label = name.toLowerCase();
+  if (label.includes("ganesha")) return "Ganesha";
+  if (label.includes("lakshmi") || label.includes("lotus") || label.includes("leaf")) return "Lakshmi";
+  if (label.includes("ashoka")) return "Ashoka";
+  return "Custom";
+}
+
+function storefrontPhoto(url: string) {
+  if (!url.startsWith("/images/")) return url;
+  const origin = (process.env["STOREFRONT_PUBLIC_URL"] || "http://72.60.200.42:8000").replace(/\/$/, "");
+  return `${origin}${url}`;
+}
+
+async function ensureWizardCategories() {
+  const ids = new Map<string, string>();
+  let sortOrder = 1;
+  for (const group of WIZARD_CATEGORIES) {
+    const parentSlug = group.parent.toLowerCase().replace(/\s+/g, "-");
+    const parent = await BilvaCategoryModel.findOneAndUpdate(
+      { name: group.parent },
+      {
+        $set: { enabled: true, parentId: null },
+        $setOnInsert: { name: group.parent, slug: parentSlug, sortOrder: sortOrder++ },
+      },
+      { upsert: true, new: true },
+    );
+    ids.set(group.parent, parent.pub_id);
+    for (const child of group.children) {
+      const slug = child.toLowerCase().replace(/\s+/g, "-");
+      const row = await BilvaCategoryModel.findOneAndUpdate(
+        { name: child },
+        {
+          $set: { enabled: true, parentId: parent.pub_id },
+          $setOnInsert: { name: child, slug, sortOrder: sortOrder++ },
+        },
+        { upsert: true, new: true },
+      );
+      ids.set(child, row.pub_id);
+    }
+  }
+  return ids;
+}
+
+type StoredRate = { metal: string; purity: string; ratePerGram: number };
+
+/** Fill the same fields the add-product wizard writes, without touching stock. */
+function crmCatalogFields(
+  product: (typeof LANDING_STOREFRONT_PRODUCTS)[number],
+  categoryId: string | undefined,
+  rates: StoredRate[],
+) {
+  const productType = product.productType;
   const metal = "metal" in product ? product.metal : undefined;
+  const purity = "purity" in product ? product.purity : undefined;
   const weight = "metalWeightG" in product ? product.metalWeightG : undefined;
-  const live =
-    product.priceType === "Live-rate" &&
-    (metal === "Gold" || metal === "Silver") &&
-    typeof weight === "number" &&
-    weight > 0 &&
-    product.price > 0;
-  const metalRatePerGram = live
-    ? Math.round((product.price / (weight * (1 + gstPercent / 100))) * 100) / 100
+  const bullion = metal === "Gold" || metal === "Silver";
+  const rate = bullion
+    ? rates.find((row) => row.metal === metal && row.purity === purity && row.ratePerGram > 0)
     : undefined;
+  const gstPercent = 3;
+  const pricing =
+    rate && typeof weight === "number" && weight > 0
+      ? computeProductPricing({
+          metalWeightG: weight,
+          metalRatePerGram: rate.ratePerGram,
+          gstPercent,
+          insuranceCoveredByBilva: true,
+        })
+      : null;
+  const bar = /bar/i.test(productType);
   return {
     ...product,
+    category: productType,
+    productType,
     categoryId,
+    finish: bar ? "Brilliant uncirculated" : "Proof-like",
+    design: designFor(product.name),
+    shape: bar ? "Rectangle" : "Round",
+    hallmarkRef: bullion ? `BLV-${product.sku}` : "",
     gstPercent,
     wizardStep: 4,
     visibleInSearch: true,
@@ -197,44 +272,48 @@ function crmCatalogFields(product: (typeof LANDING_STOREFRONT_PRODUCTS)[number],
     showCertificateOnPage: true,
     lowStockAt: 5,
     insuranceCoveredByBilva: true,
-    shortDescription: "shortDescription" in product && product.shortDescription
-      ? product.shortDescription
-      : product.detailLine,
+    saleEnabled: false,
+    saleMode: "schedule" as const,
+    discountPercent: 0,
+    convenienceFee: 0,
+    packagingFee: 0,
+    insuranceCost: 0,
+    shippingFee: 0,
+    shortDescription:
+      "shortDescription" in product && product.shortDescription
+        ? product.shortDescription
+        : product.detailLine,
     ...boxCentimetres(product.box),
-    ...(metalRatePerGram != null ? { metalRatePerGram } : {}),
-    documents: [
-      {
-        name: metal ? "Purity certificate" : "Product certificate",
-        status: "Ready" as const,
-      },
-    ],
+    photos: product.photos.map((photo) => ({ ...photo, url: storefrontPhoto(photo.url) })),
+    documents: [],
+    ...(pricing
+      ? {
+          metalRatePerGram: rate!.ratePerGram,
+          priceType: "Live-rate" as const,
+          price: pricing.sellingPrice,
+        }
+      : {}),
   };
 }
 
 /** Upsert marketing products so home shelves resolve from /catalog/products. */
 export async function ensureLandingStorefrontProducts() {
   let created = 0;
-  const ids = new Map<string, string>();
-  for (const name of new Set(LANDING_STOREFRONT_PRODUCTS.map((p) => p.category))) {
-    const slug = name.toLowerCase();
-    const category = await BilvaCategoryModel.findOneAndUpdate(
-      { $or: [{ name }, { slug }] },
-      { $setOnInsert: { name, slug, sortOrder: ids.size + 1 } },
-      { upsert: true, new: true, timestamps: false },
+  const ids = await ensureWizardCategories();
+  const rateSeeds = [
+    { metal: "Gold" as const, purity: "24K (999)", ratePerGram: 12450 },
+    { metal: "Silver" as const, purity: "999", ratePerGram: 145 },
+  ];
+  for (const rate of rateSeeds) {
+    await BilvaMetalRateModel.updateOne(
+      { metal: rate.metal, purity: rate.purity },
+      { $setOnInsert: { ...rate, currency: "INR", updatedBy: "seed" } },
+      { upsert: true },
     );
-    // Older demo databases predate category visibility and stable product references.
-    await BilvaCategoryModel.updateOne(
-      { pub_id: category.pub_id, enabled: { $exists: false } },
-      { $set: { enabled: true } },
-    );
-    await BilvaProductModel.updateMany(
-      { category: category.name, categoryId: null },
-      { $set: { categoryId: category.pub_id } },
-    );
-    ids.set(name, category.pub_id);
   }
+  const rates = await BilvaMetalRateModel.find({}).lean<StoredRate[]>();
   for (const product of LANDING_STOREFRONT_PRODUCTS) {
-    const { stock, ...fields } = crmCatalogFields(product, ids.get(product.category));
+    const { stock, ...fields } = crmCatalogFields(product, ids.get(product.productType), rates);
     const result = await BilvaProductModel.updateOne(
       { sku: product.sku },
       { $setOnInsert: { stock }, $set: fields },
@@ -243,6 +322,7 @@ export async function ensureLandingStorefrontProducts() {
     created += result.upsertedCount;
   }
   await fillEmptyHomeShelfSkus();
+  await importLandingMedia();
   if (created) {
     logger.info("content bootstrap: storefront products inserted", { created });
   }
