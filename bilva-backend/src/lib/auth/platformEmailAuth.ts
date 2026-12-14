@@ -21,6 +21,15 @@ function generateCode(): string {
   return String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
 }
 
+/** Fixed code for customer and admin sign-in while real delivery is off. */
+function staticSignInCode(purpose: PlatformEmailPurpose): string | undefined {
+  if (purpose !== "admin_login" && purpose !== "shopper_login") return undefined;
+  if (env.OTP_DELIVERY_URL) return undefined;
+  if (env.CUSTOMER_STATIC_OTP) return env.CUSTOMER_STATIC_OTP;
+  if (!env.SEND_OTP_EMAIL) return "000000";
+  return undefined;
+}
+
 async function sendCodeEmail(opts: {
   email: string;
   purpose: PlatformEmailPurpose;
@@ -61,7 +70,7 @@ async function sendCodeEmail(opts: {
 }
 
 async function upsertCode(email: string, purpose: PlatformEmailPurpose) {
-  const code = generateCode();
+  const code = staticSignInCode(purpose) ?? generateCode();
   const expiresAt = new Date(Date.now() + CODE_TTL_MS);
   await EmailVerificationModel.findOneAndUpdate(
     { email, purpose },
@@ -72,13 +81,8 @@ async function upsertCode(email: string, purpose: PlatformEmailPurpose) {
 }
 
 export async function consumeCode(email: string, purpose: PlatformEmailPurpose, code: string) {
-  const staticSignIn =
-    (purpose === "admin_login" || purpose === "shopper_login") &&
-    !env.SEND_OTP_EMAIL &&
-    !env.OTP_DELIVERY_URL &&
-    Boolean(env.CUSTOMER_STATIC_OTP) &&
-    code.trim() === env.CUSTOMER_STATIC_OTP;
-  if (staticSignIn) return;
+  const fixed = staticSignInCode(purpose);
+  if (fixed && code.trim() === fixed) return;
 
   const match = { email, purpose, expiresAt: { $gt: new Date() }, attempts: { $lt: MAX_ATTEMPTS } };
   const claimed = await EmailVerificationModel.findOneAndDelete({ ...match, codeHash: hashCode(code.trim()) });
