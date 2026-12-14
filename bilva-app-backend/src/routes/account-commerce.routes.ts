@@ -1,6 +1,22 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { Types } from "mongoose";
+import mongoose from "mongoose";
+import { requestIdentity } from "../lib/commerce/idempotent.js";
+import {
+  customerForShopper,
+  availableFilter,
+  actionSchema,
+  changeOrder,
+  createPurchase,
+  linesSchema,
+  checkoutSchema,
+  pricedLines,
+  receipt,
+  skuSchema,
+} from "../lib/commerce/orders.js";
+import { loadStoredRates } from "../lib/crm/sync-metal-rates.js";
+import { quoteProduct } from "../lib/crm/product-pricing.js";
+import { env } from "../lib/config/env.js";
 import {
   ApiError,
   asyncHandler,
@@ -28,7 +44,7 @@ export const accountCommerceRouter = Router();
 const shopperLimit = rateLimit({
   bucket: "account-commerce",
   windowSeconds: 60,
-  max: 30,
+  max: 90,
   keyResolver: (req) => req.user?.sub ?? req.ip ?? "anon",
 });
 
@@ -39,18 +55,14 @@ accountCommerceRouter.use((_req, res, next) => {
 });
 
 const lineSchema = z.object({
-  sku: z.string().trim().min(1).max(40),
+  sku: skuSchema,
   qty: z.number().int().min(1).max(20),
   /** Price the shopper saw when the piece was added. Used only to detect a rate move. */
   shownUnitPrice: z.number().min(0).optional(),
 });
 
 function formatInr(value: number) {
-  return `₹${Math.round(value).toLocaleString("en-IN")}`;
-}
-
-function isDuplicateKey(err: unknown) {
-  return typeof err === "object" && err !== null && "code" in err && (err as { code?: number }).code === 11000;
+  return `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 
 /** Collapse repeated SKUs so a bag or wishlist cannot store the same piece twice. */
@@ -58,7 +70,9 @@ function mergeLines(lines: Array<{ sku: string; qty: number }>) {
   const bySku = new Map<string, number>();
   for (const line of lines) {
     const sku = line.sku.trim();
-    bySku.set(sku, Math.min(20, (bySku.get(sku) ?? 0) + line.qty));
+    const count = (bySku.get(sku) ?? 0) + line.qty;
+    if (count > 20) throw ApiError.badRequest("Maximum 20 pieces per SKU");
+    bySku.set(sku, count);
   }
   return [...bySku.entries()].map(([sku, qty]) => ({ sku, qty }));
 }
@@ -66,14 +80,17 @@ function mergeLines(lines: Array<{ sku: string; qty: number }>) {
 async function publishedBySku(skus: string[]) {
   const found = await BilvaProductModel.find({
     sku: { $in: skus },
-    status: "Published",
+    ...(await availableFilter()),
   }).lean();
-  const bySku = new Map(found.map((product) => [product.sku, product]));
-  const missing = skus.filter((sku) => !bySku.has(sku));
+  const rates = await loadStoredRates();
+  const products = new Map(
+    found.map((product) => [product.sku, { ...product, price: quoteProduct(product, rates)?.price ?? 0 }]),
+  );
+  const missing = skus.filter((sku) => !products.has(sku));
   if (missing.length) {
     throw ApiError.badRequest("One or more pieces are not available", { skus: missing });
   }
-  return bySku;
+  return products;
 }
 
 function cardFromProduct(
@@ -95,13 +112,14 @@ function cardFromProduct(
   },
   qty: number,
 ) {
-  const photos = [...(product.photos ?? [])].sort(
-    (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
-  );
+  const photos = [...(product.photos ?? [])].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   const cover = photos.find((photo) => photo.isCover) ?? photos[0];
-  const subtitle = [product.metalLine, product.purity, product.metalWeightG != null ? `${product.metalWeightG} g` : null]
-    .filter(Boolean)
-    .join(" · ") || product.detailLine || "";
+  const subtitle =
+    [product.metalLine, product.purity, product.metalWeightG != null ? `${product.metalWeightG} g` : null]
+      .filter(Boolean)
+      .join(" · ") ||
+    product.detailLine ||
+    "";
   const href = productHref({
     sku: product.sku,
     productType: product.productType,
@@ -128,133 +146,6 @@ function cardFromProduct(
   };
 }
 
-/**
- * One CRM customer per shopper. Phone wins, then email, then a stable shopper key.
- * A parallel sign-in that hits the unique email index re-reads instead of inserting a second row.
- */
-async function customerForShopper(userId: Types.ObjectId) {
-  const user = await UserModel.findById(userId).lean<{
-    pub_id: string;
-    name: string;
-    phone?: string | null;
-    email: string;
-  } | null>();
-  if (!user) throw ApiError.unauthorized();
-
-  const phone = user.phone?.trim() || "";
-  const email =
-    user.email.includes("@local.bilva") || user.email.includes("@local.bilwa")
-      ? ""
-      : user.email.trim().toLowerCase();
-  const stablePhone = phone || `shopper:${user.pub_id}`;
-
-  const existing = await BilvaCustomerModel.findOne(
-    phone ? { phone } : email ? { $or: [{ email }, { phone: stablePhone }] } : { phone: stablePhone },
-  );
-  if (existing) return existing;
-
-  try {
-    const created = await BilvaCustomerModel.findOneAndUpdate(
-      { phone: stablePhone },
-      {
-        $setOnInsert: {
-          name: user.name || "Bilva customer",
-          phone: stablePhone,
-          verified: true,
-          ...(email ? { email } : {}),
-        },
-      },
-      { upsert: true, new: true },
-    );
-    if (!created) throw ApiError.conflict("Could not open the customer record");
-    return created;
-  } catch (err) {
-    if (!isDuplicateKey(err)) throw err;
-    const raced = await BilvaCustomerModel.findOne(
-      email ? { $or: [{ phone: stablePhone }, { email }] } : { phone: stablePhone },
-    );
-    if (!raced) throw err;
-    return raced;
-  }
-}
-
-async function nextOrderId() {
-  const latest = await BilvaOrderModel.findOne({})
-    .sort({ orderId: -1 })
-    .select("orderId")
-    .lean<{ orderId: string } | null>();
-  let next = 102436;
-  if (latest?.orderId) {
-    const match = /^BLW(\d+)$/i.exec(latest.orderId);
-    if (match) next = Math.max(next, Number(match[1]) + 1);
-  }
-  return `BLW${String(next).padStart(6, "0")}`;
-}
-
-type PricedProduct = {
-  sku: string;
-  name: string;
-  metal?: string | null;
-  purity?: string | null;
-  metalWeightG?: number | null;
-  price: number;
-  priceType?: string | null;
-  detailLine?: string | null;
-  metalLine?: string | null;
-  photos?: Array<{ url: string; isCover?: boolean | null; sortOrder?: number | null }>;
-  productType?: string | null;
-  collectionName?: string | null;
-};
-
-function matchingRate(
-  product: PricedProduct,
-  rates: Array<{ metal: string; purity: string; ratePerGram: number }>,
-) {
-  const metal = (product.metal || "").toLowerCase();
-  if (metal !== "gold" && metal !== "silver") return null;
-  if (product.metalWeightG == null || product.metalWeightG <= 0) return null;
-  const purity = (product.purity || "").toLowerCase();
-  const hint = metal === "silver" ? "999" : purity.includes("22") ? "22" : "24";
-  return (
-    rates.find(
-      (rate) => rate.metal.toLowerCase() === metal && rate.purity.toLowerCase().includes(hint),
-    ) ?? null
-  );
-}
-
-/** Gold and silver lines use the rate stored now. A shown price is only for the change note. */
-function priceAtCurrentRate(
-  product: PricedProduct,
-  qty: number,
-  shownUnitPrice: number | undefined,
-  rates: Array<{ metal: string; purity: string; ratePerGram: number }>,
-) {
-  const rate = matchingRate(product, rates);
-  const card = cardFromProduct(product, qty);
-  if (!rate) {
-    return {
-      ...card,
-      ratePerGram: null as number | null,
-      purityLabel: "",
-      changed: false,
-      shownUnitPrice,
-    };
-  }
-  const unitPrice = Math.round(rate.ratePerGram * (product.metalWeightG as number));
-  const changed = shownUnitPrice != null && Math.abs(shownUnitPrice - unitPrice) >= 1;
-  return {
-    ...card,
-    unitPrice,
-    lineTotal: unitPrice * qty,
-    price: formatInr(unitPrice),
-    lineTotalLabel: formatInr(unitPrice * qty),
-    ratePerGram: rate.ratePerGram,
-    purityLabel: rate.purity,
-    changed,
-    shownUnitPrice,
-  };
-}
-
 accountCommerceRouter.get(
   "/bag",
   asyncHandler(async (req, res) => {
@@ -267,9 +158,12 @@ accountCommerceRouter.get(
     }
     const found = await BilvaProductModel.find({
       sku: { $in: lines.map((line) => line.sku) },
-      status: "Published",
+      ...(await availableFilter()),
     }).lean();
-    const products = new Map(found.map((product) => [product.sku, product]));
+    const rates = await loadStoredRates();
+    const products = new Map(
+      found.map((product) => [product.sku, { ...product, price: quoteProduct(product, rates)?.price ?? 0 }]),
+    );
     const items = lines
       .filter((line) => products.has(line.sku))
       .map((line) => cardFromProduct(products.get(line.sku)!, line.qty));
@@ -285,15 +179,17 @@ accountCommerceRouter.put(
     await runIdempotent(req, res, "account-bag", async () => {
       const customer = await customerForShopper(req.authUserId!);
       const merged = mergeLines(body.items);
-      if (merged.length) await publishedBySku(merged.map((line) => line.sku));
+      const products = merged.length ? await publishedBySku(merged.map((line) => line.sku)) : new Map();
+      for (const line of merged) {
+        const product = products.get(line.sku);
+        if (product?.inStock === false || product?.stock < line.qty)
+          throw ApiError.conflict("Unavailable quantity for " + line.sku);
+      }
       await BilvaCartModel.findOneAndUpdate(
         { customerId: customer._id },
         { $set: { items: merged } },
         { upsert: true, new: true },
       );
-      const products = merged.length
-        ? await publishedBySku(merged.map((line) => line.sku))
-        : new Map();
       return {
         status: 200,
         body: {
@@ -315,13 +211,14 @@ accountCommerceRouter.get(
     }
     const products = await BilvaProductModel.find({
       sku: { $in: saved.map((row) => row.sku) },
-      status: "Published",
+      ...(await availableFilter()),
     }).lean();
-    const bySku = new Map(products.map((product) => [product.sku, product]));
+    const rates = await loadStoredRates();
+    const bySku = new Map(
+      products.map((product) => [product.sku, { ...product, price: quoteProduct(product, rates)?.price ?? 0 }]),
+    );
     res.json({
-      items: saved
-        .filter((row) => bySku.has(row.sku))
-        .map((row) => cardFromProduct(bySku.get(row.sku)!, 1)),
+      items: saved.filter((row) => bySku.has(row.sku)).map((row) => cardFromProduct(bySku.get(row.sku)!, 1)),
     });
   }),
 );
@@ -334,6 +231,7 @@ accountCommerceRouter.put(
     await runIdempotent(req, res, "account-wishlist", async () => {
       const customer = await customerForShopper(req.authUserId!);
       if (skus.length) await publishedBySku(skus);
+      await BilvaCustomerModel.updateOne({ _id: customer._id }, { $inc: { __v: 1 } });
       const existing = await BilvaWishlistModel.find({ customerId: customer._id }).lean();
       const keep = new Set(skus);
       const remove = existing.filter((row) => !keep.has(row.sku)).map((row) => row._id);
@@ -367,7 +265,10 @@ const addressSchema = z.object({
   landmark: z.string().trim().max(200).optional(),
   city: z.string().trim().min(2).max(80),
   state: z.string().trim().min(2).max(80),
-  pin: z.string().trim().regex(/^\d{6}$/),
+  pin: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/),
   phone: z.string().trim().max(24).optional(),
   email: z.string().trim().email().max(160).optional().or(z.literal("")),
   isDefault: z.boolean().optional(),
@@ -425,13 +326,7 @@ accountCommerceRouter.put(
     const body = req.body as { items: Array<z.infer<typeof addressSchema>> };
     await runIdempotent(req, res, "account-addresses", async () => {
       const customer = await customerForShopper(req.authUserId!);
-      const existing = await BilvaAddressModel.find({ customerId: customer._id }).lean();
-      const keepIds = new Set(
-        body.items.map((item) => item.id).filter((id): id is string => Boolean(id)),
-      );
-      const remove = existing.filter((row) => !keepIds.has(row.pub_id)).map((row) => row._id);
-      if (remove.length) await BilvaAddressModel.deleteMany({ _id: { $in: remove } });
-
+      await BilvaCustomerModel.updateOne({ _id: customer._id }, { $inc: { addressVersion: 1 } });
       const saved = [];
       for (const item of body.items) {
         const payload = {
@@ -445,7 +340,7 @@ accountCommerceRouter.put(
           pin: item.pin,
           phone: item.phone || "",
           email: item.email || "",
-          isDefault: Boolean(item.isDefault),
+          ...(item.isDefault ? { isDefault: true } : {}),
         };
         if (item.id) {
           const updated = await BilvaAddressModel.findOneAndUpdate(
@@ -453,6 +348,7 @@ accountCommerceRouter.put(
             { $set: payload },
             { new: true },
           ).lean();
+          if (!updated) throw ApiError.conflict("Address changed. Reload your addresses.");
           if (updated) {
             saved.push(updated);
             continue;
@@ -465,8 +361,16 @@ accountCommerceRouter.put(
         saved.push(created.toObject());
       }
 
-      if (saved.some((row) => row.isDefault)) {
-        const defaultId = saved.find((row) => row.isDefault)!._id;
+      const count = await BilvaAddressModel.countDocuments({ customerId: customer._id });
+      if (count > 12) throw ApiError.badRequest("Maximum 12 saved addresses.");
+      const requested = body.items.findIndex((i) => i.isDefault);
+      const preferred =
+        requested >= 0
+          ? saved[requested]
+          : ((await BilvaAddressModel.findOne({ customerId: customer._id, isDefault: true })) ?? saved[0]);
+      if (preferred) {
+        const defaultId = preferred._id;
+        await BilvaAddressModel.updateOne({ _id: defaultId }, { $set: { isDefault: true } });
         await BilvaAddressModel.updateMany(
           { customerId: customer._id, _id: { $ne: defaultId } },
           { $set: { isDefault: false } },
@@ -485,160 +389,71 @@ accountCommerceRouter.delete(
   "/addresses/:addressId",
   asyncHandler(async (req, res) => {
     const customer = await customerForShopper(req.authUserId!);
-    const deleted = await BilvaAddressModel.findOneAndDelete({
-      customerId: customer._id,
-      pub_id: req.params.addressId,
-    }).lean();
-    if (!deleted) throw ApiError.notFound("Address not found.");
+    const deleted = await mongoose.connection.transaction(async () => {
+      await BilvaCustomerModel.updateOne({ _id: customer._id }, { $inc: { addressVersion: 1 } });
+      const removed = await BilvaAddressModel.findOneAndDelete({
+        customerId: customer._id,
+        pub_id: req.params.addressId,
+      }).lean();
+      if (!removed) throw ApiError.notFound("Address not found.");
+      if (removed.isDefault)
+        await BilvaAddressModel.findOneAndUpdate(
+          { customerId: customer._id },
+          { $set: { isDefault: true } },
+          { sort: { updatedAt: -1 } },
+        );
+      return removed;
+    });
     res.json({ ok: true, id: deleted.pub_id });
   }),
 );
 
 accountCommerceRouter.post(
-  "/orders",
-  validate({
-    body: z.object({
-      items: z.array(lineSchema).min(1).max(30),
-      shippingAddress: z.string().trim().min(5).max(500),
-      shippingAddressLines: z.array(z.string().trim().max(200)).max(8).optional(),
-      pin: z.string().trim().regex(/^\d{6}$/),
-      customerNote: z.string().trim().max(300).optional(),
-    }),
-  }),
+  "/quote",
+  validate({ body: z.object({ items: linesSchema }) }),
   asyncHandler(async (req, res) => {
-    const body = req.body as {
-      items: Array<{ sku: string; qty: number; shownUnitPrice?: number }>;
-      shippingAddress: string;
-      shippingAddressLines?: string[];
-      pin: string;
-      customerNote?: string;
-    };
-    await runIdempotent(req, res, "account-order", async () => {
-      const customer = await customerForShopper(req.authUserId!);
-      const merged = mergeLines(body.items);
-      const shownBySku = new Map(
-        body.items.filter((line) => line.shownUnitPrice != null).map((line) => [line.sku.trim(), line.shownUnitPrice as number]),
-      );
-      const products = await publishedBySku(merged.map((line) => line.sku));
-      // Refresh from the third-party (or dummy) feed before locking the order price.
-      const rates = await ratesForOrderPricing();
-      const priced = merged.map((line) =>
-        priceAtCurrentRate(products.get(line.sku)!, line.qty, shownBySku.get(line.sku), rates),
-      );
-      const missingRate = priced.find((line) => {
-        const product = products.get(line.sku)!;
-        const metal = (product.metal || "").toLowerCase();
-        return (metal === "gold" || metal === "silver") && line.ratePerGram == null;
-      });
-      if (missingRate) {
-        throw ApiError.businessRule("The current metal rate is unavailable, so this order cannot be placed.");
-      }
-      const totalAmount = priced.reduce((sum, line) => sum + line.lineTotal, 0);
-      const changes = priced.filter((line) => line.changed);
-      const rateNotice = changes.length
-        ? changes
-            .map((line) => {
-              const from = formatInr(line.shownUnitPrice ?? 0);
-              const to = formatInr(line.unitPrice);
-              const rate = line.ratePerGram != null ? ` (${formatInr(line.ratePerGram)}/g)` : "";
-              return `${line.title} moved from ${from} to ${to}${rate}. Placed at the updated rate.`;
-            })
-            .join(" ")
-        : "";
-      const metalLock = {
-        pricedAt: new Date().toISOString(),
-        lines: priced.map((line) => ({
-          sku: line.sku,
-          ratePerGram: line.ratePerGram,
-          purity: line.purityLabel,
-          unitPrice: line.unitPrice,
-          shownUnitPrice: line.shownUnitPrice ?? null,
-          changed: line.changed,
-        })),
-        notice: rateNotice || null,
-      };
-
-      let order: { _id: Types.ObjectId; orderId: string; paymentStatus: string; fulfilmentStatus: string } | null =
-        null;
-      for (let attempt = 0; attempt < 5; attempt += 1) {
-        const orderId = await nextOrderId();
-        try {
-          const created = await BilvaOrderModel.create({
-            orderId,
-            customerId: customer._id,
-            channel: "Website",
-            paymentStatus: "Pending",
-            fulfilmentStatus: "New",
-            totalAmount,
-            packaging: 0,
-            insurance: 0,
-            shippingAddress: body.shippingAddress,
-            shippingAddressLines: body.shippingAddressLines ?? [],
-            pin: body.pin,
-            customerNote: [rateNotice, body.customerNote ?? ""].filter(Boolean).join(" ").slice(0, 800),
-            metalLock,
-          });
-          order = created;
-          break;
-        } catch (err) {
-          if (!isDuplicateKey(err) || attempt === 4) throw err;
-        }
-      }
-      if (!order) throw ApiError.conflict("Could not allocate an order number");
-
-      try {
-        await BilvaOrderItemModel.insertMany(
-          priced.map((line) => ({
-            orderId: order!._id,
-            sku: line.sku,
-            name: line.title,
-            subtitle: line.subtitle,
-            purity: line.purity,
-            weight: line.weight,
-            qty: line.qty,
-            unitPrice: line.unitPrice,
-            lineTotal: line.lineTotal,
-          })),
-        );
-      } catch (err) {
-        await BilvaOrderModel.deleteOne({ _id: order._id });
-        throw err;
-      }
-
-      await BilvaCartModel.updateOne({ customerId: customer._id }, { $set: { items: [] } });
-      await enqueueOutbox({
-        eventId: `order:${order.orderId}`,
-        kind: "order",
-        aggregateId: order.orderId,
-        payload: {
-          orderId: order.orderId,
-          totalAmount,
-          paymentStatus: order.paymentStatus,
-          fulfilmentStatus: order.fulfilmentStatus,
-          lines: priced.map((line) => ({ sku: line.sku, qty: line.qty, lineTotal: line.lineTotal })),
-        },
-      }).catch((err) => {
-        // The order is already stored. The dispatcher backfill enqueues it again.
-        logger.warn("order outbox enqueue failed", { orderId: order.orderId, err: (err as Error).message });
-      });
-      return {
-        status: 201,
-        body: {
-          orderId: order.orderId,
-          paymentStatus: order.paymentStatus,
-          fulfilmentStatus: order.fulfilmentStatus,
-          totalLabel: formatInr(totalAmount),
-          rateUpdated: changes.length > 0,
-          rateNotice: rateNotice || null,
-          items: priced.map((line) => ({
-            sku: line.sku,
-            name: line.title,
-            subtitle: line.subtitle,
-            qty: line.qty,
-            lineTotalLabel: line.lineTotalLabel,
-          })),
-        },
-      };
+    const result = await pricedLines(req.body.items, await ratesForOrderPricing());
+    res.json({
+      ...result,
+      paymentMode: env.PAYMENT_PROVIDER,
+      rateSource: env.METAL_RATE_PROVIDER_URL ? "provider" : "dummy",
     });
+  }),
+);
+
+accountCommerceRouter.post(
+  "/orders",
+  validate({ body: checkoutSchema }),
+  asyncHandler(async (req, res) => {
+    const scope = "account-order";
+    const identity = requestIdentity(req, scope);
+    const rates = await ratesForOrderPricing();
+    await runIdempotent(req, res, scope, async () => {
+      const order = await createPurchase(req.body, rates, identity, req.authUserId);
+      return { status: 201, body: await receipt(order) };
+    });
+  }),
+);
+accountCommerceRouter.get(
+  "/orders/:id",
+  asyncHandler(async (req, res) => {
+    const customer = await customerForShopper(req.authUserId!);
+    const order = await BilvaOrderModel.findOne({ orderId: req.params.id, customerId: customer._id });
+    if (!order) throw ApiError.notFound("Order not found");
+    res.json(await receipt(order));
+  }),
+);
+accountCommerceRouter.post(
+  "/orders/:id/actions",
+  validate({ body: actionSchema }),
+  asyncHandler(async (req, res) => {
+    const customer = await customerForShopper(req.authUserId!);
+    const result = await mongoose.connection.transaction(async () => {
+      const order = await BilvaOrderModel.findOne({ orderId: req.params.id, customerId: customer._id });
+      if (!order) throw ApiError.notFound("Order not found");
+      await changeOrder(order, req.body, false, req.user!.sub);
+      return receipt(order);
+    });
+    res.json(result);
   }),
 );

@@ -95,8 +95,8 @@ export function OrdersPage() {
         q: debouncedQuery || undefined,
         fulfilment: orderStatus !== "all" ? orderStatus : undefined,
         payment: paymentStatus !== "all" ? paymentStatus : undefined,
-        category: moreFilters.categories[0],
-        channel: moreFilters.channels[0],
+        category: moreFilters.categories.join(",") || undefined,
+        channel: moreFilters.channels.join(",") || undefined,
         from: dateRange?.from ? format(dateRange.from, "yyyy-MM-dd") : undefined,
         to: dateRange?.to
           ? format(dateRange.to, "yyyy-MM-dd")
@@ -169,7 +169,7 @@ export function OrdersPage() {
       setSelected([]);
       toast.success(
         `${eligibleIds.length} ${eligibleIds.length === 1 ? "order" : "orders"} marked ready to pack${
-          notifyCustomers ? " · customers notified" : ""
+          notifyCustomers ? " · account updates requested" : ""
         }`,
       );
       await fetchOrders();
@@ -236,7 +236,9 @@ export function OrdersPage() {
             >
               <Icon className="h-[30px] w-[30px] shrink-0" strokeWidth={1.7} />
               <div>
-                <small className="block text-[15px] font-semibold text-[#2b332f]">{stat.label}</small>
+                <small className="block text-[15px] font-semibold text-[#2b332f]">
+                  {stat.label}
+                </small>
                 <b className="mt-0.5 block text-[32px] font-extrabold leading-[1.1] text-[#1b2320]">
                   {stat.value}
                 </b>
@@ -343,9 +345,7 @@ export function OrdersPage() {
           <Button
             type="button"
             variant="outline"
-            onClick={() =>
-              toast.success(`Demo: this would export ${selected.length} selected orders`)
-            }
+            onClick={() => void exportOrders(selected).catch(() => toast.error("Export failed"))}
             className="h-[34px] gap-2.5 rounded-md border-[#b9c2bd] bg-[#f1f3f2] px-4 text-[13px] font-medium text-[#0d1a12]"
           >
             <Download className="h-[18px] w-[18px]" strokeWidth={1.6} />
@@ -481,10 +481,7 @@ export function OrdersPage() {
           {selected.length > 0 ? ` · ${selected.length} selected` : ""}
         </span>
         <div className="flex flex-wrap items-center gap-3">
-          <Select
-            value={String(pageSize)}
-            onValueChange={(value) => changePageSize(Number(value))}
-          >
+          <Select value={String(pageSize)} onValueChange={(value) => changePageSize(Number(value))}>
             <SelectTrigger className="mr-0 h-[34px] w-[124px] rounded-[7px] border-[#cfd6d0] bg-white px-1.5 text-[14px] font-semibold text-[#1b2320] shadow-none sm:mr-[30px]">
               <SelectValue />
             </SelectTrigger>

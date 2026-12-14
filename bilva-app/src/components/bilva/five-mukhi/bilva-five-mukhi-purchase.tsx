@@ -187,7 +187,9 @@ export function BilvaFiveMukhiPurchase({
                         <span className="pt-1 font-sans text-[15px] font-semibold leading-snug text-[#12352A] sm:text-[15.5px]">
                           {spec.label}
                         </span>
-                        <div className={isLast ? "pt-1 pb-1" : "border-b border-[#D5CBBC] pt-1 pb-3.5"}>
+                        <div
+                          className={isLast ? "pt-1 pb-1" : "border-b border-[#D5CBBC] pt-1 pb-3.5"}
+                        >
                           <span className="block font-sans text-[15px] leading-snug text-[#2C4A3E] sm:text-[15.5px]">
                             {spec.value}
                             {"valueHint" in spec && spec.valueHint ? (
@@ -225,6 +227,7 @@ export function BilvaFiveMukhiPurchase({
                       <button
                         key={size}
                         type="button"
+                        disabled={size !== beadSize}
                         onClick={() => setBeadSize(size)}
                         className={chipClass(beadSize === size)}
                       >
@@ -243,6 +246,7 @@ export function BilvaFiveMukhiPurchase({
                       <button
                         key={item}
                         type="button"
+                        disabled={item !== form}
                         onClick={() => setForm(item)}
                         className={chipClass(form === item)}
                       >
@@ -261,6 +265,7 @@ export function BilvaFiveMukhiPurchase({
                       <button
                         key={item}
                         type="button"
+                        disabled={item !== threading}
                         onClick={() => setThreading(item)}
                         className={chipClass(threading === item)}
                       >
@@ -289,7 +294,7 @@ export function BilvaFiveMukhiPurchase({
                     <button
                       type="button"
                       aria-label="Increase quantity"
-                      onClick={() => setQty((q) => q + 1)}
+                      onClick={() => setQty((q) => Math.min(20, q + 1))}
                       className="flex h-10 w-10 cursor-pointer items-center justify-center text-[#1A3324]"
                     >
                       <Plus size={15} />

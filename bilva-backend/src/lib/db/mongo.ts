@@ -9,9 +9,13 @@ export const connectMongo = async (): Promise<typeof mongoose> => {
   if (connecting) return connecting;
 
   mongoose.set("strictQuery", true);
+  mongoose.set("transactionAsyncLocalStorage", true);
 
   connecting = mongoose.connect(env.MONGO_URI, {
     dbName: env.MONGO_DB,
+    ...(/^mongodb:\/\/(?:[^@]+@)?(?:localhost|127\.0\.0\.1):8270\//.test(env.MONGO_URI)
+      ? { directConnection: true }
+      : {}),
     serverSelectionTimeoutMS: 10000,
     maxPoolSize: 25,
     minPoolSize: 2,
@@ -21,8 +25,18 @@ export const connectMongo = async (): Promise<typeof mongoose> => {
   mongoose.connection.on("disconnected", () => logger.warn("mongo disconnected"));
   mongoose.connection.on("connected", () => logger.info("mongo connected"));
 
-  await connecting;
-  connecting = null;
+  try {
+    await connecting;
+    const hello = await mongoose.connection.db!.admin().command({ hello: 1 });
+    if (!hello.setName && hello.msg !== "isdbgrid") {
+      await mongoose.disconnect();
+      throw Error(
+        "Commerce writes require MongoDB transactions. Start the Compose replica set or connect to a replica set.",
+      );
+    }
+  } finally {
+    connecting = null;
+  }
   return mongoose;
 };
 

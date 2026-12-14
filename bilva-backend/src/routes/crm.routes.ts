@@ -1,4 +1,17 @@
-import { randomBytes } from "node:crypto";
+import mongoose from "mongoose";
+import {
+  actionSchema,
+  changeOrder,
+  createPurchase,
+  storeSchema,
+  skuSchema,
+  linesSchema,
+  pricedLines,
+} from "../lib/commerce/orders.js";
+import { runIdempotent, requestIdentity } from "../lib/commerce/idempotent.js";
+import { ratesForOrderPricing, loadStoredRates } from "../lib/crm/sync-metal-rates.js";
+import { activeDiscount, quoteProduct, roundMoney } from "../lib/crm/product-pricing.js";
+import { moveOrder } from "../lib/crm/delivery-partner.js";
 import { Router } from "express";
 import { Types } from "mongoose";
 import { z } from "zod";
@@ -19,6 +32,7 @@ import {
   BilvaMetalRateModel,
   BilvaCertificateModel,
   BilvaEnquiryModel,
+  FileModel,
   BilvaSettingsModel,
   getOrCreateBilvaSettings,
   DEFAULT_BILVA_SETTINGS,
@@ -51,10 +65,7 @@ import {
   splitProductName,
   startOfIstDay,
 } from "../lib/crm/format.js";
-import {
-  computeProductPricing,
-  type ProductPricingBreakdown,
-} from "../lib/crm/product-pricing.js";
+import { computeProductPricing, type ProductPricingBreakdown } from "../lib/crm/product-pricing.js";
 import type { BilvaProduct } from "../lib/models/bilva-product.model.js";
 import { applyDeliveryUpdate, pollOrderDelivery } from "../lib/crm/delivery-partner.js";
 
@@ -62,11 +73,16 @@ export const crmRouter = Router();
 
 crmRouter.use(requireAuth, requireRole("staff", "admin"));
 
-const LOW_STOCK_THRESHOLD = 25;
+const lowStockFilter = { $expr: { $lte: ["$stock", { $ifNull: ["$lowStockAt", 10] }] } };
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const PENDING_FULFILMENT = ["New", "Packing", "Ready to pack", "Ready to ship", "Packed"] as const;
 const NEEDS_ACTION_FULFILMENT = ["New", "Packing", "Ready to pack", "Ready to ship"] as const;
 
 type LeanOrder = {
+  recipient?: { name?: string; phone?: string; email?: string };
+  paymentMode?: string;
+  deliveryMode?: string;
+  returnRequestedAt?: Date;
   _id: unknown;
   orderId: string;
   customerId: unknown;
@@ -116,31 +132,56 @@ type LeanItem = {
 
 type LeanProduct = BilvaProduct;
 
-function productNeedsAttention(p: {
-  documentation: string;
-  hsn: string;
-  box: string;
-}): boolean {
+function productNeedsAttention(p: { documentation: string; hsn: string; box: string }): boolean {
   return p.documentation !== "Ready" || p.hsn === "Missing" || !p.hsn || p.box === "—" || !p.box;
 }
 
-function thumbFromWizard(
-  metal: string,
-  productType: string,
-): (typeof BILVA_PRODUCT_THUMBS)[number] {
+function thumbFromWizard(metal: string, productType: string): (typeof BILVA_PRODUCT_THUMBS)[number] {
   const t = productType.toLowerCase();
   if (metal === "Gold") return /bar/.test(t) ? "gbar" : "gcoin";
   if (metal === "Silver") return /bar/.test(t) ? "sbar" : "scoin";
   return "gift";
 }
 
-async function findProductByIdOrSku(id: string) {
-  if (id.startsWith("prd_")) {
-    return BilvaProductModel.findOne({ pub_id: id });
+async function resolveCategory(name: string) {
+  const category = await BilvaCategoryModel.findOne({ name }).lean();
+  if (!category) {
+    if (await BilvaCategoryModel.exists({ enabled: true })) throw ApiError.badRequest("Select a current category");
+    return undefined;
   }
-  return BilvaProductModel.findOne({ $or: [{ pub_id: id }, { sku: id }] });
+  if (
+    !category.enabled ||
+    (category.parentId && !(await BilvaCategoryModel.exists({ pub_id: category.parentId, enabled: true })))
+  )
+    throw ApiError.badRequest("Category is disabled");
+  return category.pub_id;
 }
-
+type ProductDoc = InstanceType<typeof BilvaProductModel>;
+async function findProductByIdOrSku(id: string) {
+  const product = await BilvaProductModel.findOne({ $or: [{ pub_id: id }, { sku: id }] });
+  if (product?.status === "Published" && product.pendingRevision) {
+    product.set(product.pendingRevision.fields);
+  }
+  return product;
+}
+async function saveRevision(product: ProductDoc) {
+  if (product.status !== "Published") return product.save();
+  await product.validate();
+  const current = await BilvaProductModel.findOne({ _id: product._id, updatedAt: product.updatedAt }).lean();
+  if (!current) throw ApiError.conflict("Product changed. Reload the editor.");
+  const fields: Record<string, unknown> = { ...current.pendingRevision?.fields };
+  for (const path of product.directModifiedPaths()) {
+    if (!["pendingRevision", "_id", "pub_id", "status", "sku"].includes(path)) fields[path] = product.get(path);
+  }
+  if (product.isModified("stock") && product.stock === current.stock) delete fields.stock;
+  const baseStock =
+    fields.stock === undefined ? current.stock : (current.pendingRevision?.baseStock ?? current.stock);
+  const updated = await BilvaProductModel.updateOne(
+    { _id: product._id, updatedAt: product.updatedAt },
+    { $set: { pendingRevision: { fields, baseStock } } },
+  );
+  if (!updated.matchedCount) throw ApiError.conflict("Product changed. Reload the editor.");
+}
 function documentationFromDocuments(
   documents: Array<{ status: string }> | undefined,
 ): (typeof BILVA_DOCUMENTATION)[number] {
@@ -159,7 +200,7 @@ function pricingFromProduct(p: LeanProduct): ProductPricingBreakdown | null {
     insuranceCost: p.insuranceCost ?? 0,
     insuranceCoveredByBilva: p.insuranceCoveredByBilva ?? true,
     shippingFee: p.shippingFee ?? 0,
-    discountPercent: p.discountPercent ?? 0,
+    discountPercent: activeDiscount(p),
     gstPercent: p.gstPercent ?? 3,
   });
 }
@@ -187,7 +228,7 @@ function resolvedPriceType(p: LeanProduct, pricing: ProductPricingBreakdown | nu
 function productReadiness(p: LeanProduct) {
   const basics = !!(p.metal && p.name?.trim() && p.sku?.trim() && p.productType?.trim());
   const details = !!(p.metalWeightG != null && p.metalWeightG > 0 && p.purity?.trim());
-  const pricing = !!(p.metalRatePerGram != null && p.metalWeightG != null);
+  const pricing = !!(p.metalRatePerGram && p.metalRatePerGram > 0 && p.metalWeightG && p.packWeight > 0);
   const photos = Array.isArray(p.photos) && p.photos.length > 0;
   const certificatesWarning =
     (p.metal === "Gold" || p.metal === "Silver") &&
@@ -282,26 +323,9 @@ function filterCategoryFromProduct(category: string, name: string, detailLine: s
   return category || "Other";
 }
 
-async function nextOrderId(): Promise<string> {
-  const latest = await BilvaOrderModel.findOne({})
-    .sort({ orderId: -1 })
-    .select("orderId")
-    .lean<{ orderId: string } | null>();
-  let next = 102436;
-  if (latest?.orderId) {
-    const match = /^BLW(\d+)$/i.exec(latest.orderId);
-    if (match) next = Math.max(next, Number(match[1]) + 1);
-  }
-  return `BLW${String(next).padStart(6, "0")}`;
-}
-
 async function buildOrderRow(order: LeanOrder, customer: LeanCustomer | null, item: LeanItem | null) {
   const weightLabel = item?.subtitle || item?.weight || "";
-  const categoryParen = weightLabel
-    ? weightLabel.startsWith("(")
-      ? weightLabel
-      : `(${weightLabel})`
-    : "";
+  const categoryParen = weightLabel ? (weightLabel.startsWith("(") ? weightLabel : `(${weightLabel})`) : "";
   return {
     id: order.orderId,
     date: formatIstDate(order.createdAt),
@@ -330,9 +354,9 @@ async function loadOrderDetail(orderId: string) {
   const [customer, items, history] = await Promise.all([
     BilvaCustomerModel.findById(order.customerId).lean<LeanCustomer | null>(),
     BilvaOrderItemModel.find({ orderId: order._id }).lean<LeanItem[]>(),
-    BilvaOrderHistoryModel.find({ orderId: order._id }).sort({ at: 1 }).lean<
-      Array<{ title: string; detail: string; at: Date; kind: string; createdBy?: string }>
-    >(),
+    BilvaOrderHistoryModel.find({ orderId: order._id })
+      .sort({ at: 1 })
+      .lean<Array<{ title: string; detail: string; at: Date; kind: string; createdBy?: string }>>(),
   ]);
 
   const subtotal = items.reduce((sum, i) => sum + i.lineTotal, 0);
@@ -342,11 +366,14 @@ async function loadOrderDetail(orderId: string) {
     id: order.orderId,
     date: formatIstDate(order.createdAt),
     paymentLabel: order.paymentStatus,
+    paymentMode: order.paymentMode || "manual",
+    deliveryMode: order.deliveryMode || "manual",
+    returnRequestedAt: order.returnRequestedAt,
     fulfilmentLabel: order.fulfilmentStatus,
     customer: {
-      name: customer?.name ?? "Unknown",
-      phone: customer?.phone ?? "",
-      email: customer?.email ?? "",
+      name: order.recipient?.name || customer?.name || "Unknown",
+      phone: order.recipient?.phone || customer?.phone || "",
+      email: order.recipient?.email || customer?.email || "",
     },
     shippingAddress: order.shippingAddress,
     shippingAddressLines: order.shippingAddressLines?.length
@@ -374,25 +401,37 @@ async function loadOrderDetail(orderId: string) {
       totalPaid: formatInr(order.totalAmount),
       statusTitle:
         order.paymentStatus === "Paid"
-          ? "Payment verified – Paid"
+          ? order.paymentMode === "simulation"
+            ? "Simulated payment"
+            : "Payment recorded"
           : `Payment ${order.paymentStatus.toLowerCase()}`,
       statusDetail:
         order.paymentStatus === "Paid"
-          ? "Payment received and confirmed."
+          ? order.paymentMode === "simulation"
+            ? "Test order. No funds transferred."
+            : "Receipt confirmed by staff."
           : "Awaiting payment confirmation.",
       transactionRef: order.paymentTransactionRef ?? "",
     },
-    metalLock: order.metalLock ?? {
-      metal: "—",
-      purity: "—",
-      rateLockedAt: "—",
-      lockedOn: "—",
-    },
+    metalLock: Array.isArray(order.metalLock?.lines)
+      ? {
+          metal: order.metalLock.lines.map((l) => l.metal || "Fixed").join(", "),
+          purity: order.metalLock.lines.map((l) => l.purity || "—").join(", "),
+          rateLockedAt: order.metalLock.lines
+            .map((l) => l.sku + " " + (l.ratePerGram ? formatInr(l.ratePerGram) + "/g" : "fixed"))
+            .join(", "),
+          lockedOn: formatIstDateTime(new Date(String(order.metalLock.pricedAt))) + " · " + order.metalLock.source,
+        }
+      : (order.metalLock ?? {
+          metal: "—",
+          purity: "—",
+          rateLockedAt: "—",
+          lockedOn: "—",
+        }),
     kyc: order.kyc ?? {
       required: false,
-      label: "Not required for this order",
-      detail:
-        "KYC is performed only where applicable, as per Bilva policy and regulatory requirements.",
+      label: "No KYC decision recorded",
+      detail: "No identity information was collected during checkout.",
     },
     history: history.map((h) => ({
       title: h.title,
@@ -404,16 +443,13 @@ async function loadOrderDetail(orderId: string) {
       by: "Admin",
       at: formatIstDateTime(order.updatedAt),
     },
-    internalActions: [
-      "Order and payment details reviewed",
-      "Product and packaging requirements confirmed",
-    ],
+    internalActions: history.map((h) => h.title),
     courierName: order.courierName ?? null,
     trackingNumber: order.trackingNumber ?? null,
     delivery: await (async () => {
       const settings = await getOrCreateBilvaSettings();
       return {
-        byPartner: settings.deliveryByPartner === true,
+        byPartner: order.deliveryMode === "partner" && settings.deliveryByPartner === true,
         partnerName: settings.deliveryPartnerName ?? "",
         trackingNumber: order.trackingNumber ?? "",
         status: order.fulfilmentStatus,
@@ -487,10 +523,7 @@ crmRouter.get(
       BilvaOrderModel.aggregate<{ _id: string; count: number }>([
         { $group: { _id: "$fulfilmentStatus", count: { $sum: 1 } } },
       ]),
-      BilvaProductModel.find({ stock: { $lte: LOW_STOCK_THRESHOLD } })
-        .sort({ stock: 1 })
-        .limit(8)
-        .lean<LeanProduct[]>(),
+      BilvaProductModel.find(lowStockFilter).sort({ stock: 1 }).limit(8).lean<LeanProduct[]>(),
       BilvaCustomerModel.countDocuments({}),
       BilvaCustomerModel.countDocuments({ createdAt: { $gte: todayStart, $lt: tomorrowStart } }),
       BilvaOrderModel.countDocuments({ fulfilmentStatus: "Packed" }),
@@ -658,9 +691,7 @@ crmRouter.get(
           item: item?.name ?? "Item",
           amount: formatInr(o.totalAmount),
           status:
-            o.fulfilmentStatus === "New" || o.fulfilmentStatus === "Packing"
-              ? "Pending"
-              : o.fulfilmentStatus,
+            o.fulfilmentStatus === "New" || o.fulfilmentStatus === "Packing" ? "Pending" : o.fulfilmentStatus,
         };
       }),
       fulfillment: [
@@ -686,7 +717,7 @@ crmRouter.get(
       inventoryWatch: lowStockProducts.map((p) => ({
         item: p.name,
         available: p.stock,
-        status: p.stock <= LOW_STOCK_THRESHOLD ? "Low stock" : "OK",
+        status: p.stock <= (p.lowStockAt ?? 10) ? "Low stock" : "OK",
       })),
       customers: {
         total: customersTotal,
@@ -701,7 +732,12 @@ crmRouter.get(
 crmRouter.get(
   "/orders/export",
   asyncHandler(async (req, res) => {
-    const orders = await BilvaOrderModel.find({}).sort({ createdAt: -1 }).lean<LeanOrder[]>();
+    const ids = String(req.query.ids || "")
+      .split(",")
+      .filter(Boolean);
+    const orders = await BilvaOrderModel.find(ids.length ? { orderId: { $in: ids } } : {})
+      .sort({ createdAt: -1 })
+      .lean<LeanOrder[]>();
     const customers = await BilvaCustomerModel.find({
       _id: { $in: orders.map((o) => o.customerId) },
     }).lean<LeanCustomer[]>();
@@ -715,17 +751,7 @@ crmRouter.get(
       if (!firstItem.has(key)) firstItem.set(key, item);
     }
 
-    const header = [
-      "Order ID",
-      "Date",
-      "Customer",
-      "Phone",
-      "Item",
-      "Channel",
-      "Total",
-      "Payment",
-      "Fulfilment",
-    ];
+    const header = ["Order ID", "Date", "Customer", "Phone", "Item", "Channel", "Total", "Payment", "Fulfilment"];
     const lines = [header.join(",")];
     for (const order of orders) {
       const customer = customerById.get(String(order.customerId));
@@ -763,24 +789,24 @@ crmRouter.post(
       orderIds: string[];
       notifyCustomers?: boolean;
     };
-    const orders = await BilvaOrderModel.find({ orderId: { $in: orderIds } });
-    let updated = 0;
-    for (const order of orders) {
-      order.fulfilmentStatus = "Ready to pack";
-      await order.save();
-      await BilvaOrderHistoryModel.create({
-        orderId: order._id,
-        title: "Ready to pack",
-        detail: notifyCustomers
-          ? "Bulk marked ready to pack; customer notify requested."
-          : "Bulk marked ready to pack.",
-        at: new Date(),
-        kind: "staff",
-        createdBy: req.user?.sub,
-      });
-      updated += 1;
-    }
-    res.json({ updated, orderIds: orders.map((o) => o.orderId) });
+    const ids = [...new Set(orderIds)];
+    await mongoose.connection.transaction(async () => {
+      for (const id of ids) {
+        const eligible = await BilvaOrderModel.exists({
+          orderId: id,
+          paymentStatus: "Paid",
+          fulfilmentStatus: "Packing",
+        });
+        if (!eligible) throw ApiError.conflict("Only paid orders in Packing are eligible");
+        await moveOrder(id, {
+          source: "admin",
+          fulfilmentStatus: "Ready to pack",
+          createdBy: req.user!.sub,
+          notify: notifyCustomers,
+        });
+      }
+    });
+    res.json({ updated: ids.length, orderIds: ids });
   }),
 );
 
@@ -815,7 +841,7 @@ crmRouter.get(
     const filter: Record<string, unknown> = {};
     if (query.fulfilment) filter.fulfilmentStatus = query.fulfilment;
     if (query.payment) filter.paymentStatus = query.payment;
-    if (query.channel) filter.channel = query.channel;
+    if (query.channel) filter.channel = { $in: query.channel.split(",") };
     if (query.from || query.to) {
       const createdAt: Record<string, Date> = {};
       if (query.from) createdAt.$gte = new Date(query.from);
@@ -831,41 +857,26 @@ crmRouter.get(
       const q = query.q.trim();
       const matchingCustomers = await BilvaCustomerModel.find({
         $or: [
-          { name: new RegExp(q, "i") },
-          { phone: new RegExp(q, "i") },
-          { email: new RegExp(q, "i") },
+          { name: new RegExp(literal(q), "i") },
+          { phone: new RegExp(literal(q), "i") },
+          { email: new RegExp(literal(q), "i") },
         ],
       })
         .select("_id")
         .lean();
       filter.$or = [
-        { orderId: new RegExp(q, "i") },
+        { orderId: new RegExp(literal(q), "i") },
         { customerId: { $in: matchingCustomers.map((c) => c._id) } },
       ];
     }
 
-    let orderDocs = await BilvaOrderModel.find(filter)
-      .sort({ createdAt: -1 })
-      .lean<LeanOrder[]>();
-
-    const allItems = await BilvaOrderItemModel.find({
-      orderId: { $in: orderDocs.map((o) => o._id) },
-    }).lean<Array<LeanItem & { orderId: unknown }>>();
-    const firstItemByOrder = new Map<string, LeanItem>();
-    for (const item of allItems) {
-      const key = String(item.orderId);
-      if (!firstItemByOrder.has(key)) firstItemByOrder.set(key, item);
-    }
-
     if (query.category) {
-      const cat = query.category.toLowerCase();
-      orderDocs = orderDocs.filter((o) => {
-        const item = firstItemByOrder.get(String(o._id));
-        const fc = filterCategoryFromProduct("", item?.name ?? "", item?.subtitle ?? "");
-        return fc.toLowerCase().includes(cat) || (item?.name ?? "").toLowerCase().includes(cat);
+      const categories = query.category.split(",").map((x) => new RegExp(literal(x.replace(/s$/i, "")), "i"));
+      const ids = await BilvaOrderItemModel.distinct("orderId", {
+        $or: ["category", "name", "subtitle"].map((k) => ({ [k]: { $in: categories } })),
       });
+      filter._id = { $in: ids };
     }
-
     const [allCount, needsAction, readyToShip, completed] = await Promise.all([
       BilvaOrderModel.countDocuments({}),
       BilvaOrderModel.countDocuments({ fulfilmentStatus: { $in: [...NEEDS_ACTION_FULFILMENT] } }),
@@ -873,11 +884,18 @@ crmRouter.get(
       BilvaOrderModel.countDocuments({ fulfilmentStatus: "Delivered" }),
     ]);
 
-    const total = orderDocs.length;
+    const total = await BilvaOrderModel.countDocuments(filter);
     const pages = Math.max(1, Math.ceil(total / query.perPage));
     const page = Math.min(query.page, pages);
-    const slice = orderDocs.slice((page - 1) * query.perPage, page * query.perPage);
-
+    const slice = await BilvaOrderModel.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * query.perPage)
+      .limit(query.perPage)
+      .lean<LeanOrder[]>();
+    const allItems = await BilvaOrderItemModel.find({ orderId: { $in: slice.map((o) => o._id) } }).lean();
+    const firstItemByOrder = new Map<string, LeanItem>();
+    for (const item of allItems)
+      if (!firstItemByOrder.has(String(item.orderId))) firstItemByOrder.set(String(item.orderId), item);
     const customers = await BilvaCustomerModel.find({
       _id: { $in: slice.map((o) => o.customerId) },
     }).lean<LeanCustomer[]>();
@@ -918,153 +936,36 @@ crmRouter.get(
   }),
 );
 
-const createOrderBody = z.object({
-  customerId: z.string().optional(),
-  customer: z
-    .object({
-      name: z.string().min(1),
-      phone: z.string().min(1),
-      email: z.string().email().optional(),
-      verified: z.boolean().optional(),
-    })
-    .optional(),
-  items: z
-    .array(
-      z.object({
-        sku: z.string().min(1),
-        qty: z.number().int().min(1),
-      }),
-    )
-    .min(1),
-  channel: z.enum(BILVA_ORDER_CHANNELS),
-  shippingAddress: z.string().min(1),
-  shippingAddressLines: z.array(z.string()).optional(),
-  pin: z.string().optional(),
-  deliveryNotes: z.string().optional(),
-  paymentStatus: z.enum(BILVA_PAYMENT_STATUSES).optional(),
-  packaging: z.number().min(0).optional(),
-  insurance: z.number().min(0).optional(),
-});
-
+crmRouter.post(
+  "/orders/quote",
+  validate({ body: z.object({ items: linesSchema }) }),
+  asyncHandler(async (req, res) => {
+    res.json(await pricedLines(req.body.items, await ratesForOrderPricing()));
+  }),
+);
 crmRouter.post(
   "/orders",
-  validate({ body: createOrderBody }),
+  validate({ body: storeSchema }),
   asyncHandler(async (req, res) => {
-    const body = req.body as z.infer<typeof createOrderBody>;
-
-    let customer: LeanCustomer | null = null;
-    if (body.customerId) {
-      const customerQuery = Types.ObjectId.isValid(body.customerId)
-        ? { $or: [{ pub_id: body.customerId }, { _id: body.customerId }] }
-        : { pub_id: body.customerId };
-      customer = await BilvaCustomerModel.findOne(customerQuery).lean<LeanCustomer | null>();
-      if (!customer) throw ApiError.notFound("Customer not found");
-    } else if (body.customer) {
-      const created = await BilvaCustomerModel.create({
-        name: body.customer.name,
-        phone: body.customer.phone,
-        email: body.customer.email,
-        verified: body.customer.verified ?? false,
-      });
-      customer = created.toObject() as LeanCustomer;
-    } else {
-      throw ApiError.badRequest("customerId or customer is required");
-    }
-
-    const skus = body.items.map((i) => i.sku);
-    const products = await BilvaProductModel.find({ sku: { $in: skus } });
-    const productBySku = new Map(products.map((p) => [p.sku, p]));
-
-    const lineDocs: Array<{
-      sku: string;
-      name: string;
-      subtitle: string;
-      purity: string;
-      weight: string;
-      qty: number;
-      unitPrice: number;
-      lineTotal: number;
-    }> = [];
-    let subtotal = 0;
-
-    for (const line of body.items) {
-      const product = productBySku.get(line.sku);
-      if (!product) throw ApiError.badRequest(`Unknown SKU: ${line.sku}`);
-      if (product.stock < line.qty) {
-        throw ApiError.badRequest(`Insufficient stock for ${line.sku}`);
-      }
-      const unitPrice = product.price;
-      const lineTotal = unitPrice * line.qty;
-      subtotal += lineTotal;
-      lineDocs.push({
-        sku: product.sku,
-        name: product.name,
-        subtitle: product.metalLine || product.detailLine,
-        purity: product.purity || "",
-        weight: product.metalWeightG != null ? `${product.metalWeightG} g` : product.metalLine,
-        qty: line.qty,
-        unitPrice,
-        lineTotal,
-      });
-    }
-
-    const packaging = body.packaging ?? 150;
-    const insurance = body.insurance ?? 0;
-    const totalAmount = subtotal + packaging + insurance;
-    const orderId = await nextOrderId();
-    const paymentStatus = body.paymentStatus ?? "Pending";
-
-    const order = await BilvaOrderModel.create({
-      orderId,
-      customerId: customer!._id,
-      channel: body.channel,
-      paymentStatus,
-      fulfilmentStatus: "New",
-      totalAmount,
-      packaging,
-      insurance,
-      shippingAddress: body.shippingAddress,
-      shippingAddressLines: body.shippingAddressLines ?? [],
-      pin: body.pin ?? "",
-      deliveryNotes: body.deliveryNotes ?? "",
-      paymentTransactionRef:
-        paymentStatus === "Paid" ? `TXN-${orderId.slice(-6)}${Date.now().toString().slice(-4)}` : undefined,
+    const identity = requestIdentity(req, "store-order");
+    const rates = await ratesForOrderPricing();
+    await runIdempotent(req, res, "store-order", async () => {
+      const order = await createPurchase(req.body, rates, identity);
+      return { status: 201, body: await loadOrderDetail(order.orderId) };
     });
-
-    await BilvaOrderItemModel.insertMany(
-      lineDocs.map((line) => ({ ...line, orderId: order._id })),
-    );
-
-    for (const line of body.items) {
-      await BilvaProductModel.updateOne({ sku: line.sku }, { $inc: { stock: -line.qty } });
-    }
-
-    const now = new Date();
-    await BilvaOrderHistoryModel.create([
-      {
-        orderId: order._id,
-        title: "Order placed",
-        detail: `Order ${orderId} created by staff.`,
-        at: now,
-        kind: "staff",
-        createdBy: req.user?.sub,
-      },
-      ...(paymentStatus === "Paid"
-        ? [
-            {
-              orderId: order._id,
-              title: "Payment verified",
-              detail: `Payment of ${formatInr(totalAmount)} received and confirmed.`,
-              at: now,
-              kind: "staff" as const,
-              createdBy: req.user?.sub,
-            },
-          ]
-        : []),
-    ]);
-
-    const detail = await loadOrderDetail(orderId);
-    res.status(201).json(detail);
+  }),
+);
+crmRouter.post(
+  "/orders/:orderId/actions",
+  validate({ body: actionSchema }),
+  asyncHandler(async (req, res) => {
+    const id = String(req.params.orderId);
+    await mongoose.connection.transaction(async () => {
+      const order = await BilvaOrderModel.findOne({ orderId: id });
+      if (!order) throw ApiError.notFound("Order not found");
+      await changeOrder(order, req.body, true, req.user!.sub);
+    });
+    res.json(await loadOrderDetail(id));
   }),
 );
 
@@ -1083,16 +984,7 @@ crmRouter.patch(
       fulfilmentStatus: (typeof BILVA_FULFILMENT_STATUSES)[number];
       note?: string;
     };
-    order.fulfilmentStatus = fulfilmentStatus;
-    await order.save();
-    await BilvaOrderHistoryModel.create({
-      orderId: order._id,
-      title: fulfilmentStatus,
-      detail: note || `Order marked as ${fulfilmentStatus.toLowerCase()}.`,
-      at: new Date(),
-      kind: "staff",
-      createdBy: req.user?.sub,
-    });
+    await applyDeliveryUpdate(order, { source: "admin", fulfilmentStatus, note, createdBy: req.user!.sub });
     const detail = await loadOrderDetail(order.orderId);
     res.json(detail);
   }),
@@ -1121,22 +1013,16 @@ crmRouter.post(
       customerNote?: string;
       sendUpdate?: boolean;
     };
-    order.courierName = body.courierName;
-    order.trackingNumber = body.trackingNumber;
-    order.dispatchDate = body.dispatchDate;
-    order.shippingService = body.shippingService;
-    if (body.customerNote != null) order.customerNote = body.customerNote;
-    order.fulfilmentStatus = "Shipped";
-    await order.save();
-    await BilvaOrderHistoryModel.create({
-      orderId: order._id,
-      title: "Shipped",
-      detail: `Dispatched via ${body.courierName} (${body.trackingNumber})${
-        body.sendUpdate ? "; customer update sent." : "."
-      }`,
-      at: new Date(),
-      kind: "staff",
-      createdBy: req.user?.sub,
+    await applyDeliveryUpdate(order, {
+      source: "admin",
+      fulfilmentStatus: "Shipped",
+      trackingNumber: body.trackingNumber,
+      courierName: body.courierName,
+      dispatchDate: body.dispatchDate,
+      shippingService: body.shippingService,
+      note: body.customerNote,
+      notify: body.sendUpdate,
+      createdBy: req.user!.sub,
     });
     const detail = await loadOrderDetail(order.orderId);
     res.json(detail);
@@ -1184,18 +1070,9 @@ crmRouter.post(
 crmRouter.get(
   "/products/export",
   asyncHandler(async (_req, res) => {
+    const rates = await loadStoredRates();
     const products = await BilvaProductModel.find({}).sort({ sku: 1 }).lean<LeanProduct[]>();
-    const header = [
-      "SKU",
-      "Name",
-      "Category",
-      "Stock",
-      "Price",
-      "Price Type",
-      "Status",
-      "HSN",
-      "Documentation",
-    ];
+    const header = ["SKU", "Name", "Category", "Stock", "Price", "Price Type", "Status", "HSN", "Documentation"];
     const lines = [header.join(",")];
     for (const p of products) {
       lines.push(
@@ -1204,7 +1081,7 @@ crmRouter.get(
           csvEscape(p.name),
           csvEscape(p.category),
           csvEscape(p.stock),
-          csvEscape(p.price),
+          csvEscape(quoteProduct(p, rates)?.price ?? ""),
           csvEscape(p.priceType),
           csvEscape(p.status),
           csvEscape(p.hsn),
@@ -1256,9 +1133,9 @@ crmRouter.get(
     }
     if (query.status) filter.status = query.status;
     if (query.documentation) filter.documentation = query.documentation;
-    if (query.lowStockOnly) filter.stock = { $lte: LOW_STOCK_THRESHOLD };
+    if (query.lowStockOnly) Object.assign(filter, lowStockFilter);
     if (query.q) {
-      const re = new RegExp(query.q.trim(), "i");
+      const re = new RegExp(literal(query.q.trim()), "i");
       filter.$or = [{ name: re }, { sku: re }, { category: re }];
     }
 
@@ -1271,17 +1148,18 @@ crmRouter.get(
         .lean<LeanProduct[]>(),
       BilvaProductModel.countDocuments({}),
       BilvaProductModel.countDocuments({ status: "Published" }),
-      BilvaProductModel.countDocuments({ stock: { $lte: LOW_STOCK_THRESHOLD } }),
+      BilvaProductModel.countDocuments(lowStockFilter),
       BilvaProductModel.find({})
         .select("documentation hsn box")
         .lean<Array<{ documentation: string; hsn: string; box: string }>>(),
     ]);
 
+    const rates = await loadStoredRates();
     const incomplete = allForIncomplete.filter(productNeedsAttention).length;
     const pages = Math.max(1, Math.ceil(total / query.perPage));
 
     res.json({
-      items: items.map(serializeProduct),
+      items: items.map((p) => ({ ...serializeProduct(p), price: quoteProduct(p, rates)?.price ?? 0 })),
       stats: [
         { label: "All products", value: String(all), icon: "layers", warn: false },
         { label: "Active", value: String(active), icon: "check", warn: false },
@@ -1325,7 +1203,7 @@ crmRouter.post(
 const draftBasicsBody = z.object({
   metal: z.enum(BILVA_METALS),
   name: z.string().min(1),
-  sku: z.string().min(1),
+  sku: skuSchema.transform((s) => s.toUpperCase()),
   productType: z.string().min(1),
   collection: z.string().optional(),
   shortDescription: z.string().min(1),
@@ -1353,7 +1231,11 @@ function skuPrefixForProductType(productType: string) {
       .toUpperCase()
       .slice(0, 3) ||
     "PR";
-  return `BLW-${code}-`;
+  return `BLW-${
+    String(code)
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 3) || "PR"
+  }-`;
 }
 
 crmRouter.get(
@@ -1394,15 +1276,14 @@ crmRouter.post(
     if (exists) throw ApiError.conflict("SKU already exists");
 
     const thumb = thumbFromWizard(body.metal, body.productType);
-    const detailLine =
-      body.shortDescription.trim() ||
-      (body.metal ? `${body.metal}` : "");
+    const detailLine = body.shortDescription.trim() || (body.metal ? `${body.metal}` : "");
 
     const { collection, ...rest } = body;
     const product = await BilvaProductModel.create({
       ...rest,
       collectionName: collection,
       category: body.productType,
+      categoryId: await resolveCategory(body.productType),
       detailLine,
       metalLine: "—",
       thumb,
@@ -1444,6 +1325,7 @@ crmRouter.patch(
     if (body.productType != null) {
       product.productType = body.productType;
       product.category = body.productType;
+      product.categoryId = await resolveCategory(body.productType);
     }
     if (body.collection != null) product.collectionName = body.collection;
     if (body.shortDescription != null) {
@@ -1453,19 +1335,20 @@ crmRouter.patch(
     if (body.tags != null) product.tags = body.tags;
     if (body.featuredOnStorefront != null) product.featuredOnStorefront = body.featuredOnStorefront;
     if (body.metal != null) product.metal = body.metal;
-    if (body.status != null) product.status = body.status;
+    if (body.status != null && product.status !== "Published") product.status = body.status;
     if (body.metal != null || body.productType != null) {
       const metal = product.metal ?? body.metal;
       const productType = product.productType ?? body.productType ?? "";
       if (metal && productType) product.thumb = thumbFromWizard(metal, productType);
     }
     product.wizardStep = Math.max(product.wizardStep ?? 1, 1);
-    await product.save();
+    await saveRevision(product);
     res.json(serializeProduct(product.toObject() as LeanProduct));
   }),
 );
 
 const draftDetailsBody = z.object({
+  hsn: z.string().trim().max(16).optional(),
   metal: z.enum(BILVA_METALS).optional(),
   purity: z.string().optional(),
   metalWeightG: z.number().min(0).optional(),
@@ -1496,6 +1379,7 @@ crmRouter.patch(
       product.metalWeightG = body.metalWeightG;
       product.metalLine = `Metal wt: ${body.metalWeightG}g`;
     }
+    if (body.hsn != null) product.hsn = body.hsn;
     if (body.finish != null) product.finish = body.finish;
     if (body.design != null) product.design = body.design;
     if (body.shape != null) product.shape = body.shape;
@@ -1508,11 +1392,7 @@ crmRouter.patch(
     if (body.packWidthCm != null) product.packWidthCm = body.packWidthCm;
     if (body.packHeightCm != null) product.packHeightCm = body.packHeightCm;
 
-    const box = formatBoxFromDims(
-      product.packLengthCm,
-      product.packWidthCm,
-      product.packHeightCm,
-    );
+    const box = formatBoxFromDims(product.packLengthCm, product.packWidthCm, product.packHeightCm);
     if (box) product.box = box;
 
     if (product.metal && product.purity && !product.shortDescription?.trim()) {
@@ -1520,7 +1400,7 @@ crmRouter.patch(
     }
 
     product.wizardStep = Math.max(product.wizardStep ?? 1, 2);
-    await product.save();
+    await saveRevision(product);
     res.json(serializeProduct(product.toObject() as LeanProduct));
   }),
 );
@@ -1558,9 +1438,20 @@ crmRouter.patch(
     if (body.saleStarts !== undefined) product.saleStarts = body.saleStarts;
     if (body.saleEnds !== undefined) product.saleEnds = body.saleEnds;
     if (body.saleMode != null) product.saleMode = body.saleMode;
-    if (body.metalRatePerGram != null) product.metalRatePerGram = body.metalRatePerGram;
+    if (body.metalRatePerGram != null) {
+      const quote = quoteProduct({ ...product.toObject(), priceType: "Live-rate" }, await loadStoredRates());
+      if (!quote?.ratePerGram) throw ApiError.businessRule("No active rate for this metal and purity.");
+      product.metalRatePerGram = quote.ratePerGram;
+    }
     if (body.gstPercent != null) product.gstPercent = body.gstPercent;
 
+    if (
+      product.saleMode === "schedule" &&
+      product.saleEnds &&
+      product.saleStarts &&
+      product.saleEnds <= product.saleStarts
+    )
+      throw ApiError.badRequest("Sale end must follow start");
     const pricing = pricingFromProduct(product.toObject() as LeanProduct);
     if (pricing) {
       product.price = pricing.sellingPrice;
@@ -1570,14 +1461,14 @@ crmRouter.patch(
     }
 
     product.wizardStep = Math.max(product.wizardStep ?? 1, 3);
-    await product.save();
+    await saveRevision(product);
     res.json(serializeProduct(product.toObject() as LeanProduct));
   }),
 );
 
 const photoSchema = z.object({
   url: z.string().min(1),
-  caption: z.string().optional(),
+  caption: z.string().nullable().optional(),
   isCover: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
 });
@@ -1589,7 +1480,7 @@ const documentSchema = z.object({
 });
 
 const draftMediaBody = z.object({
-  photos: z.array(photoSchema).optional(),
+  photos: z.array(photoSchema).max(8).optional(),
   documents: z.array(documentSchema).optional(),
   hallmarkRef: z.string().optional(),
   showCertificateOnPage: z.boolean().optional(),
@@ -1606,6 +1497,16 @@ crmRouter.patch(
 
     const body = req.body as z.infer<typeof draftMediaBody>;
     if (body.photos != null) product.set("photos", body.photos);
+    if (body.documents) {
+      for (const doc of body.documents) {
+        if (
+          !doc.url ||
+          !(await FileModel.exists({ url: doc.url, folder: "certificates", status: "uploaded", deletedAt: null }))
+        )
+          throw ApiError.badRequest("Use an uploaded certificate.");
+      }
+    }
+
     if (body.documents != null) {
       product.set("documents", body.documents);
       product.documentation = documentationFromDocuments(body.documents);
@@ -1616,13 +1517,11 @@ crmRouter.patch(
     if (body.visibleInSearch != null) product.visibleInSearch = body.visibleInSearch;
 
     if (body.documents == null && product.documents?.length) {
-      product.documentation = documentationFromDocuments(
-        product.documents.map((d) => ({ status: d.status })),
-      );
+      product.documentation = documentationFromDocuments(product.documents.map((d) => ({ status: d.status })));
     }
 
     product.wizardStep = Math.max(product.wizardStep ?? 1, 4);
-    await product.save();
+    await saveRevision(product);
     res.json(serializeProduct(product.toObject() as LeanProduct));
   }),
 );
@@ -1639,9 +1538,43 @@ crmRouter.post(
       throw ApiError.badRequest("Product is not ready to publish — complete all wizard steps");
     }
 
+    for (const doc of product.documents) {
+      if (
+        doc.status !== "Pending" &&
+        (!doc.url ||
+          !(await FileModel.exists({ url: doc.url, folder: "certificates", status: "uploaded", deletedAt: null })))
+      )
+        throw ApiError.badRequest("Only uploaded certificates can be published.");
+    }
+    if (product.pendingRevision?.fields?.stock != null) {
+      const stored = await BilvaProductModel.findById(product._id).lean();
+      if (stored?.stock !== product.pendingRevision.baseStock)
+        throw ApiError.conflict("Stock changed since editing. Review inventory before publishing.");
+    }
+    product.categoryId = await resolveCategory(product.category);
+    const quote = quoteProduct(product, await loadStoredRates());
+    if (!quote || quote.price <= 0)
+      throw ApiError.badRequest("A positive price and matching metal rate are required.");
+    product.price = quote.price;
+    if (quote.ratePerGram) product.metalRatePerGram = quote.ratePerGram;
     product.status = "Published";
     product.wizardStep = 4;
-    await product.save();
+    product.pendingRevision = undefined;
+    product.$where = { updatedAt: product.updatedAt };
+    await mongoose.connection.transaction(async () => {
+      await product.save();
+      for (const doc of product.documents) {
+        if (!doc.url) continue;
+        await BilvaCertificateModel.updateOne(
+          { productId: product._id, fileUrl: doc.url },
+          {
+            $set: { sku: product.sku, title: doc.name, status: doc.status === "Pending" ? "Pending" : "Approved" },
+          },
+          { upsert: true },
+        );
+      }
+    });
+    notifyLandingRevalidate();
     res.json(serializeProduct(product.toObject() as LeanProduct));
   }),
 );
@@ -1651,7 +1584,7 @@ crmRouter.get(
   asyncHandler(async (req, res) => {
     const product = await BilvaProductModel.findOne({ sku: String(req.params.sku) }).lean<LeanProduct | null>();
     if (!product) throw ApiError.notFound("Product not found");
-    res.json(serializeProduct(product));
+    res.json({ ...serializeProduct(product), price: quoteProduct(product, await loadStoredRates())?.price ?? 0 });
   }),
 );
 
@@ -1695,7 +1628,7 @@ const productWizardOptional = z
 
 const productBody = z
   .object({
-    sku: z.string().min(1),
+    sku: skuSchema.transform((s) => s.toUpperCase()),
     name: z.string().min(1),
     category: z.string().min(1),
     detailLine: z.string().optional(),
@@ -1713,7 +1646,7 @@ const productBody = z
     metalWeightG: z.number().min(0).optional(),
   })
   .merge(productWizardOptional)
-  .passthrough();
+  .strict();
 
 crmRouter.post(
   "/products",
@@ -1722,7 +1655,8 @@ crmRouter.post(
     const body = req.body as z.infer<typeof productBody>;
     const exists = await BilvaProductModel.findOne({ sku: body.sku }).lean();
     if (exists) throw ApiError.conflict("SKU already exists");
-    const product = await BilvaProductModel.create(body);
+    if (body.status === "Published") throw ApiError.badRequest("Publish through the product wizard.");
+    const product = await BilvaProductModel.create({ ...body, categoryId: await resolveCategory(body.category) });
     res.status(201).json(serializeProduct(product.toObject() as LeanProduct));
   }),
 );
@@ -1731,10 +1665,12 @@ crmRouter.patch(
   "/products/:sku",
   validate({ body: productBody.partial().omit({ sku: true }) }),
   asyncHandler(async (req, res) => {
+    if (req.body.status === "Published") throw ApiError.badRequest("Publish through the product wizard.");
+    if (req.body.category) req.body.categoryId = await resolveCategory(req.body.category);
     const product = await BilvaProductModel.findOneAndUpdate(
-      { sku: String(req.params.sku) },
+      { sku: String(req.params.sku), status: "Draft" },
       { $set: req.body },
-      { new: true },
+      { new: true, runValidators: true },
     ).lean<LeanProduct | null>();
     if (!product) throw ApiError.notFound("Product not found");
     res.json(serializeProduct(product));
@@ -1756,7 +1692,7 @@ crmRouter.get(
     const query = req.query as unknown as { q?: string; page: number; perPage: number };
     const filter: Record<string, unknown> = {};
     if (query.q) {
-      const re = new RegExp(query.q.trim(), "i");
+      const re = new RegExp(literal(query.q.trim()), "i");
       filter.$or = [{ name: re }, { phone: re }, { email: re }, { pub_id: re }];
     }
     const todayStart = startOfIstDay();
@@ -1790,7 +1726,9 @@ crmRouter.get(
 crmRouter.get(
   "/customers/:id",
   asyncHandler(async (req, res) => {
-    const customer = await BilvaCustomerModel.findOne({ pub_id: String(req.params.id) }).lean<LeanCustomer | null>();
+    const customer = await BilvaCustomerModel.findOne({
+      pub_id: String(req.params.id),
+    }).lean<LeanCustomer | null>();
     if (!customer) throw ApiError.notFound("Customer not found");
     res.json({
       id: customer.pub_id,
@@ -1864,7 +1802,7 @@ const serializeInventoryItem = (p: LeanProduct) => ({
   name: p.name,
   category: p.category,
   stock: p.stock,
-  status: p.stock <= LOW_STOCK_THRESHOLD ? "Low stock" : "OK",
+  status: p.stock <= (p.lowStockAt ?? 10) ? "Low stock" : "OK",
   thumb: p.thumb,
 });
 
@@ -1886,7 +1824,7 @@ crmRouter.get(
       page: number;
       perPage: number;
     };
-    const filter = query.lowStockOnly ? { stock: { $lte: LOW_STOCK_THRESHOLD } } : {};
+    const filter = query.lowStockOnly ? lowStockFilter : {};
     const total = await BilvaProductModel.countDocuments(filter);
     const items = await BilvaProductModel.find(filter)
       .sort({ stock: 1, sku: 1 })
@@ -1927,9 +1865,7 @@ crmRouter.patch(
     const updated = await BilvaProductModel.findOneAndUpdate(
       // When removing units, only match if enough are on hand so stock never goes negative.
       { sku, ...(removing ? { stock: { $gte: -(body.adjustBy as number) } } : {}) },
-      body.stock != null
-        ? { $set: { stock: body.stock } }
-        : { $inc: { stock: body.adjustBy as number } },
+      body.stock != null ? { $set: { stock: body.stock } } : { $inc: { stock: body.adjustBy as number } },
       { new: true },
     ).lean<LeanProduct>();
 
@@ -1938,6 +1874,7 @@ crmRouter.patch(
       if (!exists) throw ApiError.notFound("Product not found");
       throw ApiError.badRequest("Not enough stock to remove that many units");
     }
+    notifyLandingRevalidate();
     res.json(serializeInventoryItem(updated));
   }),
 );
@@ -1945,6 +1882,7 @@ crmRouter.patch(
 crmRouter.get(
   "/metal-rates",
   asyncHandler(async (_req, res) => {
+    await ratesForOrderPricing();
     const rates = await BilvaMetalRateModel.find({}).sort({ metal: 1, purity: 1 }).lean();
     res.json({
       items: rates.map((r) => ({
@@ -2106,6 +2044,15 @@ crmRouter.post(
       const product = await BilvaProductModel.findOne({ sku: body.sku });
       productObjectId = product?._id;
     }
+    if ((body.productId || body.sku) && !productObjectId) throw ApiError.badRequest("Choose an existing product");
+    if (
+      body.fileUrl &&
+      !(await FileModel.exists({ url: body.fileUrl, folder: "certificates", status: "uploaded", deletedAt: null }))
+    )
+      throw ApiError.badRequest("Use a certificate upload");
+    if (body.status === "Approved" && !body.fileUrl) throw ApiError.badRequest("Upload a certificate first");
+    if (body.status === "Approved")
+      throw ApiError.badRequest("Create a pending certificate, then approve it after review.");
     const cert = await BilvaCertificateModel.create({
       productId: productObjectId,
       sku: body.sku,
@@ -2138,12 +2085,43 @@ crmRouter.patch(
     }),
   }),
   asyncHandler(async (req, res) => {
-    const cert = await BilvaCertificateModel.findOneAndUpdate(
-      { pub_id: String(req.params.id) },
-      { $set: req.body },
-      { new: true },
-    ).lean();
-    if (!cert) throw ApiError.notFound("Certificate not found");
+    const cert = await mongoose.connection.transaction(async () => {
+      const current = await BilvaCertificateModel.findOne({ pub_id: req.params.id });
+      if (!current) throw ApiError.notFound("Certificate not found");
+      const oldUrl = current.fileUrl;
+      current.set(req.body);
+      if (
+        current.status === "Approved" &&
+        (!current.fileUrl ||
+          !(await FileModel.exists({
+            url: current.fileUrl,
+            folder: "certificates",
+            status: "uploaded",
+            deletedAt: null,
+          })))
+      )
+        throw ApiError.badRequest("Upload a certificate first");
+      await current.save();
+      if (current.productId && current.fileUrl) {
+        const product = await BilvaProductModel.findById(current.productId);
+        if (product) {
+          const documents = product.documents
+            .filter((d) => d.url !== oldUrl && d.url !== current.fileUrl)
+            .map((d) => ({ name: d.name, url: d.url, status: d.status }));
+          if (current.status !== "Rejected")
+            documents.push({
+              name: current.title,
+              url: current.fileUrl,
+              status: current.status === "Approved" ? "Verified" : "Pending",
+            });
+          product.set("documents", documents);
+          product.documentation = documentationFromDocuments(documents);
+          await product.save();
+        }
+      }
+      return current;
+    });
+    notifyLandingRevalidate();
     res.json({
       id: cert.pub_id,
       productId: cert.productId ? String(cert.productId) : null,
@@ -2230,6 +2208,7 @@ crmRouter.post(
       sortOrder: body.sortOrder ?? 0,
       enabled: body.enabled ?? true,
     });
+    notifyLandingRevalidate();
     res.status(201).json(serializeCategory(cat));
   }),
 );
@@ -2255,20 +2234,41 @@ crmRouter.patch(
     };
     if (body.parentId !== undefined) {
       await assertCategoryParent(body.parentId, String(req.params.id));
+      if (body.parentId && (await BilvaCategoryModel.exists({ parentId: req.params.id })))
+        throw ApiError.badRequest("Move subcategories first.");
     }
     const $set: Record<string, unknown> = { ...body };
     if (body.parentId === "") $set.parentId = null;
     if (body.name && !body.slug) $set.slug = slugify(body.name);
-    const cat = await BilvaCategoryModel.findOneAndUpdate(
-      { pub_id: String(req.params.id) },
-      { $set },
-      { new: true },
-    ).lean();
-    if (!cat) throw ApiError.notFound("Category not found");
+    const cat = await mongoose.connection.transaction(async () => {
+      const old = await BilvaCategoryModel.findOne({ pub_id: req.params.id });
+      if (!old) throw ApiError.notFound("Category not found");
+      const previous = old.name;
+      old.set($set);
+      await old.save();
+      if (previous !== old.name) {
+        await BilvaProductModel.updateMany(
+          { $or: [{ categoryId: old.pub_id }, { category: previous }] },
+          { $set: { categoryId: old.pub_id, category: old.name, productType: old.name } },
+        );
+      }
+      return old;
+    });
+    notifyLandingRevalidate();
     res.json(serializeCategory(cat));
   }),
 );
 
+crmRouter.get(
+  "/enquiries/:id/attachment",
+  asyncHandler(async (req, res) => {
+    const record = await BilvaEnquiryModel.findOne({ pub_id: req.params.id }).select("+attachment").lean();
+    if (!record?.attachment) throw ApiError.notFound("Attachment missing");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.attachment("enquiry-" + record.pub_id + "." + record.attachmentName?.split(".").pop());
+    res.type("application/octet-stream").send(Buffer.from(record.attachment.buffer));
+  }),
+);
 crmRouter.get(
   "/enquiries",
   asyncHandler(async (_req, res) => {
@@ -2277,6 +2277,7 @@ crmRouter.get(
       items: items.map((e) => ({
         id: e.pub_id,
         companyName: e.companyName,
+        attachmentName: e.attachmentName,
         contactName: e.contactName,
         email: e.email,
         phone: e.phone ?? null,
@@ -2376,7 +2377,7 @@ const settingsBody = z
     if (body.deliveryStatusUrl) {
       try {
         const url = new URL(body.deliveryStatusUrl);
-        if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("bad protocol");
+        if (url.protocol !== "https:") throw new Error("bad protocol");
       } catch {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -2389,13 +2390,14 @@ const settingsBody = z
 
 crmRouter.put(
   "/settings",
+  requireRole("admin"),
   validate({ body: settingsBody }),
   asyncHandler(async (req, res) => {
     const body = req.body as z.infer<typeof settingsBody>;
-    const deliveryWebhookSecret =
-      body.deliveryByPartner && !body.deliveryWebhookSecret
-        ? randomBytes(24).toString("hex")
-        : body.deliveryWebhookSecret;
+    if (body.deliveryStatusUrl && new URL(body.deliveryStatusUrl).origin !== process.env.DELIVERY_PARTNER_ORIGIN)
+      throw ApiError.badRequest("Configure DELIVERY_PARTNER_ORIGIN for this partner first");
+    const previous = await getOrCreateBilvaSettings();
+    const deliveryWebhookSecret = body.deliveryWebhookSecret || previous.deliveryWebhookSecret || "";
     const settings = await BilvaSettingsModel.findOneAndUpdate(
       { key: "workspace" },
       {
@@ -2403,7 +2405,7 @@ crmRouter.put(
           name: body.name,
           currency: body.currency,
           timezone: body.timezone,
-          deliveryByPartner: body.deliveryByPartner,
+          deliveryByPartner: Boolean(body.deliveryByPartner && (body.deliveryStatusUrl || deliveryWebhookSecret)),
           deliveryPartnerName: body.deliveryPartnerName,
           deliveryWebhookSecret,
           deliveryStatusUrl: body.deliveryStatusUrl,
@@ -2420,6 +2422,9 @@ crmRouter.put(
 
 crmRouter.post(
   "/seed-demo",
+  requireRole("admin"),
+  (_req, _res, next) =>
+    next(process.env.NODE_ENV === "production" ? ApiError.forbidden("Demo seeding is disabled") : undefined),
   asyncHandler(async (_req, res) => {
     const categories = [
       { name: "Coins", slug: "coins", sortOrder: 1 },
@@ -2570,11 +2575,7 @@ crmRouter.post(
     ];
 
     for (const product of products) {
-      await BilvaProductModel.updateOne(
-        { sku: product.sku },
-        { $setOnInsert: product },
-        { upsert: true },
-      );
+      await BilvaProductModel.updateOne({ sku: product.sku }, { $setOnInsert: product }, { upsert: true });
     }
 
     const metalRates = [
@@ -2662,10 +2663,7 @@ crmRouter.post(
     }
 
     const productBySku = new Map(
-      (await BilvaProductModel.find({ sku: { $in: products.map((p) => p.sku) } })).map((p) => [
-        p.sku,
-        p,
-      ]),
+      (await BilvaProductModel.find({ sku: { $in: products.map((p) => p.sku) } })).map((p) => [p.sku, p]),
     );
 
     type SeedOrder = {
@@ -2803,8 +2801,7 @@ crmRouter.post(
         shippingAddressLines: seed.lines,
         pin: seed.pin,
         deliveryNotes: "Deliver during business hours\n(10:00 AM – 6:00 PM).",
-        paymentTransactionRef:
-          seed.paymentStatus === "Paid" ? `DEMO-TXN-${seed.orderId.slice(-6)}` : undefined,
+        paymentTransactionRef: seed.paymentStatus === "Paid" ? `DEMO-TXN-${seed.orderId.slice(-6)}` : undefined,
         metalLock:
           product.thumb === "gcoin" || product.thumb === "gbar"
             ? {
@@ -2820,10 +2817,7 @@ crmRouter.post(
           at: formatIstDateTime(createdAt),
         },
       });
-      await BilvaOrderModel.updateOne(
-        { _id: order._id },
-        { $set: { createdAt, updatedAt: createdAt } },
-      );
+      await BilvaOrderModel.updateOne({ _id: order._id }, { $set: { createdAt, updatedAt: createdAt } });
 
       await BilvaOrderItemModel.create({
         orderId: order._id,

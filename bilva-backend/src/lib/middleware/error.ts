@@ -28,6 +28,18 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return;
   }
 
+  if (err?.type === "entity.too.large" || err?.type === "entity.parse.failed") {
+    res
+      .status(err.type === "entity.too.large" ? 413 : 400)
+      .json({ error: { code: "VALIDATION_ERROR", message: "Invalid or oversized request body" } });
+    return;
+  }
+  if (err?.code === 11000) {
+    res
+      .status(409)
+      .json({ error: { code: "CONFLICT", message: "Record already exists. Refresh and try again." } });
+    return;
+  }
   logger.error("unhandled error", {
     err: (err as Error).message,
     stack: (err as Error).stack,

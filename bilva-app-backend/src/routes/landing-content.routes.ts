@@ -13,29 +13,21 @@ import {
   BILVA_LANDING_SECTION_TYPES,
 } from "../lib/index.js";
 import { LANDING_CONTENT_DEFAULTS } from "../lib/crm/landing-content-defaults.js";
-import {
-  ensureLandingStorefrontProducts,
-  importLandingMedia,
-} from "../lib/crm/content-bootstrap.js";
+import { ensureLandingStorefrontProducts, importLandingMedia } from "../lib/crm/content-bootstrap.js";
 import { notifyLandingRevalidate } from "../lib/crm/notify-landing-revalidate.js";
+import { availableFilter } from "../lib/commerce/orders.js";
+import { quoteProduct } from "../lib/crm/product-pricing.js";
+import { loadStoredRates } from "../lib/crm/sync-metal-rates.js";
 import { productHref } from "../lib/crm/product-href.js";
 import { enqueueOutbox } from "../lib/queue/outbox.js";
-import {
-  readPublicCache,
-  setPublicCacheHeaders,
-  writePublicCache,
-} from "../lib/cache/public-cache.js";
+import { readPublicCache, setPublicCacheHeaders, writePublicCache } from "../lib/cache/public-cache.js";
 
 export const landingContentCrmRouter = Router();
 export const landingContentPublicRouter = Router();
 export const catalogProductsPublicRouter = Router();
 
-landingContentPublicRouter.use(
-  rateLimit({ bucket: "public-landing-content", windowSeconds: 60, max: 120 }),
-);
-catalogProductsPublicRouter.use(
-  rateLimit({ bucket: "public-catalog", windowSeconds: 60, max: 120 }),
-);
+landingContentPublicRouter.use(rateLimit({ bucket: "public-landing-content", windowSeconds: 60, max: 120 }));
+catalogProductsPublicRouter.use(rateLimit({ bucket: "public-catalog", windowSeconds: 60, max: 120 }));
 
 landingContentCrmRouter.use(requireAuth, requireRole("staff", "admin"));
 
@@ -67,11 +59,13 @@ function formatInr(n: number) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(n);
 }
 
 function productBlob(p: {
+  publishTo?: string | null;
+  sku?: string;
   name?: string | null;
   detailLine?: string | null;
   metalLine?: string | null;
@@ -85,6 +79,8 @@ function productBlob(p: {
 }) {
   return [
     p.name,
+    p.publishTo,
+    p.sku,
     p.detailLine,
     p.metalLine,
     p.metal,
@@ -155,9 +151,7 @@ function serializeProductCard(p: {
   category?: string | null;
   tags?: string[] | null;
 }) {
-  const photos = [...(p.photos ?? [])].sort(
-    (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
-  );
+  const photos = [...(p.photos ?? [])].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   const cover = photos.find((x) => x.isCover) ?? photos[0];
   const subtitleParts = [
     p.metalLine || null,
@@ -209,9 +203,7 @@ landingContentPublicRouter.get(
     }
     const filter: Record<string, unknown> = { enabled: true };
     if (page) filter.pageKey = page;
-    const items = await BilvaLandingSectionModel.find(filter)
-      .sort({ pageKey: 1, sortOrder: 1, label: 1 })
-      .lean();
+    const items = await BilvaLandingSectionModel.find(filter).sort({ pageKey: 1, sortOrder: 1, label: 1 }).lean();
     const body = {
       items: items.map(serializeSection),
       pages: [...BILVA_LANDING_PAGE_KEYS],
@@ -242,7 +234,7 @@ catalogProductsPublicRouter.get(
       .slice(0, 50);
     const collection = (query.collection ?? "").toLowerCase();
     const q = (query.q ?? "").trim().toLowerCase();
-    const cacheKey = `catalog:${skus.join(",")}|${collection}|${q}`;
+    const cacheKey = "catalog:v2:" + JSON.stringify([skus, collection, q]);
     const cached = await readPublicCache<{ items: unknown[] }>(cacheKey);
     if (cached) {
       setPublicCacheHeaders(res);
@@ -251,29 +243,39 @@ catalogProductsPublicRouter.get(
       return;
     }
 
-    let items: ReturnType<typeof serializeProductCard>[] = [];
-    if (skus.length) {
-      const found = await BilvaProductModel.find({
-        sku: { $in: skus },
-        status: "Published",
-      }).lean();
-      const bySku = new Map(found.map((p) => [p.sku, p]));
-      items = skus
-        .map((sku) => bySku.get(sku))
-        .filter(Boolean)
-        .map((p) => serializeProductCard(p!));
-    } else if (collection || q) {
-      const found = await BilvaProductModel.find({ status: "Published" })
-        .sort({ featuredOnStorefront: -1, name: 1 })
-        .limit(80)
-        .lean();
-      items = found
-        .filter((p) => (collection ? matchesCollection(p, collection) : true))
-        .filter((p) => (q ? productBlob(p).includes(q) : true))
-        .slice(0, 60)
-        .map((p) => serializeProductCard(p));
-    }
-
+    const rates = await loadStoredRates();
+    const filter = {
+      ...(await availableFilter()),
+      stock: { $gt: 0 },
+      inStock: { $ne: false },
+      ...(skus.length ? { sku: { $in: skus } } : {}),
+      ...(q || collection === "search" ? { visibleInSearch: { $ne: false } } : {}),
+    };
+    const found = await BilvaProductModel.find(filter)
+      .select("-pendingRevision")
+      .sort({ featuredOnStorefront: -1, name: 1 })
+      .lean();
+    const bySku = new Map(found.map((p) => [p.sku, p]));
+    const selected = skus.length
+      ? skus.flatMap((s) => bySku.get(s) ?? [])
+      : found.filter(
+          (p) => (!collection || matchesCollection(p, collection)) && (!q || productBlob(p).includes(q)),
+        );
+    const items = selected.flatMap((p) => {
+      const price = quoteProduct(p, rates)?.price;
+      if (!price) return [];
+      return [
+        {
+          ...serializeProductCard({ ...p, price }),
+          stock: p.stock,
+          description: p.shortDescription || p.detailLine,
+          photos: p.photos.map((photo) => photo.url),
+          certificates: p.showCertificateOnPage
+            ? p.documents.filter((d) => d.status !== "Pending" && d.url).map((d) => ({ name: d.name, url: d.url }))
+            : [],
+        },
+      ];
+    });
     const body = { items };
     await writePublicCache(cacheKey, body);
     setPublicCacheHeaders(res);
@@ -293,9 +295,7 @@ landingContentCrmRouter.get(
     const page = (req.query as { page?: string }).page;
     const filter: Record<string, unknown> = {};
     if (page) filter.pageKey = page;
-    const items = await BilvaLandingSectionModel.find(filter)
-      .sort({ pageKey: 1, sortOrder: 1, label: 1 })
-      .lean();
+    const items = await BilvaLandingSectionModel.find(filter).sort({ pageKey: 1, sortOrder: 1, label: 1 }).lean();
     res.json({
       items: items.map(serializeSection),
       pages: [...BILVA_LANDING_PAGE_KEYS],
@@ -331,9 +331,7 @@ landingContentCrmRouter.post(
     }
     await ensureLandingStorefrontProducts();
     notifyLandingRevalidate();
-    const items = await BilvaLandingSectionModel.find()
-      .sort({ pageKey: 1, sortOrder: 1 })
-      .lean();
+    const items = await BilvaLandingSectionModel.find().sort({ pageKey: 1, sortOrder: 1 }).lean();
     res.status(201).json({
       ok: true,
       created,

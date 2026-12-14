@@ -1,63 +1,56 @@
 import type { Request, Response } from "express";
+import { createHash } from "node:crypto";
+import mongoose from "mongoose";
 import { ApiError } from "../errors/index.js";
 import { BilvaIdempotencyModel } from "../models/bilva-idempotency.model.js";
 
-const KEY_PATTERN = /^[A-Za-z0-9_.:-]{8,80}$/;
-const TTL_MS = 24 * 60 * 60 * 1000;
-
-function isDuplicateKey(err: unknown) {
-  return typeof err === "object" && err !== null && "code" in err && (err as { code?: number }).code === 11000;
+export function requestIdentity(req: Request, scope: string) {
+  const key = req.header("idempotency-key")?.trim() || "";
+  if (!/^[A-Za-z0-9_.:-]{8,80}$/.test(key)) throw ApiError.badRequest("Provide a valid Idempotency-Key.");
+  const actorId = req.user!.sub;
+  const digest = createHash("sha256").update(JSON.stringify(req.body)).digest("hex");
+  return { actorId, scope, key, digest, checkoutKey: [actorId, scope, key].join("/") };
 }
 
-/**
- * Runs `work` once per Idempotency-Key. A retry returns the stored response.
- * The key is claimed before the write so two identical requests cannot both insert.
- */
+// Mongoose transactionAsyncLocalStorage propagates the session to every write in work.
 export async function runIdempotent<T>(
   req: Request,
   res: Response,
   scope: string,
   work: () => Promise<{ status: number; body: T }>,
 ) {
-  const key = String(req.header("idempotency-key") || "").trim();
-  if (!KEY_PATTERN.test(key)) {
-    throw ApiError.badRequest("Idempotency-Key must be 8–80 letters, numbers, or . _ : -");
-  }
-  const actorId = req.user?.sub || req.ip || "anon";
-  const expiresAt = new Date(Date.now() + TTL_MS);
-
-  let prior: { status: number; body: T | null } | null = null;
-  try {
-    prior = await BilvaIdempotencyModel.findOneAndUpdate(
-      { actorId, scope, key },
-      { $setOnInsert: { actorId, scope, key, status: 0, body: null, expiresAt } },
-      { upsert: true, new: false },
-    ).lean<{ status: number; body: T | null } | null>();
-  } catch (err) {
-    if (!isDuplicateKey(err)) throw err;
-    prior = await BilvaIdempotencyModel.findOne({ actorId, scope, key }).lean<{
-      status: number;
-      body: T | null;
-    } | null>();
-  }
-
-  if (prior && prior.status > 0) {
-    res.setHeader("Idempotent-Replay", "true");
-    return res.status(prior.status).json(prior.body);
-  }
-  if (prior && prior.status === 0) {
-    throw ApiError.conflict("A request with this Idempotency-Key is already in progress");
-  }
-
-  try {
-    const result = await work();
-    await BilvaIdempotencyModel.updateOne(
-      { actorId, scope, key },
-      { $set: { status: result.status, body: result.body } },
-    );
-    return res.status(result.status).json(result.body);
-  } catch (err) {
-    await BilvaIdempotencyModel.deleteOne({ actorId, scope, key, status: 0 });
-    throw err;
-  }
+  const { actorId, scope: action, key, digest } = requestIdentity(req, scope);
+  const filter = { actorId, scope: action, key };
+  const read = async () => {
+    const prior = await BilvaIdempotencyModel.findOne(filter).lean();
+    if (!prior) return null;
+    if (prior.digest !== digest || !prior.status)
+      throw ApiError.conflict("Use a new key for a different request.");
+    return { status: prior.status, body: prior.body, replay: true };
+  };
+  const result = await mongoose.connection
+    .transaction(async () => {
+      const cached = await read();
+      if (cached) return cached;
+      const claim = await BilvaIdempotencyModel.create({
+        ...filter,
+        digest,
+        status: 0,
+        expiresAt: new Date(Date.now() + 86400000),
+      });
+      const completed = await work();
+      claim.status = completed.status;
+      claim.body = completed.body;
+      await claim.save();
+      return { ...completed, replay: false };
+    })
+    .catch(async (err) => {
+      if (err.code === 11000) {
+        const saved = await read();
+        if (saved) return saved;
+      }
+      throw err;
+    });
+  if (result.replay) res.setHeader("Idempotent-Replay", "true");
+  return res.status(result.status).json(result.body);
 }

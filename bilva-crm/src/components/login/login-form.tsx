@@ -52,7 +52,7 @@ export function LoginForm({ onComplete }: LoginFormProps) {
   async function sendCode() {
     const result = await adminStart(email);
     setDevCode(result.devCode ?? "");
-    setStaticOtp(result.otpDelivery === "static");
+    setStaticOtp(result.otpDelivery === "local");
     setResendIn(RESEND_COOLDOWN_SECONDS);
   }
 
@@ -161,7 +161,7 @@ export function LoginForm({ onComplete }: LoginFormProps) {
               label="Enter OTP"
               hint={
                 staticOtp
-                  ? "Enter your one-time password to continue."
+                  ? "Use the one-time code from your local operator."
                   : "We've sent a one-time password to your email address."
               }
               value={otp}
@@ -174,7 +174,7 @@ export function LoginForm({ onComplete }: LoginFormProps) {
               <button type="button" className="bilva-login-link" onClick={() => restart()}>
                 Use a different email
               </button>
-              {staticOtp ? null : (
+              {
                 <button
                   type="button"
                   className="bilva-login-link"
@@ -183,7 +183,7 @@ export function LoginForm({ onComplete }: LoginFormProps) {
                 >
                   {resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend code"}
                 </button>
-              )}
+              }
             </div>
             {devCode ? <p className="bilva-login-dev">Development code: {devCode}</p> : null}
           </>

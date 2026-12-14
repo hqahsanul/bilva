@@ -18,7 +18,7 @@ export const requireAuth = async (req: Request, _res: Response, next: NextFuncti
     const header = req.headers.authorization;
     if (!header || !header.startsWith("Bearer ")) throw ApiError.unauthorized();
     req.user = verifyAccess(header.substring(7));
-    req.authUserId = await resolveAuthUserId(req.user.sub);
+    req.authUserId = await resolveAuthUserId(req.user.sub, req.user.role);
     next();
   } catch (err) {
     next(err instanceof ApiError ? err : ApiError.unauthorized());

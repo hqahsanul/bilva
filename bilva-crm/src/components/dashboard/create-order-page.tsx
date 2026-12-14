@@ -27,7 +27,7 @@ import {
   type CreateOrderCustomer,
   type CreateOrderProduct,
 } from "@/components/dashboard/create-order-data";
-import { createOrder, listCustomers, listProducts } from "@/lib/crm-api";
+import { quoteStoreOrder, createOrder, listCustomers, listProducts } from "@/lib/crm-api";
 import type { ProductRow } from "@/components/dashboard/products-data";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -90,8 +90,34 @@ export function CreateOrderPage() {
   });
   const [products, setProducts] = useState<CreateOrderProduct[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const [shippingAddress, setShippingAddress] = useState(
-    "Delivery address to be confirmed with customer",
+  const [shippingAddress, setShippingAddress] = useState("");
+  const [pin, setPin] = useState("");
+  const [key, setKey] = useState("");
+  const [draftId, setDraftId] = useState("");
+  useEffect(() => {
+    const token = localStorage.getItem("bilva_access_token");
+    if (!token) return;
+    const id =
+      "bilva-store-draft:" +
+      JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub;
+    setDraftId(id);
+    const raw = sessionStorage.getItem(id);
+    if (!raw) return;
+    try {
+      const d = JSON.parse(raw);
+      setCustomer(d.customer);
+      setContactPhone(d.contactPhone);
+      setContactEmail(d.contactEmail);
+      setProducts(d.products);
+      setShippingAddress(d.shippingAddress);
+      setPin(d.pin);
+    } catch {
+      sessionStorage.removeItem(id);
+    }
+  }, []);
+  useEffect(
+    () => setKey(Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-")),
+    [customer, contactPhone, contactEmail, products, shippingAddress, pin],
   );
 
   const itemCount = products.reduce((sum, item) => sum + item.quantity, 0);
@@ -105,9 +131,7 @@ export function CreateOrderPage() {
     setProducts((current) =>
       current
         .map((item) =>
-          item.id === id
-            ? { ...item, quantity: Math.max(0, item.quantity + delta) }
-            : item,
+          item.id === id ? { ...item, quantity: Math.max(0, item.quantity + delta) } : item,
         )
         .filter((item) => item.quantity > 0),
     );
@@ -202,7 +226,25 @@ export function CreateOrderPage() {
     }
     setSubmitting(true);
     try {
+      if (!/^[1-9]\d{5}$/.test(pin) || shippingAddress.trim().length < 5)
+        throw new Error("Enter the full shipping address and a six-digit PIN.");
+      const quote = await quoteStoreOrder(products.map((p) => ({ sku: p.sku, qty: p.quantity })));
+      if (
+        products.some((p) => quote.lines.find((l) => l.sku === p.sku)?.unitPrice !== p.unitPrice)
+      ) {
+        setProducts(
+          products.map((p) => ({
+            ...p,
+            unitPrice: quote.lines.find((l) => l.sku === p.sku)?.unitPrice ?? p.unitPrice,
+          })),
+        );
+        toast.info("Prices changed. Review the updated order total and submit again.");
+        return;
+      }
       const created = await createOrder({
+        requestKey: key,
+        expectedTotal: total,
+        recipient: { name: customer.name, phone: contactPhone.trim(), email: contactEmail.trim() },
         customerId: customer.id || undefined,
         customer: customer.id
           ? undefined
@@ -215,11 +257,12 @@ export function CreateOrderPage() {
         items: products.map((p) => ({ sku: p.sku, qty: p.quantity })),
         channel: "Store",
         shippingAddress: shippingAddress.trim() || "Address pending",
-        pin: "",
+        pin,
         paymentStatus: "Pending",
         packaging: CREATE_ORDER_PACKAGING,
         insurance: CREATE_ORDER_INSURANCE,
       });
+      sessionStorage.removeItem(draftId);
       toast.success(`Order ${created.id} created`);
       router.push(`/orders/${created.id}`);
     } catch (err) {
@@ -309,7 +352,7 @@ export function CreateOrderPage() {
                 onClick={() => {
                   setCustomer({
                     id: "",
-                    name: "New customer",
+                    name: "",
                     phone: contactPhone,
                     email: contactEmail,
                     verified: false,
@@ -393,7 +436,10 @@ export function CreateOrderPage() {
                     className="h-auto border-0 bg-transparent p-0 text-[13.5px] shadow-none focus-visible:ring-0"
                   />
                   {contactPhone.trim() ? (
-                    <Check className="h-[18px] w-[18px] shrink-0 text-[#0f7a36]" strokeWidth={2.2} />
+                    <Check
+                      className="h-[18px] w-[18px] shrink-0 text-[#0f7a36]"
+                      strokeWidth={2.2}
+                    />
                   ) : null}
                 </div>
               </div>
@@ -408,7 +454,10 @@ export function CreateOrderPage() {
                     className="h-auto border-0 bg-transparent p-0 text-[13.5px] shadow-none focus-visible:ring-0"
                   />
                   {contactEmail.trim() ? (
-                    <Check className="h-[18px] w-[18px] shrink-0 text-[#0f7a36]" strokeWidth={2.2} />
+                    <Check
+                      className="h-[18px] w-[18px] shrink-0 text-[#0f7a36]"
+                      strokeWidth={2.2}
+                    />
                   ) : null}
                 </div>
               </div>
@@ -452,8 +501,21 @@ export function CreateOrderPage() {
               </ul>
             ) : null}
             <label className="mt-4 mb-1.5 block text-[12.5px] font-bold text-[#0d1a12]">
-              Shipping address
+              Recipient
             </label>
+            <Input
+              placeholder="Full name"
+              value={customer.name}
+              onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
+            />
+            <label className="mt-3 block">Postal PIN</label>
+            <Input
+              inputMode="numeric"
+              value={pin}
+              maxLength={6}
+              onChange={(e) => setPin(e.target.value)}
+            />
+            <label className="mt-3 block">Shipping address</label>
             <Input
               value={shippingAddress}
               onChange={(event) => setShippingAddress(event.target.value)}
@@ -469,7 +531,9 @@ export function CreateOrderPage() {
               LIVE
             </span>
           </h2>
-          <p className="mt-1 mb-2 text-[12.5px] text-[#46514a]">Indicative summary for this order.</p>
+          <p className="mt-1 mb-2 text-[12.5px] text-[#46514a]">
+            Indicative summary for this order.
+          </p>
 
           <div className="mt-1.5 flex items-center justify-between border-b border-[#e4e8e5] py-3.5 text-[13px]">
             <span>
@@ -492,7 +556,9 @@ export function CreateOrderPage() {
               </span>
               <small className="mt-0.5 block text-[11px] text-[#5b6660]">Covered by Bilva</small>
             </span>
-            <b className="text-[14px] font-bold text-[#0f7a36]">{formatInr(CREATE_ORDER_INSURANCE)}</b>
+            <b className="text-[14px] font-bold text-[#0f7a36]">
+              {formatInr(CREATE_ORDER_INSURANCE)}
+            </b>
           </div>
 
           <div className="mt-1.5 flex items-center justify-between rounded-md bg-[#e1f2dc] px-2.5 py-3 font-bold text-[#0d1a12]">
@@ -523,14 +589,12 @@ export function CreateOrderPage() {
                 </TableHead>
                 <TableHead className="h-auto bg-[#f1f3f2] px-2 py-3.5 text-center text-[12.5px] font-bold leading-[1.25] text-[#0d1a12]">
                   Unit price
-                  <small className="block text-[11.5px] font-normal text-[#46514a]">(DEMO)</small>
                 </TableHead>
                 <TableHead className="h-auto bg-[#f1f3f2] px-2 py-3.5 text-center text-[12.5px] font-bold text-[#0d1a12]">
                   Quantity
                 </TableHead>
                 <TableHead className="h-auto bg-[#f1f3f2] px-2 py-3.5 text-center text-[12.5px] font-bold leading-[1.25] text-[#0d1a12]">
                   Amount
-                  <small className="block text-[11.5px] font-normal text-[#46514a]">(DEMO)</small>
                 </TableHead>
                 <TableHead className="h-auto w-10 bg-[#f1f3f2] px-2 py-3.5" />
               </TableRow>
@@ -564,7 +628,9 @@ export function CreateOrderPage() {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="px-2 py-3 text-center text-[13px]">{item.weight}</TableCell>
+                    <TableCell className="px-2 py-3 text-center text-[13px]">
+                      {item.weight}
+                    </TableCell>
                     <TableCell className="whitespace-pre-line px-2 py-3 text-center text-[13px] leading-[1.25]">
                       {item.purity}
                     </TableCell>
@@ -631,10 +697,33 @@ export function CreateOrderPage() {
         <Button
           type="button"
           variant="outline"
-          onClick={() => router.push("/orders")}
+          onClick={() => {
+            sessionStorage.removeItem(draftId);
+            router.push("/orders");
+          }}
           className="h-[42px] rounded-md border-[1.5px] border-[#cfd6d2] bg-white px-4 text-[14px] font-semibold text-[#0d1a12] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
         >
           Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            sessionStorage.setItem(
+              draftId,
+              JSON.stringify({
+                customer,
+                contactPhone,
+                contactEmail,
+                products,
+                shippingAddress,
+                pin,
+              }),
+            );
+            toast.success("Draft saved for this tab");
+          }}
+        >
+          Save draft
         </Button>
         <Button
           type="button"

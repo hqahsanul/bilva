@@ -75,6 +75,11 @@ function saveCustomerSession(session: CustomerSession) {
 
 export function clearCustomerSession() {
   if (typeof window === "undefined") return;
+  const id = getCustomerSession()?.user.id;
+  for (const prefix of ["bilva-bag-v2:", "bilva-wishlist-v2:"])
+    window.localStorage.removeItem(prefix + id);
+  for (const key of Object.keys(sessionStorage))
+    if (key.startsWith("bilva-checkout-")) sessionStorage.removeItem(key);
   window.localStorage.removeItem(STORAGE_KEY);
   clearSessionCookie();
   notifySessionChange();
@@ -93,7 +98,10 @@ async function readBody(res: Response): Promise<{
   };
 }
 
-function errorMessage(data: { error?: { message?: string }; message?: string; detail?: string }, fallback: string) {
+function errorMessage(
+  data: { error?: { message?: string }; message?: string; detail?: string },
+  fallback: string,
+) {
   return data.error?.message || data.message || data.detail || fallback;
 }
 
@@ -114,7 +122,10 @@ async function postJson<T>(path: string, body: unknown, token?: string): Promise
 
   const data = await readBody(res);
   if (!res.ok) {
-    throw new CustomerApiError(errorMessage(data, "Something went wrong. Please try again."), res.status);
+    throw new CustomerApiError(
+      errorMessage(data, "Something went wrong. Please try again."),
+      res.status,
+    );
   }
   return data as T;
 }
@@ -178,7 +189,8 @@ async function fetchMe(token: string): Promise<CustomerUser> {
 export type CustomerOtpStart = {
   exists: boolean;
   channel: CustomerAuthChannel;
-  delivery: "whatsapp" | "email";
+  delivery: "whatsapp" | "email" | "local" | "development";
+  devCode?: string;
   maskedPhone?: string;
   maskedEmail?: string;
 };
@@ -223,7 +235,13 @@ export async function signupCustomer(input: {
  * Confirm a stored session with the API. A failed or revoked token is removed.
  * A network failure keeps the last successful session.
  */
-export async function restoreCustomerSession(): Promise<CustomerSession | null> {
+let restoring: Promise<CustomerSession | null> | null = null;
+export function restoreCustomerSession() {
+  return (restoring ??= restoreSession().finally(() => {
+    restoring = null;
+  }));
+}
+async function restoreSession(): Promise<CustomerSession | null> {
   const stored = getCustomerSession();
   if (!stored) {
     clearSessionCookie();
@@ -233,6 +251,7 @@ export async function restoreCustomerSession(): Promise<CustomerSession | null> 
   try {
     const user = await fetchMe(stored.accessToken);
     const next = { ...stored, user };
+    if (getCustomerSession()?.refreshToken !== stored.refreshToken) return getCustomerSession();
     saveCustomerSession(next);
     return next;
   } catch (err) {
@@ -250,9 +269,11 @@ export async function restoreCustomerSession(): Promise<CustomerSession | null> 
     if (!accessToken || !refreshToken) throw new CustomerApiError("Session expired.", 401);
     const user = await fetchMe(accessToken);
     const next = { accessToken, refreshToken, user };
+    if (getCustomerSession()?.refreshToken !== stored.refreshToken) return getCustomerSession();
     saveCustomerSession(next);
     return next;
   } catch {
+    if (getCustomerSession()?.refreshToken !== stored.refreshToken) return getCustomerSession();
     clearCustomerSession();
     return null;
   }
@@ -273,17 +294,18 @@ export type CustomerOrder = {
   orderId: string;
   date: string;
   paymentStatus: string;
+  paymentMode?: string;
   fulfilmentStatus: string;
   totalLabel: string;
   items: CustomerOrderLine[];
 };
 
 /** Orders for the signed-in shopper. Empty when signed out or when this account has none. */
-export async function fetchCustomerOrders(): Promise<CustomerOrder[] | null> {
+export async function fetchCustomerOrders(offset = 0): Promise<CustomerOrder[] | null> {
   const session = getCustomerSession();
   if (!session) return [];
   try {
-    const res = await fetch(`${apiBase()}/auth/customer/orders`, {
+    const res = await fetch(`${apiBase()}/auth/customer/orders?offset=${offset}`, {
       headers: { Authorization: `Bearer ${session.accessToken}` },
     });
     if (res.status === 401 || res.status === 403) return [];

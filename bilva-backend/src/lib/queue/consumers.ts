@@ -39,17 +39,20 @@ async function reconcileOrder(payload: { orderId?: string }) {
   const items = await BilvaOrderItemModel.find({ orderId: order._id }).lean();
   if (!items.length) throw new Error(`order ${orderId} has no lines yet`);
 
-  const sum = items.reduce((total, item) => total + item.lineTotal, 0);
+  const sum =
+    Math.round(
+      (items.reduce((total, item) => total + item.lineTotal, 0) + order.packaging + order.insurance) * 100,
+    ) / 100;
   if (sum !== order.totalAmount) {
     logger.warn("order total did not match its lines", {
       orderId,
       stored: order.totalAmount,
       lines: sum,
     });
-    order.totalAmount = sum;
-    await order.save();
+    throw new Error("Order totals require reconciliation");
   }
 
+  if (order.checkoutKey) return;
   const noted = await BilvaOrderHistoryModel.findOne({
     orderId: order._id,
     title: "Website order placed",
@@ -81,7 +84,7 @@ export async function startDomainConsumers() {
   const handle = (eventId: string, kind: string, payload: unknown) =>
     applyOnce(eventId, kind, () => applyEvent(kind, (payload ?? {}) as Record<string, unknown>));
 
-  await startKafkaConsumer((message) => handle(message.eventId, message.kind, message.payload)).catch(
-    (err) => logger.warn("kafka consumer unavailable", { err: (err as Error).message }),
+  await startKafkaConsumer((message) => handle(message.eventId, message.kind, message.payload)).catch((err) =>
+    logger.warn("kafka consumer unavailable", { err: (err as Error).message }),
   );
 }

@@ -49,16 +49,18 @@ export function serializeBilvaSettings(settings: {
     timezone: settings.timezone || DEFAULT_BILVA_SETTINGS.timezone,
     deliveryByPartner: settings.deliveryByPartner === true,
     deliveryPartnerName: settings.deliveryPartnerName ?? "",
-    deliveryWebhookSecret: settings.deliveryWebhookSecret ?? "",
+    deliveryWebhookSecret: "",
+    webhookConfigured: Boolean(settings.deliveryWebhookSecret),
     deliveryStatusUrl: settings.deliveryStatusUrl ?? "",
   };
 }
 
 export async function getOrCreateBilvaSettings() {
-  const existing = await BilvaSettingsModel.findOne({ key: "workspace" }).lean();
-  if (existing) return existing;
-  return BilvaSettingsModel.create({
-    key: "workspace",
-    ...DEFAULT_BILVA_SETTINGS,
-  });
+  return BilvaSettingsModel.findOneAndUpdate(
+    { key: "workspace" },
+    { $setOnInsert: { key: "workspace", ...DEFAULT_BILVA_SETTINGS } },
+    { upsert: true, new: true },
+  )
+    .lean()
+    .orFail();
 }

@@ -22,11 +22,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
-import {
-  BAG_PATH,
-  CHECKOUT_PATH,
-  CHECKOUT_REVIEW_PATH,
-} from "@/lib/bilva-collection-routes";
+import { BAG_PATH, CHECKOUT_PATH, CHECKOUT_REVIEW_PATH } from "@/lib/bilva-collection-routes";
 import { loginRedirectPath } from "@/lib/bilva-auth-routes";
 import {
   deleteAccountAddress,
@@ -37,14 +33,9 @@ import {
   writeCheckoutAddress,
 } from "@/lib/bilva-account-commerce";
 import { useBilvaBag } from "@/lib/bilva-bag-store";
-import {
-  getCustomerSession,
-  restoreCustomerSession,
-} from "@/lib/bilva-customer-session";
+import { getCustomerSession, restoreCustomerSession } from "@/lib/bilva-customer-session";
 import { CHECKOUT_DELIVERY_DATA } from "@/data/bilva/checkout-delivery";
-import {
-  BilvaChooseAddressList,
-} from "@/components/bilva/use-cases/bilva-use-case-states";
+import { BilvaChooseAddressList } from "@/components/bilva/use-cases/bilva-use-case-states";
 
 function splitPhone(raw?: string) {
   const digits = (raw || "").replace(/\D/g, "");
@@ -91,6 +82,9 @@ export function BilvaCheckoutDeliveryPage() {
   const [landmark, setLandmark] = useState("");
   const [addressLabel, setAddressLabel] = useState("Home");
   const [saveAddress, setSaveAddress] = useState(true);
+  const [accountOnly, setAccountOnly] = useState(false);
+  useEffect(() => setAccountOnly(new URLSearchParams(window.location.search).has("addresses")), []);
+  const [billingAddress, setBillingAddress] = useState("");
   const [billingSame, setBillingSame] = useState(true);
 
   const router = useRouter();
@@ -113,7 +107,9 @@ export function BilvaCheckoutDeliveryPage() {
     if (addr.email) setEmail(addr.email);
     if (addr.phone) {
       const parsed = splitPhone(addr.phone);
-      setCountryCode(parsed.countryCode.startsWith("+") ? parsed.countryCode : `+${parsed.countryCode}`);
+      setCountryCode(
+        parsed.countryCode.startsWith("+") ? parsed.countryCode : `+${parsed.countryCode}`,
+      );
       setPhone(parsed.phone);
     }
     setFormError(null);
@@ -149,7 +145,10 @@ export function BilvaCheckoutDeliveryPage() {
       setPhone((session.user.phone || "").replace(/\D/g, "").slice(-10));
       setFullName(session.user.name || "");
       setAddressesLoading(true);
-      const items = await fetchAccountAddresses();
+      const items = await fetchAccountAddresses().catch(() => {
+        setFormError("Saved addresses unavailable. Refresh to retry.");
+        return [];
+      });
       if (cancelled) return;
       setSavedAddresses(items);
       setAddressesLoading(false);
@@ -163,7 +162,8 @@ export function BilvaCheckoutDeliveryPage() {
 
   useEffect(() => {
     if (!bag.ready) return;
-    if (!bag.items.length) router.replace(BAG_PATH);
+    if (!bag.items.length && !window.location.search.includes("addresses=1"))
+      router.replace(BAG_PATH);
   }, [bag.ready, bag.items.length, router]);
 
   const handleSelectAddress = (id: string) => {
@@ -217,7 +217,13 @@ export function BilvaCheckoutDeliveryPage() {
       .map((line) => line.trim())
       .filter(Boolean);
     const phoneLabel = `${countryCode} ${phoneDigits}`;
+    if (!billingSame && billingAddress.trim().length < 5) {
+      setFormError("Enter the billing address.");
+      return;
+    }
     writeCheckoutAddress({
+      sendUpdates,
+      billingAddress: billingSame ? undefined : billingAddress.trim(),
       shippingAddress: lines.join(", "),
       shippingAddressLines: lines,
       pin: pincode,
@@ -230,7 +236,7 @@ export function BilvaCheckoutDeliveryPage() {
     setSaving(true);
     void (async () => {
       try {
-        if (saveAddress || selectedAddressId) {
+        if (saveAddress || accountOnly) {
           const draft = {
             id: selectedAddressId || undefined,
             label: addressLabel.trim() || "Home",
@@ -247,62 +253,13 @@ export function BilvaCheckoutDeliveryPage() {
               !savedAddresses.length ||
               Boolean(
                 selectedAddressId &&
-                  savedAddresses.find((a) => a.id === selectedAddressId)?.isDefault,
+                savedAddresses.find((a) => a.id === selectedAddressId)?.isDefault,
               ),
           };
-          const nextItems = selectedAddressId
-            ? savedAddresses.map((item) =>
-                item.id === selectedAddressId
-                  ? {
-                      id: item.id,
-                      label: draft.label,
-                      fullName: draft.fullName,
-                      addressLine1: draft.addressLine1,
-                      addressLine2: draft.addressLine2,
-                      landmark: draft.landmark,
-                      city: draft.city,
-                      state: draft.state,
-                      pin: draft.pin,
-                      phone: draft.phone,
-                      email: draft.email,
-                      isDefault: draft.isDefault,
-                    }
-                  : {
-                      id: item.id,
-                      label: item.label,
-                      fullName: item.fullName,
-                      addressLine1: item.addressLine1,
-                      addressLine2: item.addressLine2,
-                      landmark: item.landmark,
-                      city: item.city,
-                      state: item.state,
-                      pin: item.pin,
-                      phone: item.phone,
-                      email: item.email,
-                      isDefault: item.isDefault,
-                    },
-              )
-            : [
-                ...savedAddresses.map((item) => ({
-                  id: item.id,
-                  label: item.label,
-                  fullName: item.fullName,
-                  addressLine1: item.addressLine1,
-                  addressLine2: item.addressLine2,
-                  landmark: item.landmark,
-                  city: item.city,
-                  state: item.state,
-                  pin: item.pin,
-                  phone: item.phone,
-                  email: item.email,
-                  isDefault: false,
-                })),
-                { ...draft, isDefault: !savedAddresses.length },
-              ];
-          const saved = await saveAccountAddresses(nextItems);
+          const saved = await saveAccountAddresses([draft]);
           setSavedAddresses(saved);
         }
-        router.push(CHECKOUT_REVIEW_PATH);
+        router.push(accountOnly ? "/my-account" : CHECKOUT_REVIEW_PATH);
       } catch (err) {
         setFormError(err instanceof Error ? err.message : "Could not save this address.");
         setSaving(false);
@@ -316,10 +273,16 @@ export function BilvaCheckoutDeliveryPage() {
       {/* TOP HEADER: Brand + Secure Checkout + 3-Step Stepper           */}
       {/* ============================================================= */}
       <header className="w-full bg-[#FAF7F2] border-b border-[#EAE4D8] py-4 sm:py-5">
-        <div className={`${BILVA_SITE_SHELL_CLASS} flex flex-wrap items-center justify-between gap-4`}>
+        <div
+          className={`${BILVA_SITE_SHELL_CLASS} flex flex-wrap items-center justify-between gap-4`}
+        >
           {/* Left: Bilva Brand & Secure Checkout */}
           <div className="flex items-center gap-3 sm:gap-4">
-            <Link href="/" className="flex items-center gap-2 group cursor-pointer" aria-label="Bilva Home">
+            <Link
+              href="/"
+              className="flex items-center gap-2 group cursor-pointer"
+              aria-label="Bilva Home"
+            >
               {/* Bilva Branch / Leaves Icon */}
               <svg
                 width="34"
@@ -329,9 +292,18 @@ export function BilvaCheckoutDeliveryPage() {
                 className="transition-transform duration-300 group-hover:scale-105"
                 aria-hidden
               >
-                <path d="M22 2C20.8 8.5 17.5 14.2 22 21.5C26.5 14.2 23.2 8.5 22 2Z" fill="#13382C" />
-                <path d="M21 20.5C14.5 18.2 10.2 13 12.2 6.5C18.8 9.8 19.8 15.2 21 20.5Z" fill="#1F4D3E" />
-                <path d="M23 20.5C29.5 18.2 33.8 13 31.8 6.5C25.2 9.8 24.2 15.2 23 20.5Z" fill="#2E6B57" />
+                <path
+                  d="M22 2C20.8 8.5 17.5 14.2 22 21.5C26.5 14.2 23.2 8.5 22 2Z"
+                  fill="#13382C"
+                />
+                <path
+                  d="M21 20.5C14.5 18.2 10.2 13 12.2 6.5C18.8 9.8 19.8 15.2 21 20.5Z"
+                  fill="#1F4D3E"
+                />
+                <path
+                  d="M23 20.5C29.5 18.2 33.8 13 31.8 6.5C25.2 9.8 24.2 15.2 23 20.5Z"
+                  fill="#2E6B57"
+                />
               </svg>
               <span className="font-serif text-[22px] sm:text-[24px] tracking-[0.2em] font-medium text-[#13382C]">
                 BILVA
@@ -358,9 +330,7 @@ export function BilvaCheckoutDeliveryPage() {
 
               return (
                 <div key={step.number} className="flex items-center gap-2 sm:gap-3">
-                  <div
-                    className="flex items-center gap-2"
-                  >
+                  <div className="flex items-center gap-2">
                     <span
                       className={`h-6 w-6 rounded-full flex items-center justify-center font-sans text-[12px] font-semibold transition-all ${
                         isCurrent || isPassed
@@ -372,18 +342,14 @@ export function BilvaCheckoutDeliveryPage() {
                     </span>
                     <span
                       className={`font-sans text-[13px] ${
-                        isCurrent
-                          ? "font-semibold text-[#13382C]"
-                          : "font-medium text-[#5C6B62]"
+                        isCurrent ? "font-semibold text-[#13382C]" : "font-medium text-[#5C6B62]"
                       }`}
                     >
                       {step.label}
                     </span>
                   </div>
 
-                  {!isLast && (
-                    <span className="h-[1px] w-6 sm:w-10 bg-[#CCD5C5]" aria-hidden />
-                  )}
+                  {!isLast && <span className="h-[1px] w-6 sm:w-10 bg-[#CCD5C5]" aria-hidden />}
                 </div>
               );
             })}
@@ -403,9 +369,7 @@ export function BilvaCheckoutDeliveryPage() {
             </h1>
             {/* Gold accent bar */}
             <div className="w-10 h-[2.5px] bg-[#C4A66B] mt-2 mb-2" aria-hidden />
-            <p className="font-sans text-[14px] text-[#556961]">
-              {subtitle}
-            </p>
+            <p className="font-sans text-[14px] text-[#556961]">{subtitle}</p>
           </div>
 
           {!signedIn ? (
@@ -421,7 +385,10 @@ export function BilvaCheckoutDeliveryPage() {
         </div>
 
         {/* 2-Column Grid */}
-        <form onSubmit={handleContinue} className="grid grid-cols-1 lg:grid-cols-[1.58fr_1fr] gap-8 lg:gap-10 items-start">
+        <form
+          onSubmit={handleContinue}
+          className="grid grid-cols-1 lg:grid-cols-[1.58fr_1fr] gap-8 lg:gap-10 items-start"
+        >
           {/* =========================================================== */}
           {/* LEFT COLUMN: Contact Card + Delivery Details Card           */}
           {/* =========================================================== */}
@@ -527,15 +494,13 @@ export function BilvaCheckoutDeliveryPage() {
                 />
                 <div
                   className={`h-4.5 w-4.5 rounded-[4px] flex items-center justify-center transition-colors ${
-                    sendUpdates
-                      ? "bg-[#183B2B] text-white"
-                      : "border border-[#CAD4C6] bg-white"
+                    sendUpdates ? "bg-[#183B2B] text-white" : "border border-[#CAD4C6] bg-white"
                   }`}
                 >
                   {sendUpdates && <Check size={12} strokeWidth={3} />}
                 </div>
                 <span className="font-sans text-[12.5px] text-[#3E4E46]">
-                  {contact.updatesCheckbox}
+                  Show order updates in my account
                 </span>
               </label>
             </div>
@@ -710,7 +675,7 @@ export function BilvaCheckoutDeliveryPage() {
                   </div>
                 </div>
 
-                {(saveAddress || !selectedAddressId) ? (
+                {saveAddress || !selectedAddressId ? (
                   <div>
                     <label className="block font-sans text-[12.5px] font-semibold text-[#1E3B30] mb-1.5">
                       Address label
@@ -733,15 +698,14 @@ export function BilvaCheckoutDeliveryPage() {
                 <label className="pt-2 flex items-center gap-2.5 cursor-pointer">
                   <input
                     type="checkbox"
+                    disabled={accountOnly}
                     checked={saveAddress}
                     onChange={(e) => setSaveAddress(e.target.checked)}
                     className="sr-only"
                   />
                   <div
                     className={`h-4.5 w-4.5 rounded-[4px] flex items-center justify-center transition-colors ${
-                      saveAddress
-                        ? "bg-[#183B2B] text-white"
-                        : "border border-[#CAD4C6] bg-white"
+                      saveAddress ? "bg-[#183B2B] text-white" : "border border-[#CAD4C6] bg-white"
                     }`}
                   >
                     {saveAddress && <Check size={12} strokeWidth={3} />}
@@ -769,13 +733,26 @@ export function BilvaCheckoutDeliveryPage() {
                         billingSame ? "translate-x-5" : "translate-x-0"
                       }`}
                     >
-                      {billingSame && <Check size={10} className="text-[#183B2B]" strokeWidth={3} />}
+                      {billingSame && (
+                        <Check size={10} className="text-[#183B2B]" strokeWidth={3} />
+                      )}
                     </span>
                   </button>
                   <span className="font-sans text-[13px] font-medium text-[#1E3B30]">
                     {delivery.billingSameToggle}
                   </span>
                 </div>
+                {!billingSame && (
+                  <label>
+                    Billing address
+                    <textarea
+                      className="w-full rounded-lg border p-3"
+                      maxLength={700}
+                      value={billingAddress}
+                      onChange={(e) => setBillingAddress(e.target.value)}
+                    />
+                  </label>
+                )}
               </div>
             </div>
 
@@ -797,10 +774,10 @@ export function BilvaCheckoutDeliveryPage() {
 
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || addressesLoading}
                 className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-[8px] bg-[#183B2B] hover:bg-[#122F22] active:scale-[0.99] text-white font-sans text-[14.5px] font-medium transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <span>{saving ? "Saving…" : continueToReview}</span>
+                <span>{saving ? "Saving…" : accountOnly ? "Save address" : continueToReview}</span>
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -856,11 +833,11 @@ export function BilvaCheckoutDeliveryPage() {
               </div>
               <div className="flex justify-between items-center text-[13px]">
                 <span>{summary.deliveryLabel}</span>
-                <span className="text-[#556961]">{summary.deliveryValue}</span>
+                <span className="text-[#556961]">Included where applicable</span>
               </div>
               <div className="flex justify-between items-center text-[13px]">
                 <span>{summary.taxesLabel}</span>
-                <span className="text-[#556961]">{summary.taxesValue}</span>
+                <span className="text-[#556961]">Included in price</span>
               </div>
             </div>
 
@@ -876,14 +853,14 @@ export function BilvaCheckoutDeliveryPage() {
                       {summary.insurance.title}
                     </h4>
                     <span className="font-serif text-[16px] font-semibold text-[#12352A]">
-                      {summary.insurance.amountFormatted}
+                      Included
                     </span>
                   </div>
                   <p className="font-sans text-[12px] font-semibold text-[#2C6B57] mt-0.5">
-                    {summary.insurance.coveredText}
+                    Any applicable cost is included in the piece price.
                   </p>
                   <p className="font-sans text-[11.5px] text-[#556961] mt-1 leading-snug">
-                    {summary.insurance.description}
+                    Review the final quote before submitting your order.
                   </p>
                 </div>
               </div>
@@ -907,14 +884,15 @@ export function BilvaCheckoutDeliveryPage() {
 
               <div className="mt-2 flex items-center gap-1.5 text-[#556961]">
                 <Info size={14} className="shrink-0" />
-                <span className="font-sans text-[11.5px]">
-                  {summary.finalPayableNote}
-                </span>
+                <span className="font-sans text-[11.5px]">{summary.finalPayableNote}</span>
               </div>
             </div>
 
             {/* Botanical Leaf Watermark Accent (Bottom Right Corner) */}
-            <div className="pointer-events-none absolute -bottom-4 -right-4 w-36 h-36 opacity-35 select-none" aria-hidden>
+            <div
+              className="pointer-events-none absolute -bottom-4 -right-4 w-36 h-36 opacity-35 select-none"
+              aria-hidden
+            >
               <Image
                 src="/images/bilva/checkout/summary-leaf-accent.png"
                 alt=""

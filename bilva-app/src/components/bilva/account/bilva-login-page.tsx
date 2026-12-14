@@ -53,6 +53,7 @@ export function BilvaLoginPage({ chrome }: { chrome?: CommerceChromePayload | nu
   const [mobileValue, setMobileValue] = useState("");
   const [emailValue, setEmailValue] = useState("");
   const [nameValue, setNameValue] = useState("");
+  const [codeHint, setCodeHint] = useState("");
   const [codeValue, setCodeValue] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -141,11 +142,20 @@ export function BilvaLoginPage({ chrome }: { chrome?: CommerceChromePayload | nu
           );
           return;
         }
+        setCodeHint(
+          started.devCode
+            ? "Development code · " + started.devCode
+            : started.delivery === "local"
+              ? "Enter the one-time code from your local operator."
+              : "",
+        );
         setStep(mode === "signup" ? "name" : "otp");
         setCodeValue("");
         focusInput();
       } catch (err) {
-        setErrorMessage(err instanceof Error ? err.message : isPhone ? card.mobileError : card.emailError);
+        setErrorMessage(
+          err instanceof Error ? err.message : isPhone ? card.mobileError : card.emailError,
+        );
         inputRef.current?.focus();
       } finally {
         setSubmitting(false);
@@ -252,9 +262,21 @@ export function BilvaLoginPage({ chrome }: { chrome?: CommerceChromePayload | nu
                   <input
                     ref={inputRef}
                     id={inputId}
-                    name={isIdentityStep ? (isPhone ? "mobile" : "email") : isNameStep ? "name" : "code"}
-                    type={isIdentityStep ? (isPhone ? "tel" : "email") : isNameStep ? "text" : "tel"}
-                    inputMode={isIdentityStep ? (isPhone ? "numeric" : "email") : isNameStep ? "text" : "numeric"}
+                    name={
+                      isIdentityStep ? (isPhone ? "mobile" : "email") : isNameStep ? "name" : "code"
+                    }
+                    type={
+                      isIdentityStep ? (isPhone ? "tel" : "email") : isNameStep ? "text" : "tel"
+                    }
+                    inputMode={
+                      isIdentityStep
+                        ? isPhone
+                          ? "numeric"
+                          : "email"
+                        : isNameStep
+                          ? "text"
+                          : "numeric"
+                    }
                     autoComplete={
                       isIdentityStep
                         ? isPhone
@@ -275,7 +297,13 @@ export function BilvaLoginPage({ chrome }: { chrome?: CommerceChromePayload | nu
                           : card.otpPlaceholder
                     }
                     value={
-                      isIdentityStep ? (isPhone ? mobileValue : emailValue) : isNameStep ? nameValue : codeValue
+                      isIdentityStep
+                        ? isPhone
+                          ? mobileValue
+                          : emailValue
+                        : isNameStep
+                          ? nameValue
+                          : codeValue
                     }
                     onChange={(e) => {
                       if (isIdentityStep) {
@@ -301,6 +329,7 @@ export function BilvaLoginPage({ chrome }: { chrome?: CommerceChromePayload | nu
                   </p>
                 ) : null}
 
+                {codeHint && step === "otp" && <p>{codeHint}</p>}
                 <button type="submit" className={styles["submitBtn"]} disabled={submitting}>
                   <span>
                     {submitting
@@ -344,7 +373,9 @@ export function BilvaLoginPage({ chrome }: { chrome?: CommerceChromePayload | nu
                 href={mode === "signup" ? LOGIN_PATH : `${LOGIN_PATH}?mode=signup`}
                 className={styles["modeSwitch"]}
               >
-                {mode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}
+                {mode === "signup"
+                  ? "Already have an account? Sign in"
+                  : "New here? Create an account"}
               </Link>
 
               <div className={styles["notice"]}>

@@ -2,7 +2,7 @@ import { Schema, model, type InferSchemaType, type Types } from "mongoose";
 import { pubIdField } from "../db/schema.js";
 
 export const BILVA_ORDER_CHANNELS = ["Website", "WhatsApp", "Store", "Corporate"] as const;
-export const BILVA_PAYMENT_STATUSES = ["Paid", "Pending", "Failed"] as const;
+export const BILVA_PAYMENT_STATUSES = ["Paid", "Pending", "Failed", "Refunded"] as const;
 export const BILVA_FULFILMENT_STATUSES = [
   "New",
   "Packing",
@@ -11,6 +11,8 @@ export const BILVA_FULFILMENT_STATUSES = [
   "Packed",
   "Shipped",
   "Delivered",
+  "Cancelled",
+  "Returned",
 ] as const;
 
 const BilvaOrderSchema = new Schema(
@@ -45,6 +47,19 @@ const BilvaOrderSchema = new Schema(
     shippingAddressLines: { type: [String], default: [] },
     pin: { type: String, trim: true, default: "" },
     deliveryNotes: { type: String, trim: true, default: "" },
+    checkoutKey: { type: String, unique: true, sparse: true },
+    checkoutDigest: String,
+    paymentMode: { type: String, enum: ["manual", "simulation"], default: "manual" },
+    paymentMethod: String,
+    deliveryMode: { type: String, enum: ["manual", "partner"] },
+    billingAddress: String,
+    sendUpdates: { type: Boolean, default: true },
+    recipient: { name: String, email: String, phone: String },
+    reservedUntil: { type: Date, index: true },
+    stockReserved: Boolean,
+    termsAcceptedAt: Date,
+    refundReference: String,
+    returnRequestedAt: Date,
     paymentTransactionRef: { type: String, trim: true },
     metalLock: { type: Schema.Types.Mixed },
     kyc: { type: Schema.Types.Mixed },
@@ -59,6 +74,13 @@ const BilvaOrderSchema = new Schema(
   { timestamps: true, collection: "bilwa_orders" },
 );
 
+BilvaOrderSchema.index(
+  { paymentTransactionRef: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { paymentTransactionRef: { $type: "string" }, checkoutKey: { $type: "string" } },
+  },
+);
 export type BilvaOrder = InferSchemaType<typeof BilvaOrderSchema> & {
   _id: Types.ObjectId;
   pub_id: string;

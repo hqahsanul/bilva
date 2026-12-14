@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { timingSafeEqual } from "node:crypto";
+import { startLoginCode, consumeCode } from "../lib/auth/platformEmailAuth.js";
 import { z } from "zod";
 import {
   ApiError,
@@ -18,16 +18,7 @@ import {
   validate,
 } from "../lib/index.js";
 
-/**
- * Customer (shopper) sign-in and sign-up on the landing site.
- *
- * Channels:
- * - phone → one-time code delivered via WhatsApp (static `CUSTOMER_STATIC_OTP` for now)
- * - email → one-time code delivered by email (same static code until real OTP is wired)
- *
- * A session is issued only after the code matches. Sign-in never creates an account.
- * Sign-up creates the shopper, then issues the session.
- */
+/** Shopper login uses a single-use challenge bound to the normalized address. */
 export const customerAuthRouter = Router();
 
 const IN_COUNTRY_CODE = "+91";
@@ -46,19 +37,6 @@ const normalizeEmail = (raw: string): string | null => {
   return email;
 };
 
-const requireOtpConfigured = (): string => {
-  if (!env.CUSTOMER_STATIC_OTP) {
-    throw ApiError.businessRule("Customer sign-in is not available right now.");
-  }
-  return env.CUSTOMER_STATIC_OTP;
-};
-
-const codesMatch = (given: string, expected: string) => {
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-};
-
 const channelSchema = z.enum(["phone", "email"]);
 
 const startBody = z
@@ -69,7 +47,11 @@ const startBody = z
   })
   .superRefine((value, ctx) => {
     if (value.channel === "phone" && !value.phone) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid 10-digit mobile number.", path: ["phone"] });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Enter a valid 10-digit mobile number.",
+        path: ["phone"],
+      });
     }
     if (value.channel === "email" && !value.email) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid email address.", path: ["email"] });
@@ -85,7 +67,11 @@ const verifyBody = z
   })
   .superRefine((value, ctx) => {
     if (value.channel === "phone" && !value.phone) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid 10-digit mobile number.", path: ["phone"] });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Enter a valid 10-digit mobile number.",
+        path: ["phone"],
+      });
     }
     if (value.channel === "email" && !value.email) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid email address.", path: ["email"] });
@@ -115,8 +101,7 @@ const issueShopperSession = async (user: ShopperUser) => {
     { _id: user._id },
     { $push: { refreshTokenIds: refreshTokenId }, $set: { lastLoginAt: new Date() } },
   );
-  const email =
-    user.email && !String(user.email).endsWith("@customers.bilva.local") ? user.email : null;
+  const email = user.email && !String(user.email).endsWith("@customers.bilva.local") ? user.email : null;
   return {
     access_token: accessToken,
     accessToken,
@@ -150,7 +135,6 @@ customerAuthRouter.post(
   rateLimit({ bucket: "customer-otp-start", windowSeconds: 60, max: 10 }),
   validate({ body: startBody }),
   asyncHandler(async (req, res) => {
-    requireOtpConfigured();
     const body = req.body as z.infer<typeof startBody>;
     const channel = body.channel ?? "phone";
 
@@ -162,12 +146,14 @@ customerAuthRouter.post(
       }
       const [local, domain] = email.split("@");
       const maskedLocal =
-        local.length <= 2 ? `${local[0] ?? "*"}*` : `${local.slice(0, 2)}${"•".repeat(Math.min(local.length - 2, 6))}`;
+        local.length <= 2
+          ? `${local[0] ?? "*"}*`
+          : `${local.slice(0, 2)}${"•".repeat(Math.min(local.length - 2, 6))}`;
       res.json({
         ok: true,
         step: "otp",
         channel: "email",
-        delivery: "email",
+        ...(await startLoginCode(email, "shopper_login")),
         exists: existing?.role === "shopper",
         maskedEmail: `${maskedLocal}@${domain}`,
       });
@@ -179,12 +165,11 @@ customerAuthRouter.post(
     if (existing && existing.role !== "shopper") {
       throw ApiError.forbidden("This number cannot be used for customer sign-in.");
     }
-    // WhatsApp Authentication template will send the OTP here once Cloud API is wired.
     res.json({
       ok: true,
       step: "otp",
       channel: "phone",
-      delivery: "whatsapp",
+      ...(await startLoginCode(phone, "shopper_login")),
       exists: existing?.role === "shopper",
       maskedPhone: `${IN_COUNTRY_CODE} •••••• ${phone.slice(-4)}`,
     });
@@ -196,11 +181,12 @@ customerAuthRouter.post(
   rateLimit({ bucket: "customer-otp-verify", windowSeconds: 60, max: 20 }),
   validate({ body: verifyBody }),
   asyncHandler(async (req, res) => {
-    const expected = requireOtpConfigured();
     const body = req.body as z.infer<typeof verifyBody>;
-    if (!codesMatch(body.code, expected)) {
-      throw ApiError.unauthorized("That code is not correct. Please try again.");
-    }
+    await consumeCode(
+      body.channel === "email" ? resolveEmail(body.email) : resolvePhone(body.phone),
+      "shopper_login",
+      body.code,
+    );
 
     const channel = body.channel ?? "phone";
     if (channel === "email") {
@@ -229,11 +215,12 @@ customerAuthRouter.post(
   rateLimit({ bucket: "customer-signup", windowSeconds: 60, max: 10 }),
   validate({ body: signupBody }),
   asyncHandler(async (req, res) => {
-    const expected = requireOtpConfigured();
     const body = req.body as z.infer<typeof signupBody>;
-    if (!codesMatch(body.code, expected)) {
-      throw ApiError.unauthorized("That code is not correct. Please try again.");
-    }
+    await consumeCode(
+      body.channel === "email" ? resolveEmail(body.email) : resolvePhone(body.phone),
+      "shopper_login",
+      body.code,
+    );
 
     const channel = body.channel ?? "phone";
     const name = body.name.trim();
@@ -290,8 +277,7 @@ customerAuthRouter.get(
   asyncHandler(async (req, res) => {
     const user = await UserModel.findOne({ pub_id: req.user!.sub }).lean();
     if (!user) throw ApiError.unauthorized("Session user not found");
-    const email =
-      user.email && !String(user.email).endsWith("@customers.bilva.local") ? user.email : null;
+    const email = user.email && !String(user.email).endsWith("@customers.bilva.local") ? user.email : null;
     res.json({
       id: user.pub_id,
       name: user.name,
@@ -306,11 +292,11 @@ function formatInr(n: number) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(n);
 }
 
-/** Orders placed by the signed-in shopper, matched to the CRM customer by phone or email. */
+/** Orders placed by the signed-in shopper, matched by immutable account ID. */
 customerAuthRouter.get(
   "/orders",
   requireAuth,
@@ -319,17 +305,7 @@ customerAuthRouter.get(
     const user = await UserModel.findOne({ pub_id: req.user!.sub }).lean();
     if (!user) throw ApiError.unauthorized("Session user not found");
 
-    const phone = user.phone?.trim();
-    const email =
-      user.email && !String(user.email).endsWith("@customers.bilva.local")
-        ? String(user.email).toLowerCase()
-        : "";
-    const customerQuery: { phone?: string; email?: string }[] = [];
-    if (phone) customerQuery.push({ phone });
-    if (email) customerQuery.push({ email });
-    const customers = customerQuery.length
-      ? await BilvaCustomerModel.find({ $or: customerQuery }).select("_id").lean()
-      : [];
+    const customers = await BilvaCustomerModel.find({ shopperId: user.pub_id }).select("_id").lean();
     if (!customers.length) {
       res.json({ items: [] });
       return;
@@ -339,6 +315,14 @@ customerAuthRouter.get(
       customerId: { $in: customers.map((c) => c._id) },
     })
       .sort({ createdAt: -1 })
+      .skip(
+        z.coerce
+          .number()
+          .int()
+          .min(0)
+          .max(100000)
+          .parse(req.query.offset ?? 0),
+      )
       .limit(20)
       .lean();
     const items = await BilvaOrderItemModel.find({
@@ -354,6 +338,8 @@ customerAuthRouter.get(
           year: "numeric",
         }),
         paymentStatus: order.paymentStatus,
+        paymentMode: order.paymentMode,
+        trackingNumber: order.trackingNumber,
         fulfilmentStatus: order.fulfilmentStatus,
         totalLabel: formatInr(order.totalAmount ?? 0),
         items: items

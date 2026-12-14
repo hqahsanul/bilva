@@ -121,13 +121,16 @@ export function SettingsPage() {
                   Orders will be delivered by our delivery partner
                 </span>
                 <span className="mt-1 block text-[13px] font-medium text-[#3d4642]">
-                  Admins add a tracking number and status on each order. The partner can update that status with a webhook, and the API checks the status URL every two minutes.
+                  Configure a webhook secret or trusted status URL. Without either, orders use
+                  manual delivery.
                 </span>
               </span>
             </label>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-[13px] font-bold text-[#3d4642]">Partner name</label>
+                <label className="mb-1.5 block text-[13px] font-bold text-[#3d4642]">
+                  Partner name
+                </label>
                 <Input
                   className="h-11 rounded-[6px] border-[#d5dbd4] bg-white text-[15px] font-semibold"
                   value={draft.deliveryPartnerName}
@@ -136,7 +139,9 @@ export function SettingsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-[13px] font-bold text-[#3d4642]">Status URL</label>
+                <label className="mb-1.5 block text-[13px] font-bold text-[#3d4642]">
+                  Status URL
+                </label>
                 <Input
                   className="h-11 rounded-[6px] border-[#d5dbd4] bg-white text-[15px] font-semibold"
                   value={draft.deliveryStatusUrl}
@@ -145,16 +150,20 @@ export function SettingsPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1.5 block text-[13px] font-bold text-[#3d4642]">Webhook secret</label>
+                <label className="mb-1.5 block text-[13px] font-bold text-[#3d4642]">
+                  Webhook secret
+                </label>
                 <Input
                   className="h-11 rounded-[6px] border-[#d5dbd4] bg-white font-mono text-[14px] font-semibold"
                   value={draft.deliveryWebhookSecret}
-                  onChange={(e) => setDraft((d) => ({ ...d, deliveryWebhookSecret: e.target.value }))}
-                  placeholder="Generated when you save with the partner turned on"
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, deliveryWebhookSecret: e.target.value }))
+                  }
+                  placeholder="Enter a new secret to rotate it. Blank keeps the existing one."
                 />
                 <p className="mt-1.5 text-[12.5px] font-medium text-[#3d4642]">
-                  Partner posts to <span className="font-mono">/api/v1/delivery/webhook</span> with header{" "}
-                  <span className="font-mono">x-bilva-delivery-secret</span> and JSON{" "}
+                  Partner posts to <span className="font-mono">/api/v1/delivery/webhook</span> with
+                  header <span className="font-mono">x-bilva-delivery-secret</span> and JSON{" "}
                   <span className="font-mono">{`{ "orderId", "trackingNumber", "status" }`}</span>.
                 </p>
               </div>

@@ -94,7 +94,11 @@ export type CrmMetalRate = {
   updatedAt?: string | null;
 };
 
+export function downloadEnquiry(id: string, name: string) {
+  return downloadCsv("/crm/enquiries/" + encodeURIComponent(id) + "/attachment", name);
+}
 export type CrmEnquiry = {
+  attachmentName?: string;
   id: string;
   companyName: string;
   contactName: string;
@@ -160,17 +164,19 @@ export function getDashboardOverview() {
   return apiRequest<DashboardOverview>("/crm/dashboard/overview");
 }
 
-export function listOrders(params: {
-  q?: string;
-  fulfilment?: string;
-  payment?: string;
-  category?: string;
-  channel?: string;
-  from?: string;
-  to?: string;
-  page?: number;
-  perPage?: number;
-} = {}) {
+export function listOrders(
+  params: {
+    q?: string;
+    fulfilment?: string;
+    payment?: string;
+    category?: string;
+    channel?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    perPage?: number;
+  } = {},
+) {
   if (isCrmDemoMode()) return demo.demoListOrders(params);
   return apiRequest<PagedOrders>(`/crm/orders${qs(params)}`);
 }
@@ -180,7 +186,22 @@ export function getOrder(orderId: string) {
   return apiRequest<OrderDetail>(`/crm/orders/${encodeURIComponent(orderId)}`);
 }
 
+export function quoteStoreOrder(items: Array<{ sku: string; qty: number }>) {
+  return apiRequest<{ total: number; lines: Array<{ sku: string; unitPrice: number }> }>(
+    "/crm/orders/quote",
+    { method: "POST", body: JSON.stringify({ items }) },
+  );
+}
+export function changeOrder(id: string, action: string, reference?: string) {
+  return apiRequest<OrderDetail>("/crm/orders/" + encodeURIComponent(id) + "/actions", {
+    method: "POST",
+    body: JSON.stringify({ action, reference }),
+  });
+}
 export function createOrder(body: {
+  expectedTotal: number;
+  recipient: { name: string; phone: string; email?: string };
+  requestKey: string;
   customerId?: string;
   customer?: { name: string; phone: string; email?: string; verified?: boolean };
   items: Array<{ sku: string; qty: number }>;
@@ -195,6 +216,7 @@ export function createOrder(body: {
 }) {
   if (isCrmDemoMode()) return demo.demoCreateOrder(body);
   return apiRequest<OrderDetail>("/crm/orders", {
+    headers: { "Idempotency-Key": body.requestKey },
     method: "POST",
     body: JSON.stringify(body),
   });
@@ -255,20 +277,25 @@ export function bulkReadyToPack(orderIds: string[], notifyCustomers = false) {
   });
 }
 
-export function exportOrders() {
+export function exportOrders(ids: string[] = []) {
   if (isCrmDemoMode()) return demo.demoExportOrders();
-  return downloadCsv("/crm/orders/export", "bilva-orders.csv");
+  return downloadCsv(
+    "/crm/orders/export" + (ids.length ? "?ids=" + encodeURIComponent(ids.join(",")) : ""),
+    "bilva-orders.csv",
+  );
 }
 
-export function listProducts(params: {
-  q?: string;
-  category?: string;
-  status?: string;
-  documentation?: string;
-  lowStockOnly?: boolean;
-  page?: number;
-  perPage?: number;
-} = {}) {
+export function listProducts(
+  params: {
+    q?: string;
+    category?: string;
+    status?: string;
+    documentation?: string;
+    lowStockOnly?: boolean;
+    page?: number;
+    perPage?: number;
+  } = {},
+) {
   if (isCrmDemoMode()) return demo.demoListProducts(params);
   return apiRequest<PagedProducts>(`/crm/products${qs(params)}`);
 }
@@ -337,11 +364,13 @@ export type PagedInventory = {
   pages: number;
 };
 
-export function listInventory(params: {
-  lowStockOnly?: boolean;
-  page?: number;
-  perPage?: number;
-} = {}) {
+export function listInventory(
+  params: {
+    lowStockOnly?: boolean;
+    page?: number;
+    perPage?: number;
+  } = {},
+) {
   if (isCrmDemoMode()) return demo.demoListInventory(params);
   return apiRequest<{ items: CrmInventoryItem[] }>(
     `/crm/inventory${qs({
@@ -445,7 +474,9 @@ export function patchCertificate(
 
 export function listCategories(params: { parentId?: string } = {}) {
   if (isCrmDemoMode()) return demo.demoListCategories();
-  return apiRequest<{ items: CrmCategory[] }>(`/crm/categories${qs({ parentId: params.parentId })}`);
+  return apiRequest<{ items: CrmCategory[] }>(
+    `/crm/categories${qs({ parentId: params.parentId })}`,
+  );
 }
 
 export function createCategory(body: {
@@ -464,7 +495,13 @@ export function createCategory(body: {
 
 export function patchCategory(
   id: string,
-  body: Partial<{ name: string; slug: string; parentId: string | null; sortOrder: number; enabled: boolean }>,
+  body: Partial<{
+    name: string;
+    slug: string;
+    parentId: string | null;
+    sortOrder: number;
+    enabled: boolean;
+  }>,
 ) {
   if (isCrmDemoMode()) return demo.demoPatchCategory(id, body);
   return apiRequest<CrmCategory>(`/crm/categories/${encodeURIComponent(id)}`, {
@@ -581,6 +618,7 @@ export function patchProductDetails(
     finish: string;
     design: string;
     shape: string;
+    hsn?: string;
     hallmarkRef: string;
     stock: number;
     lowStockAt: number;
@@ -729,10 +767,10 @@ export function addCatalogFilterOption(
   body: { id?: string; label: string; color?: string; sortOrder?: number; enabled?: boolean },
 ) {
   if (isCrmDemoMode()) return demo.demoAddCatalogFilterOption(id, body);
-  return apiRequest<CatalogFilterGroup>(
-    `/crm/catalog-filters/${encodeURIComponent(id)}/options`,
-    { method: "POST", body: JSON.stringify(body) },
-  );
+  return apiRequest<CatalogFilterGroup>(`/crm/catalog-filters/${encodeURIComponent(id)}/options`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 }
 
 export function patchCatalogFilterOption(
@@ -864,32 +902,38 @@ export type MediaListResponse = {
   folders: string[];
 };
 
-export function listMedia(params: { folder?: string; q?: string; page?: number; perPage?: number } = {}) {
+export function listMedia(
+  params: { folder?: string; q?: string; page?: number; perPage?: number } = {},
+) {
   if (isCrmDemoMode()) return demo.demoListMedia(params);
   return apiRequest<MediaListResponse>(`/crm/media${qs(params)}`);
 }
 
 /** Validate locally, sign, PUT the bytes straight to object storage, then confirm. */
 export async function uploadMedia(file: File, opts: { folder?: string; alt?: string } = {}) {
-  if (!MEDIA_ACCEPT.split(",").includes(file.type)) {
+  if (
+    !(opts.folder === "certificates" && file.type === "application/pdf") &&
+    !MEDIA_ACCEPT.split(",").includes(file.type)
+  ) {
     throw new Error("Only JPEG, PNG, WebP, GIF or AVIF images are allowed");
   }
   if (file.size > MEDIA_MAX_BYTES) throw new Error("Images must be 10 MB or smaller");
   if (isCrmDemoMode()) return demo.demoUploadMedia(file, opts);
 
-  const signed = await apiRequest<{ id: string; uploadUrl: string; headers: Record<string, string> }>(
-    "/crm/media/sign",
-    {
-      method: "POST",
-      body: JSON.stringify({
-        fileName: file.name,
-        mimeType: file.type,
-        size: file.size,
-        folder: opts.folder || "general",
-        alt: opts.alt,
-      }),
-    },
-  );
+  const signed = await apiRequest<{
+    id: string;
+    uploadUrl: string;
+    headers: Record<string, string>;
+  }>("/crm/media/sign", {
+    method: "POST",
+    body: JSON.stringify({
+      fileName: file.name,
+      mimeType: file.type,
+      size: file.size,
+      folder: opts.folder || "general",
+      alt: opts.alt,
+    }),
+  });
   const put = await fetch(signed.uploadUrl, { method: "PUT", headers: signed.headers, body: file });
   if (!put.ok) throw new Error(`Upload failed (${put.status})`);
   return apiRequest<MediaItem>(`/crm/media/${encodeURIComponent(signed.id)}/complete`, {
@@ -897,7 +941,10 @@ export async function uploadMedia(file: File, opts: { folder?: string; alt?: str
   });
 }
 
-export function patchMedia(id: string, body: Partial<{ alt: string; name: string; folder: string }>) {
+export function patchMedia(
+  id: string,
+  body: Partial<{ alt: string; name: string; folder: string }>,
+) {
   if (isCrmDemoMode()) return demo.demoPatchMedia(id, body);
   return apiRequest<MediaItem>(`/crm/media/${encodeURIComponent(id)}`, {
     method: "PATCH",

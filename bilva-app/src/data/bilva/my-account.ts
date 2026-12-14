@@ -79,7 +79,7 @@ export const MY_ACCOUNT_DATA = {
       id: "certificates",
       title: "Certificates & Invoices",
       actionLabel: "View",
-      href: "/checkout/confirmed#order-summary",
+      href: "#recent-orders",
     },
   ] as MyAccountQuickCard[],
 
@@ -96,7 +96,7 @@ export const MY_ACCOUNT_DATA = {
         primaryActionHref: "/my-bilva",
         primaryActionStyle: "fill",
         secondaryActionLabel: "Documents",
-        secondaryActionHref: "/checkout/confirmed#order-summary",
+        secondaryActionHref: "#recent-orders",
         imageSrc: "/images/bilva/bestseller-gold-coin-clean.webp",
         imageAlt: "24K Gold Coin 1 g",
       },
@@ -110,7 +110,7 @@ export const MY_ACCOUNT_DATA = {
         primaryActionHref: "/checkout/confirmed",
         primaryActionStyle: "line",
         secondaryActionLabel: "Documents",
-        secondaryActionHref: "/checkout/confirmed#order-summary",
+        secondaryActionHref: "#recent-orders",
         imageSrc: "/images/bilva/bestseller-silver-coin-clean.webp",
         imageAlt: "999 Silver Coin 10 g",
       },
@@ -120,10 +120,9 @@ export const MY_ACCOUNT_DATA = {
 
   ownershipDocuments: {
     title: "Ownership Documents",
-    description:
-      "Access available invoices and product certificates linked to your purchases.",
+    description: "Access available invoices and product certificates linked to your purchases.",
     ctaLabel: "Open documents",
-    ctaHref: "/checkout/confirmed#order-summary",
+    ctaHref: "#recent-orders",
     imageSrc: "/images/bilva/corporate/doc-product-certificate.png",
     imageAlt: "Bilva product authenticity certificate",
   },
@@ -163,7 +162,7 @@ export const MY_ACCOUNT_DATA = {
   preferences: {
     title: "Account preferences",
     links: [
-      { id: "addresses", label: "Addresses", href: "/checkout/delivery" },
+      { id: "addresses", label: "Addresses", href: "/checkout/delivery?addresses=1" },
       {
         id: "communication",
         label: "Communication preferences",

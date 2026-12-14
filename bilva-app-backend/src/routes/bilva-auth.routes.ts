@@ -108,10 +108,7 @@ bilvaAuthRouter.post(
     }
 
     const secret = generateTotpSecret();
-    await UserModel.updateOne(
-      { _id: user._id },
-      { $set: { mfaPendingSecretEnc: encryptMfaSecret(secret) } },
-    );
+    await UserModel.updateOne({ _id: user._id }, { $set: { mfaPendingSecretEnc: encryptMfaSecret(secret) } });
     res.json({
       step: "mfa_setup",
       challenge_token: signMfaChallenge({ sub: user.pub_id, mode: "setup" }),
@@ -136,9 +133,7 @@ bilvaAuthRouter.post(
     const { challenge_token, code } = req.body as z.infer<typeof adminMfaBody>;
     const challenge = verifyMfaChallenge(challenge_token);
 
-    const user = await UserModel.findOne({ pub_id: challenge.sub }).select(
-      "+mfaSecretEnc +mfaPendingSecretEnc",
-    );
+    const user = await UserModel.findOne({ pub_id: challenge.sub }).select("+mfaSecretEnc +mfaPendingSecretEnc");
     if (!user || !STAFF_ROLES.has(user.role as AppRole)) {
       throw ApiError.unauthorized("Sign-in session expired. Start again.");
     }
@@ -159,10 +154,15 @@ bilvaAuthRouter.post(
       set["mfaEnabledAt"] = new Date();
       unset["mfaPendingSecretEnc"] = "";
     }
-    await UserModel.updateOne(
-      { _id: user._id },
+    const changed = await UserModel.updateOne(
+      {
+        _id: user._id,
+        $or: [{ mfaLastStep: null }, { mfaLastStep: { $lt: step } }],
+        ...(challenge.mode === "setup" ? { mfaPendingSecretEnc: enc, mfaEnabledAt: null } : { mfaSecretEnc: enc }),
+      },
       { $push: { refreshTokenIds: tokens.refreshTokenId }, $set: set, $unset: unset },
     );
+    if (!changed.modifiedCount) throw ApiError.unauthorized("Sign-in already consumed.");
 
     res.json({ ...tokenResponse(tokens), mfa_enrolled: challenge.mode === "setup" });
   }),
@@ -217,6 +217,7 @@ const refreshBody = z
 
 bilvaAuthRouter.post(
   "/refresh",
+  rateLimit({ bucket: "login-refresh", max: 60, windowSeconds: 60 }),
   validate({ body: refreshBody }),
   asyncHandler(async (req, res) => {
     const body = req.body as z.infer<typeof refreshBody>;
@@ -236,12 +237,11 @@ bilvaAuthRouter.post(
     }
 
     const tokens = issueTokens(user.pub_id, user.role as AppRole);
-    // Two writes: MongoDB rejects $pull and $push on the same array path in one update.
-    await UserModel.updateOne({ _id: user._id }, { $pull: { refreshTokenIds: decoded.jti } });
-    await UserModel.updateOne(
-      { _id: user._id },
-      { $push: { refreshTokenIds: tokens.refreshTokenId } },
+    const rotated = await UserModel.updateOne(
+      { _id: user._id, refreshTokenIds: decoded.jti },
+      { $set: { "refreshTokenIds.$": tokens.refreshTokenId } },
     );
+    if (!rotated.modifiedCount) throw ApiError.unauthorized("Refresh token revoked");
     res.json(tokenResponse(tokens));
   }),
 );
@@ -255,10 +255,7 @@ bilvaAuthRouter.post(
     if (refreshToken) {
       try {
         const decoded = verifyRefresh(refreshToken);
-        await UserModel.updateOne(
-          { pub_id: decoded.sub },
-          { $pull: { refreshTokenIds: decoded.jti } },
-        );
+        await UserModel.updateOne({ pub_id: req.user!.sub }, { $pull: { refreshTokenIds: decoded.jti } });
       } catch {
         // Ignore invalid refresh on logout.
       }

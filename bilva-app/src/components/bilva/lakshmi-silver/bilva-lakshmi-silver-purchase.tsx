@@ -144,7 +144,7 @@ export function BilvaLakshmiSilverPurchase({
       image: copy.imageSrc || "/images/bilva/bestseller-silver-coin-master.webp",
       alt: copy.imageAlt || product.title,
       price: `₹${Math.round(unit).toLocaleString("en-IN")}`,
-      unitPrice: Math.round(unit),
+      unitPrice: unit,
       quantity: qty,
     });
     router.push(href);
@@ -169,12 +169,17 @@ export function BilvaLakshmiSilverPurchase({
 
               <div className="mt-8 flex max-w-xl flex-col gap-7 sm:gap-8">
                 {product.specs.map((spec) => (
-                  <div key={spec.id} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-4">
+                  <div
+                    key={spec.id}
+                    className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-4"
+                  >
                     <span className="flex h-8 w-8 items-center justify-center">
                       <SpecIcon name={spec.icon} />
                     </span>
                     <div>
-                      <p className="font-sans text-[18px] font-bold leading-none text-[#12352A] sm:text-[19px]">{spec.label}</p>
+                      <p className="font-sans text-[18px] font-bold leading-none text-[#12352A] sm:text-[19px]">
+                        {spec.label}
+                      </p>
                       <p className="mt-1 font-sans text-[16.5px] font-medium leading-snug text-[#3A4F46] sm:text-[17px]">
                         {spec.id === "weight" ? weight : spec.value}
                       </p>
@@ -189,7 +194,7 @@ export function BilvaLakshmiSilverPurchase({
                 {purchase.weightLabel}
               </span>
               <div className="mt-3 flex flex-wrap gap-2">
-                {purchase.weights.map((item) => {
+                {[weight].map((item) => {
                   const selected = weight === item;
                   return (
                     <button
@@ -197,7 +202,9 @@ export function BilvaLakshmiSilverPurchase({
                       type="button"
                       onClick={() => setWeight(item)}
                       className={`h-10 min-w-[4rem] cursor-pointer rounded-[6px] px-3.5 font-sans text-[15.5px] font-medium transition-colors ${
-                        selected ? "bg-[#1A3324] text-white" : "border border-[#D5D8C8] bg-white text-[#1A3324] hover:bg-white"
+                        selected
+                          ? "bg-[#1A3324] text-white"
+                          : "border border-[#D5D8C8] bg-white text-[#1A3324] hover:bg-white"
                       }`}
                     >
                       {item}
@@ -210,34 +217,40 @@ export function BilvaLakshmiSilverPurchase({
                 {purchase.packagingLabel}
               </span>
               <div className="mt-3 flex flex-col gap-2">
-                {purchase.packaging.map((option) => {
-                  const selected = packaging === option.id;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => setPackaging(option.id)}
-                      className={`flex cursor-pointer items-center gap-3 rounded-[10px] border bg-white px-3 py-2.5 text-left ${
-                        selected ? "border-[#1A3324]" : "border-[#E1E3D6]"
-                      }`}
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-[#E1E3D6]">
-                        <PackIcon id={option.id} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-sans text-[15.5px] font-semibold text-[#1A3324]">{option.title}</span>
-                        <span className="mt-0.5 block font-sans text-[13.5px] text-[#6A736C]">{option.detail}</span>
-                      </span>
-                      <span
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                          selected ? "border-[#1A3324]" : "border-[#C5C8BA]"
+                {purchase.packaging
+                  .filter((p) => p.id === packaging)
+                  .map((option) => {
+                    const selected = packaging === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => setPackaging(option.id)}
+                        className={`flex cursor-pointer items-center gap-3 rounded-[10px] border bg-white px-3 py-2.5 text-left ${
+                          selected ? "border-[#1A3324]" : "border-[#E1E3D6]"
                         }`}
                       >
-                        {selected ? <span className="h-2 w-2 rounded-full bg-[#1A3324]" /> : null}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-[#E1E3D6]">
+                          <PackIcon id={option.id} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-sans text-[15.5px] font-semibold text-[#1A3324]">
+                            {option.title}
+                          </span>
+                          <span className="mt-0.5 block font-sans text-[13.5px] text-[#6A736C]">
+                            {option.detail}
+                          </span>
+                        </span>
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                            selected ? "border-[#1A3324]" : "border-[#C5C8BA]"
+                          }`}
+                        >
+                          {selected ? <span className="h-2 w-2 rounded-full bg-[#1A3324]" /> : null}
+                        </span>
+                      </button>
+                    );
+                  })}
               </div>
 
               <span className="mt-5 block font-sans text-[12px] font-semibold uppercase tracking-[0.16em] text-[#3D5348]">
@@ -252,11 +265,13 @@ export function BilvaLakshmiSilverPurchase({
                 >
                   <Minus size={14} />
                 </button>
-                <span className="min-w-[1.4rem] text-center font-sans text-[16px] font-medium text-[#1A3324]">{qty}</span>
+                <span className="min-w-[1.4rem] text-center font-sans text-[16px] font-medium text-[#1A3324]">
+                  {qty}
+                </span>
                 <button
                   type="button"
                   aria-label="Increase quantity"
-                  onClick={() => setQty((q) => q + 1)}
+                  onClick={() => setQty((q) => Math.min(20, q + 1))}
                   className="flex h-9 w-9 cursor-pointer items-center justify-center text-[#1A3324]"
                 >
                   <Plus size={14} />
@@ -271,7 +286,9 @@ export function BilvaLakshmiSilverPurchase({
                   <p className="mt-1 font-serif text-[36px] font-semibold leading-none text-[#1A3324] sm:text-[40px]">
                     {total == null ? "Rate unavailable" : `₹${total.toLocaleString("en-IN")}`}
                   </p>
-                  <p className="mt-1.5 font-sans text-[14.5px] text-[#5C6B62]">For {weight} (Silver 999)</p>
+                  <p className="mt-1.5 font-sans text-[14.5px] text-[#5C6B62]">
+                    For {weight} (Silver 999)
+                  </p>
                 </div>
                 <div className="text-right">
                   <span className="block max-w-[10.5rem] font-sans text-[11px] font-semibold uppercase leading-tight tracking-[0.1em] text-[#5C6B62]">
@@ -302,7 +319,9 @@ export function BilvaLakshmiSilverPurchase({
 
               <div className="mt-4 flex items-center gap-2.5">
                 <MapPin size={16} className="shrink-0 text-[#1A3324]" />
-                <span className="font-sans text-[14.5px] text-[#1A3324]">{purchase.deliveryLabel}</span>
+                <span className="font-sans text-[14.5px] text-[#1A3324]">
+                  {purchase.deliveryLabel}
+                </span>
                 <label className="ml-auto flex h-10 w-[8.25rem] shrink-0 items-center rounded-[8px] border border-[#C9CDB8] bg-white pl-3 pr-2">
                   <input
                     type="text"

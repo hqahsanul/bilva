@@ -35,13 +35,10 @@ const Schema = z.object({
   S3_ENDPOINT: z.string().optional(),
   /** Browser-reachable endpoint used to sign upload URLs when S3_ENDPOINT is a private host (e.g. `minio:9000`). */
   S3_PRESIGN_ENDPOINT: z.string().optional(),
-  /**
-   * Temporary customer sign-in code (6 digits) until SMS/WhatsApp OTP is wired.
-   * When unset, customer OTP sign-in is disabled.
-   */
-  CUSTOMER_STATIC_OTP: z.string().regex(/^\d{6}$/).optional(),
-  /** When set, admin sign-in step 1 uses this fixed code instead of an emailed one. TOTP stays dynamic. */
-  ADMIN_STATIC_OTP: z.string().regex(/^\d{6}$/).optional(),
+  PAYMENT_PROVIDER: z.enum(["simulation", "manual"]).default(process.env.NODE_ENV==="development"?"simulation":"manual"),
+  OTP_DELIVERY_URL: z.string().optional(),
+  OTP_DELIVERY_TOKEN: z.string().optional(),
+  OTP_LOCAL_DIR: z.string().optional(),
   S3_REGION: z.string().default("us-east-1"),
   S3_BUCKET: z.string().default("bilwa"),
   S3_ACCESS_KEY_ID: z.string().optional().default(""),

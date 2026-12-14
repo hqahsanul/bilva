@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,7 +26,8 @@ import { loginRedirectPath } from "@/lib/bilva-auth-routes";
 import { getCustomerSession } from "@/lib/bilva-customer-session";
 import { useBilvaBag } from "@/lib/bilva-bag-store";
 import {
-  CHECKOUT_RATE_NOTICE_KEY,
+  quoteBag,
+  type Quote,
   clearCheckoutIdempotencyKey,
   formatInr,
   isAccountSku,
@@ -34,17 +35,8 @@ import {
   readCheckoutAddress,
   type AddressDraft,
 } from "@/lib/bilva-account-commerce";
-import {
-  CHECKOUT_REVIEW_DATA,
-  type CheckoutPaymentMethod,
-} from "@/data/bilva/checkout-review";
+import { CHECKOUT_REVIEW_DATA, type CheckoutPaymentMethod } from "@/data/bilva/checkout-review";
 import styles from "./bilva-checkout-review-page.module.css";
-import { USE_CASE_PAN_REVIEW } from "@/data/bilva/use-cases";
-import {
-  BilvaPanReviewBlock,
-  BilvaRatesBanner,
-} from "@/components/bilva/use-cases/bilva-use-case-states";
-import { isValidPan } from "@/data/bilva/use-cases";
 
 function PaymentMethodIcon({ id }: { id: CheckoutPaymentMethod["id"] }) {
   switch (id) {
@@ -64,14 +56,11 @@ export function BilvaCheckoutReviewPage() {
     subtitle,
     verifiedBadge,
     deliveryAddress,
-    paymentSectionTitle,
     paymentMethods,
-    securityNote,
     termsPrefix,
     termsLinkLabel,
     termsHref,
     termsRequiredError,
-    redirectNote,
     summary,
   } = CHECKOUT_REVIEW_DATA;
 
@@ -83,22 +72,34 @@ export function BilvaCheckoutReviewPage() {
   const termsInputRef = useRef<HTMLInputElement>(null);
 
   const [address, setAddress] = useState<AddressDraft | null>(null);
-  const [selectedMethod, setSelectedMethod] =
-    useState<CheckoutPaymentMethod["id"]>("upi");
+  const [selectedMethod, setSelectedMethod] = useState<CheckoutPaymentMethod["id"]>("upi");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [showTermsError, setShowTermsError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
-  const [panValue, setPanValue] = useState("");
-  const [panError, setPanError] = useState<string | null>(null);
-  const [panMasked, setPanMasked] = useState(false);
-
-  const bagTotal = useMemo(
-    () => bag.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
-    [bag.items],
-  );
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setQuote(null);
+    if (bag.ready && bag.items.length)
+      void quoteBag(bag.items)
+        .then((q) => {
+          if (active) {
+            setQuote(q);
+            setOrderError(null);
+          }
+        })
+        .catch((err) => {
+          if (active) setOrderError(err.message);
+        });
+    return () => {
+      active = false;
+    };
+  }, [bag.items, bag.ready, refresh]);
+  const bagTotal = quote?.total ?? 0;
   const bagCount = bag.count;
-  const payButtonLabel = `Pay ${formatInr(bagTotal)} →`;
+  const payButtonLabel = quote ? "Place order · " + formatInr(bagTotal) : "Reviewing price…";
 
   useEffect(() => {
     if (!getCustomerSession()) {
@@ -115,24 +116,12 @@ export function BilvaCheckoutReviewPage() {
 
   useEffect(() => {
     if (!bag.ready) return;
-    if (!bag.items.length) router.replace(BAG_PATH);
-  }, [bag.ready, bag.items.length, router]);
-
-  const handlePanContinue = () => {
-    if (!isValidPan(panValue)) {
-      setPanError(USE_CASE_PAN_REVIEW.error);
-      return;
-    }
-    setPanError(null);
-  };
+    if (!bag.items.length && !isSubmitting) router.replace(BAG_PATH);
+  }, [bag.ready, bag.items.length, router, isSubmitting]);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!isValidPan(panValue)) {
-      setPanError(USE_CASE_PAN_REVIEW.error);
-      return;
-    }
-    setPanError(null);
+    if (!quote || isSubmitting) return;
     if (!termsAccepted) {
       setShowTermsError(true);
       termsInputRef.current?.focus();
@@ -157,14 +146,12 @@ export function BilvaCheckoutReviewPage() {
     setOrderError(null);
     setIsSubmitting(true);
     void placeAccountOrder({
-      items: bag.items,
+      quote,
       address: shipping,
-      customerNote: `Payment: ${selectedMethod}`,
+      paymentMethod: selectedMethod,
     })
       .then((order) => {
         clearCheckoutIdempotencyKey();
-        if (order.rateNotice) sessionStorage.setItem(CHECKOUT_RATE_NOTICE_KEY, order.rateNotice);
-        else sessionStorage.removeItem(CHECKOUT_RATE_NOTICE_KEY);
         bag.clear();
         router.push(`${CHECKOUT_PAYMENT_PENDING_PATH}?order=${encodeURIComponent(order.orderId)}`);
       })
@@ -192,11 +179,7 @@ export function BilvaCheckoutReviewPage() {
                     className={`${styles["dot"]} ${isActive ? styles["dotActive"] : ""}`}
                     aria-hidden="true"
                   >
-                    {step.state === "done" ? (
-                      <Check size={14} strokeWidth={2.6} />
-                    ) : (
-                      step.number
-                    )}
+                    {step.state === "done" ? <Check size={14} strokeWidth={2.6} /> : step.number}
                   </span>
                   <div>
                     <span className={styles["stepTitle"]}>{step.label}</span>
@@ -239,9 +222,7 @@ export function BilvaCheckoutReviewPage() {
               <span className={styles["pin"]} aria-hidden="true">
                 <MapPin size={18} strokeWidth={1.8} />
               </span>
-              <span className={styles["deliverLabel"]}>
-                {deliveryAddress.label}
-              </span>
+              <span className={styles["deliverLabel"]}>{deliveryAddress.label}</span>
               <span className={styles["sepVertical"]} aria-hidden="true" />
               <div className={styles["who"]}>
                 <strong className={styles["whoName"]}>
@@ -282,73 +263,58 @@ export function BilvaCheckoutReviewPage() {
                     </span>
                   </div>
                   <div className={styles["itemPrice"]}>
-                    {formatInr(item.unitPrice * item.quantity)}
+                    {quote
+                      ? formatInr(quote.lines.find((line) => line.sku === item.id)?.lineTotal ?? 0)
+                      : "…"}
                   </div>
                 </div>
               ))}
             </section>
 
-            <BilvaPanReviewBlock
-              panValue={panValue}
-              error={panError}
-              showMasked={panMasked}
-              onChange={(value) => {
-                setPanValue(value);
-                if (panError && value.length === 10 && isValidPan(value)) {
-                  setPanError(null);
-                }
-              }}
-              onContinue={handlePanContinue}
-              onToggleMasked={() => setPanMasked((m) => !m)}
-            />
-
-            <div className={styles["ratesBannerWrap"]}>
-              <BilvaRatesBanner />
-            </div>
-
-            {/* Payment method */}
-            <fieldset className={styles["pmFieldset"]}>
-              <legend className={styles["pmLegend"]}>
-                {paymentSectionTitle}
-              </legend>
-              <div className={`${styles["card"]} ${styles["methods"]}`}>
-                {paymentMethods.map((method) => {
-                  const isSelected = selectedMethod === method.id;
-                  return (
-                    <label
-                      key={method.id}
-                      className={`${styles["methodRow"]} ${
-                        isSelected ? styles["methodRowSelected"] : ""
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value={method.id}
-                        checked={isSelected}
-                        onChange={() => setSelectedMethod(method.id)}
-                        className={styles["radioInput"]}
-                      />
-                      <span className={styles["methodIcon"]} aria-hidden="true">
-                        <PaymentMethodIcon id={method.id} />
-                      </span>
-                      <div>
-                        <span className={styles["methodTitle"]}>
-                          {method.label}
+            {quote?.paymentMode === "simulation" && (
+              <fieldset className={styles["pmFieldset"]}>
+                <legend className={styles["pmLegend"]}>Test payment method</legend>
+                <div className={`${styles["card"]} ${styles["methods"]}`}>
+                  {paymentMethods.map((method) => {
+                    const isSelected = selectedMethod === method.id;
+                    return (
+                      <label
+                        key={method.id}
+                        className={`${styles["methodRow"]} ${
+                          isSelected ? styles["methodRowSelected"] : ""
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value={method.id}
+                          checked={isSelected}
+                          onChange={() => setSelectedMethod(method.id)}
+                          className={styles["radioInput"]}
+                        />
+                        <span className={styles["methodIcon"]} aria-hidden="true">
+                          <PaymentMethodIcon id={method.id} />
                         </span>
-                        <span className={styles["methodDesc"]}>
-                          {method.description}
-                        </span>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+                        <div>
+                          <span className={styles["methodTitle"]}>{method.label}</span>
+                          <span className={styles["methodDesc"]}>Test only · No charge</span>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
 
             <div className={styles["secureNote"]}>
               <Lock size={12} strokeWidth={2} aria-hidden="true" />
-              <span>{securityNote}</span>
+              <span>
+                {!quote
+                  ? "Waiting for the store quote."
+                  : quote.paymentMode === "simulation"
+                    ? "Test payment only. No money will move."
+                    : "Payment will be confirmed manually by the store."}
+              </span>
             </div>
 
             <label htmlFor={termsId} className={styles["termsLabel"]}>
@@ -377,30 +343,28 @@ export function BilvaCheckoutReviewPage() {
             </label>
 
             {showTermsError ? (
-              <p
-                id={termsErrorId}
-                className={styles["termsError"]}
-                role="alert"
-                aria-live="polite"
-              >
+              <p id={termsErrorId} className={styles["termsError"]} role="alert" aria-live="polite">
                 {termsRequiredError}
               </p>
             ) : null}
 
             {orderError ? (
               <p className={styles["termsError"]} role="alert">
-                {orderError}
+                {orderError}{" "}
+                <button type="button" onClick={() => setRefresh((v) => v + 1)}>
+                  Refresh price
+                </button>
               </p>
             ) : null}
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className={styles["payBtn"]}
-            >
+            <button type="submit" disabled={isSubmitting || !quote} className={styles["payBtn"]}>
               {payButtonLabel}
             </button>
-            <p className={styles["redirNote"]}>{redirectNote}</p>
+            <p className={styles["redirNote"]}>
+              {quote?.rateSource === "dummy"
+                ? "Simulated metal rates · Price locked when you place the order."
+                : "Review the current price before placing your order."}
+            </p>
           </form>
 
           {/* Right column: Final price review */}
@@ -413,21 +377,21 @@ export function BilvaCheckoutReviewPage() {
                   <span className={styles["summaryLabelWrap"]}>
                     <span>{`Items (${bagCount})`}</span>
                   </span>
-                  <span className={styles["summaryValue"]}>{formatInr(bagTotal)}</span>
+                  <span className={styles["summaryValue"]}>
+                    {quote ? formatInr(bagTotal) : "…"}
+                  </span>
                 </div>
                 <div className={styles["summaryRow"]}>
                   <span className={styles["summaryLabelWrap"]}>
                     <span>Delivery</span>
                   </span>
-                  <span className={styles["summaryValue"]}>{formatInr(0)}</span>
+                  <span className={styles["summaryValue"]}>Included</span>
                 </div>
                 <div className={styles["summaryRow"]}>
                   <span className={styles["summaryLabelWrap"]}>
                     <span>Taxes</span>
                   </span>
-                  <span className={styles["summaryMutedValue"]}>
-                    Included in live metal price
-                  </span>
+                  <span className={styles["summaryMutedValue"]}>Included in price</span>
                 </div>
                 <div className={styles["summaryRow"]}>
                   <span className={styles["summaryLabelWrap"]}>
@@ -439,16 +403,12 @@ export function BilvaCheckoutReviewPage() {
                     />
                     <span>Delivery insurance</span>
                   </span>
-                  <span className={styles["summaryValue"]}>₹0 — Covered by Bilva</span>
+                  <span className={styles["summaryValue"]}>Included where applicable</span>
                 </div>
 
                 <div className={styles["totalRow"]}>
-                  <span className={styles["totalLabel"]}>
-                    {summary.totalLabel}
-                  </span>
-                  <span className={styles["totalAmount"]}>
-                    {formatInr(bagTotal)}
-                  </span>
+                  <span className={styles["totalLabel"]}>{summary.totalLabel}</span>
+                  <span className={styles["totalAmount"]}>{quote ? formatInr(bagTotal) : "…"}</span>
                 </div>
 
                 <p className={styles["panelNote"]}>
@@ -456,30 +416,20 @@ export function BilvaCheckoutReviewPage() {
                 </p>
 
                 <div className={styles["confirmedCard"]}>
-                  <Clock
-                    size={28}
-                    strokeWidth={1.7}
-                    className="shrink-0"
-                    aria-hidden="true"
-                  />
+                  <Clock size={28} strokeWidth={1.7} className="shrink-0" aria-hidden="true" />
                   <div>
                     <strong className={styles["confirmedTitle"]}>
-                      {summary.priceConfirmedTitle}
+                      {quote ? "Current quote" : "Checking rates"}
                     </strong>
                     <span className={styles["confirmedSub"]}>
-                      {summary.priceConfirmedSubtitle}
+                      Includes applicable charges and tax.
                     </span>
                   </div>
                 </div>
               </div>
 
               <div className={styles["insuranceFooter"]}>
-                <ShieldCheck
-                  size={28}
-                  strokeWidth={1.7}
-                  className="shrink-0"
-                  aria-hidden="true"
-                />
+                <ShieldCheck size={28} strokeWidth={1.7} className="shrink-0" aria-hidden="true" />
                 <span className={styles["insuranceSep"]} aria-hidden="true" />
                 <span>{summary.insuranceFooter}</span>
               </div>

@@ -11,10 +11,10 @@ import { isEmailDomainBlocklisted } from "../trust/blocklist.js";
 const CODE_TTL_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 
-export type PlatformEmailPurpose = "signup_verify" | "password_reset" | "admin_login";
+export type PlatformEmailPurpose = "signup_verify" | "password_reset" | "admin_login" | "shopper_login";
 
 function hashCode(code: string): string {
-  return crypto.createHash("sha256").update(code).digest("hex");
+  return crypto.createHmac("sha256", env.JWT_ACCESS_SECRET).update(code).digest("hex");
 }
 
 function generateCode(): string {
@@ -32,8 +32,6 @@ async function sendCodeEmail(opts: {
   code: string;
   footerNote?: string;
 }) {
-  console.info(`[auth] ${opts.purpose} OTP for ${opts.email}: ${opts.code}`);
-
   if (env.SEND_OTP_EMAIL) {
     const text = `${opts.preheader} Code: ${opts.code}. It expires in 15 minutes.`;
     try {
@@ -56,7 +54,7 @@ async function sendCodeEmail(opts: {
     console.info(`[auth] SEND_OTP_EMAIL=false — skipped email to ${opts.email}`);
   }
 
-  if (!env.SEND_OTP_EMAIL || env.NODE_ENV === "development") {
+  if (env.NODE_ENV === "development") {
     return { devCode: opts.code };
   }
   return {};
@@ -73,26 +71,47 @@ async function upsertCode(email: string, purpose: PlatformEmailPurpose) {
   return code;
 }
 
-async function consumeCode(email: string, purpose: PlatformEmailPurpose, code: string) {
-  const row = await EmailVerificationModel.findOne({ email, purpose });
-  if (!row || row.expiresAt < new Date()) {
-    throw ApiError.unauthorized("Code expired or not found. Request a new one.");
+export async function consumeCode(email: string, purpose: PlatformEmailPurpose, code: string) {
+  const match = { email, purpose, expiresAt: { $gt: new Date() }, attempts: { $lt: MAX_ATTEMPTS } };
+  const claimed = await EmailVerificationModel.findOneAndDelete({ ...match, codeHash: hashCode(code.trim()) });
+  if (!claimed) {
+    await EmailVerificationModel.updateOne(match, { $inc: { attempts: 1 } });
+    throw ApiError.unauthorized("Invalid or expired code. Request a new code.");
   }
-  if ((row.attempts ?? 0) >= MAX_ATTEMPTS) {
-    throw ApiError.forbidden("Too many attempts. Request a new code.");
-  }
-  if (hashCode(code.trim()) !== row.codeHash) {
-    await EmailVerificationModel.updateOne({ _id: row._id }, { $inc: { attempts: 1 } });
-    throw ApiError.unauthorized("Invalid code.");
-  }
-  await EmailVerificationModel.deleteOne({ _id: row._id });
 }
 
-async function sendPlatformWelcomeEmail(opts: {
-  email: string;
-  name: string;
-  role: "brand" | "creator";
-}) {
+export async function startLoginCode(target: string, purpose: "admin_login" | "shopper_login") {
+  const code = await upsertCode(target, purpose);
+  if (env.OTP_DELIVERY_URL) {
+    if (!env.OTP_DELIVERY_URL.startsWith("https://") || !env.OTP_DELIVERY_TOKEN)
+      throw ApiError.businessRule("Configure secure OTP delivery.");
+    const response = await fetch(env.OTP_DELIVERY_URL, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.OTP_DELIVERY_TOKEN },
+      body: JSON.stringify({ target, purpose, code, expiresIn: 900 }),
+    });
+    if (!response.ok) throw ApiError.businessRule("Code delivery failed. Try again.");
+    return { delivery: target.includes("@") ? "email" : "whatsapp" };
+  }
+  if (process.env.NODE_ENV === "test" || process.env.NODE_ENV === "development")
+    return { delivery: "development", devCode: code };
+  if (!env.OTP_LOCAL_DIR) throw ApiError.businessRule("Configure OTP delivery.");
+  const { mkdir, writeFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  await mkdir(env.OTP_LOCAL_DIR, { recursive: true, mode: 0o700 });
+  const name = crypto
+    .createHash("sha256")
+    .update(purpose + ":" + target)
+    .digest("hex");
+  await writeFile(join(env.OTP_LOCAL_DIR, name), JSON.stringify({ code, expires: Date.now() + CODE_TTL_MS }), {
+    mode: 0o600,
+  });
+  return { delivery: "local" };
+}
+
+async function sendPlatformWelcomeEmail(opts: { email: string; name: string; role: "brand" | "creator" }) {
   const appUrl = env.APP_PUBLIC_URL.replace(/\/$/, "");
   const roleLabel = opts.role === "brand" ? "brand" : "creator";
   const body =
@@ -146,10 +165,7 @@ export async function sendSignupVerification(emailRaw: string): Promise<{ devCod
   });
 }
 
-export async function verifySignupEmail(opts: {
-  email: string;
-  code: string;
-}): Promise<{
+export async function verifySignupEmail(opts: { email: string; code: string }): Promise<{
   pub_id: string;
   name: string;
   email: string;
@@ -238,47 +254,17 @@ export async function resetPasswordWithCode(opts: {
 const STAFF_ROLES = new Set(["staff", "admin"]);
 
 /** Step 1 of admin sign-in. Silent for unknown / non-staff emails so accounts can't be enumerated. */
-export async function sendAdminLoginCode(
-  emailRaw: string,
-): Promise<{ devCode?: string; otpDelivery: "static" | "email" }> {
+export async function sendAdminLoginCode(emailRaw: string) {
   const email = emailRaw.trim().toLowerCase();
-  const otpDelivery = env.ADMIN_STATIC_OTP ? "static" : "email";
   const user = await UserModel.findOne({ email }).lean();
+  const otpDelivery = env.OTP_DELIVERY_URL ? "email" : "local";
   if (!user || !STAFF_ROLES.has(user.role)) return { otpDelivery };
-
-  // Static mode: no email is sent; the configured code is checked in verifyAdminLoginCode.
-  if (env.ADMIN_STATIC_OTP) {
-    console.info(`[auth] admin_login uses ADMIN_STATIC_OTP for ${email}; no email sent`);
-    return { otpDelivery };
-  }
-
-  const code = await upsertCode(email, "admin_login");
-  const meta = await sendCodeEmail({
-    email,
-    purpose: "admin_login",
-    subject: "Your Bilva Admin sign-in code",
-    preheader: "Enter this code to continue signing in.",
-    eyebrow: "Admin sign-in",
-    headline: "Your sign-in code",
-    body: "Enter this code in Bilva Admin to continue. You'll be asked for your authenticator code next.",
-    code,
-    footerNote: "If you didn't try to sign in, someone may know your email. Contact your administrator.",
-  });
-  return { ...meta, otpDelivery };
+  return { ...(await startLoginCode(email, "admin_login")), otpDelivery };
 }
 
-/** Step 2 of admin sign-in. Returns the staff user on success. */
 export async function verifyAdminLoginCode(emailRaw: string, code: string) {
   const email = emailRaw.trim().toLowerCase();
-  if (env.ADMIN_STATIC_OTP) {
-    const given = Buffer.from(code);
-    const expected = Buffer.from(env.ADMIN_STATIC_OTP);
-    if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
-      throw ApiError.unauthorized("Invalid code.");
-    }
-  } else {
-    await consumeCode(email, "admin_login", code);
-  }
+  await consumeCode(email, "admin_login", code);
   const user = await UserModel.findOne({ email }).select("+mfaSecretEnc +mfaPendingSecretEnc");
   if (!user || !STAFF_ROLES.has(user.role)) throw ApiError.unauthorized("Invalid code.");
   return user;
@@ -301,8 +287,8 @@ export async function rejectUnverifiedLogin(user: {
   if (user.emailVerifiedAt) return;
 
   const meta = await sendSignupVerification(user.email);
-  throw ApiError.forbidden(
-    "Please verify your email before signing in. A verification code has been sent.",
-    { verificationSent: true, ...meta },
-  );
+  throw ApiError.forbidden("Please verify your email before signing in. A verification code has been sent.", {
+    verificationSent: true,
+    ...meta,
+  });
 }

@@ -20,6 +20,8 @@ type ProviderResponse = {
 const DUMMY_BASE: ProviderMetalRate[] = [
   { metal: "Gold", purity: "24K (999)", ratePerGram: 12234, currency: "INR" },
   { metal: "Gold", purity: "22K (916)", ratePerGram: 11215, currency: "INR" },
+  { metal: "Gold", purity: "18K (750)", ratePerGram: 9175.5, currency: "INR" },
+  { metal: "Silver", purity: "925", ratePerGram: 114.3, currency: "INR" },
   { metal: "Silver", purity: "999", ratePerGram: 123.4, currency: "INR" },
 ];
 
@@ -37,7 +39,7 @@ function parseProviderRates(body: ProviderResponse): ProviderMetalRate[] {
     const metal = typeof row.metal === "string" ? normalizeMetal(row.metal) : null;
     const purity = typeof row.purity === "string" ? row.purity.trim() : "";
     const ratePerGram = typeof row.ratePerGram === "number" ? row.ratePerGram : Number.NaN;
-    if (!metal || !purity || !Number.isFinite(ratePerGram) || ratePerGram < 0) continue;
+    if (!metal || !purity || !Number.isFinite(ratePerGram) || ratePerGram <= 0) continue;
     parsed.push({
       metal,
       purity,
@@ -50,7 +52,7 @@ function parseProviderRates(body: ProviderResponse): ProviderMetalRate[] {
 
 /** Stable dummy feed until METAL_RATE_PROVIDER_URL points at a real API. */
 export function fetchDummyMetalRates(): ProviderMetalRate[] {
-  // Drift once per 4-hour bucket so cron and order fetches look live.
+  // Deterministic simulated quotes, shared across processes for four hours.
   const bucket = Math.floor(Date.now() / (4 * 60 * 60 * 1000));
   const goldDrift = (bucket % 7) - 3;
   const silverDrift = ((bucket % 5) - 2) * 0.1;

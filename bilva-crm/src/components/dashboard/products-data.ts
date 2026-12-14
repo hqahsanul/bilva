@@ -9,6 +9,7 @@ export type ProductRow = {
   metalLine: string;
   thumb: ProductThumb;
   stock: number;
+  lowStockAt?: number;
   price: number;
   priceType: "Live-rate" | "Fixed";
   packWeight: number;
@@ -44,8 +45,7 @@ export const PRODUCT_CHECKLIST = [
   {
     id: "cert",
     title: "Attach applicable certification",
-    detail:
-      "Upload required certificates (e.g., purity, assay, authenticity) for relevant items.",
+    detail: "Upload required certificates (e.g., purity, assay, authenticity) for relevant items.",
   },
 ] as const;
 

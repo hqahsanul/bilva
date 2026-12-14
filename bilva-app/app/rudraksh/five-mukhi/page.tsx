@@ -18,7 +18,7 @@ export default async function Page({
   const sku = (Array.isArray(params.sku) ? params.sku[0] : params.sku)?.trim();
   const [{ pdp, pdpRelatedProducts, global }, listed] = await Promise.all([
     loadPageChrome("pdp-five-mukhi"),
-    sku ? fetchCatalogProducts([sku]) : Promise.resolve(null),
+    fetchCatalogProducts([sku || "BLW-HOME-RD"]),
   ]);
   return (
     <FiveMukhiRudrakshaPage

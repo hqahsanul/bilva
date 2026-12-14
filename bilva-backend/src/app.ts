@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { BilvaEnquiryModel, rateLimit, asyncHandler, validate, ApiError } from "./lib/index.js";
 import express, { type Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -29,6 +31,43 @@ export const buildApp = (): Express => {
       },
     }),
   );
+  app.post(
+    "/api/v1/enquiries",
+    rateLimit({ bucket: "public-enquiry", windowSeconds: 60, max: 5 }),
+    express.json({ limit: "15mb" }),
+    validate({
+      body: z.object({
+        companyName: z.string().trim().min(1).max(180),
+        contactName: z.string().trim().min(2).max(120),
+        email: z.string().trim().email().max(160),
+        phone: z.string().trim().max(25),
+        message: z.string().trim().min(3).max(5000),
+        consent: z.literal(true),
+        file: z
+          .object({
+            name: z
+              .string()
+              .max(200)
+              .regex(/\.(pdf|png|jpe?g|zip)$/i),
+            data: z.string().max(14000000),
+          })
+          .optional(),
+      }),
+    }),
+    asyncHandler(async (req, res) => {
+      const { file, ...fields } = req.body;
+      const attachment = file ? Buffer.from(file.data, "base64") : undefined;
+      if (attachment && (!attachment.length || attachment.length > 10 * 1024 * 1024))
+        throw ApiError.badRequest("Invalid file size.");
+      const enquiry = await BilvaEnquiryModel.create({
+        ...fields,
+        consentAt: new Date(),
+        attachmentName: file?.name,
+        attachment,
+      });
+      res.status(201).json({ reference: enquiry.pub_id });
+    }),
+  );
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: false }));
   app.use(requestIdMiddleware);
@@ -38,10 +77,7 @@ export const buildApp = (): Express => {
       stream: {
         write: (msg) => process.stdout.write(msg),
       },
-      skip: (req) =>
-        req.path.startsWith("/health") ||
-        req.path === "/metrics" ||
-        req.path.startsWith("/api/docs"),
+      skip: (req) => req.path.startsWith("/health") || req.path === "/metrics" || req.path.startsWith("/api/docs"),
     }),
   );
 

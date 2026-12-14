@@ -1,16 +1,12 @@
+import { loadStoredRates } from "../lib/crm/sync-metal-rates.js";
+import { env } from "../lib/config/env.js";
 import { Router } from "express";
 import { asyncHandler, rateLimit, BilvaMetalRateModel } from "../lib/index.js";
-import {
-  readPublicCache,
-  setPublicCacheHeaders,
-  writePublicCache,
-} from "../lib/cache/public-cache.js";
+import { readPublicCache, setPublicCacheHeaders, writePublicCache } from "../lib/cache/public-cache.js";
 
 export const metalRatesPublicRouter = Router();
 
-metalRatesPublicRouter.use(
-  rateLimit({ bucket: "public-metal-rates", windowSeconds: 60, max: 120 }),
-);
+metalRatesPublicRouter.use(rateLimit({ bucket: "public-metal-rates", windowSeconds: 60, max: 120 }));
 
 metalRatesPublicRouter.get(
   "/",
@@ -23,14 +19,16 @@ metalRatesPublicRouter.get(
       res.json(cached);
       return;
     }
-    const rates = await BilvaMetalRateModel.find({}).sort({ metal: 1, purity: 1 }).lean();
+    const rates = await loadStoredRates();
     const body = {
+      source: env.METAL_RATE_PROVIDER_URL ? "provider" : "dummy",
       items: rates.map((rate) => ({
         metal: rate.metal,
         purity: rate.purity,
         ratePerGram: rate.ratePerGram,
         currency: rate.currency,
-        updatedAt: rate.updatedAt ?? null,
+        source: env.METAL_RATE_PROVIDER_URL ? "provider" : "dummy",
+        updatedAt: "updatedAt" in rate ? rate.updatedAt : null,
       })),
     };
     await writePublicCache(cacheKey, body);

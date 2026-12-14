@@ -1,6 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
-import { ApiError, asyncHandler, rateLimit, validate, BilvaOrderModel, getOrCreateBilvaSettings } from "../lib/index.js";
+import {
+  ApiError,
+  asyncHandler,
+  rateLimit,
+  validate,
+  BilvaOrderModel,
+  getOrCreateBilvaSettings,
+} from "../lib/index.js";
 import { applyDeliveryUpdate, parseDeliveryStatus, secretsMatch } from "../lib/crm/delivery-partner.js";
 
 /** Partner callback. Authenticated with the secret from CRM Settings, not a staff session. */
@@ -33,6 +40,12 @@ deliveryRouter.post(
     const body = req.body as { orderId?: string; trackingNumber?: string; status: string; note?: string };
     const status = parseDeliveryStatus(body.status);
     if (!status) throw ApiError.badRequest("Unknown delivery status.");
+    if (
+      !body.orderId &&
+      body.trackingNumber &&
+      (await BilvaOrderModel.countDocuments({ trackingNumber: body.trackingNumber })) !== 1
+    )
+      throw ApiError.conflict("Provide an unambiguous order ID.");
     const order = body.orderId
       ? await BilvaOrderModel.findOne({ orderId: body.orderId })
       : await BilvaOrderModel.findOne({ trackingNumber: body.trackingNumber });

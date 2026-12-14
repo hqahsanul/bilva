@@ -22,7 +22,14 @@ export const mediaCrmRouter = Router();
 mediaCrmRouter.use(requireAuth, requireRole("staff", "admin"));
 
 // SVG is excluded: it can carry script and is served from a public bucket.
-export const MEDIA_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"] as const;
+export const MEDIA_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "application/pdf",
+] as const;
 export const MEDIA_MAX_BYTES = 10 * 1024 * 1024;
 
 const folderSchema = z
@@ -136,6 +143,8 @@ mediaCrmRouter.post(
       folder: string;
       alt?: string;
     };
+    if (mimeType === "application/pdf" && folder !== "certificates")
+      throw ApiError.badRequest("PDF files are only accepted for certificates");
     const fileId = newId("fil");
     const key = `media/${folder}/${fileId}-${safeFileName(fileName)}`;
     const uploadUrl = await presignPut({ key, contentType: mimeType });

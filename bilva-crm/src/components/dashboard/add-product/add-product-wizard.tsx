@@ -59,7 +59,9 @@ export function AddProductWizard({
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [tagInput, setTagInput] = useState("");
-  const [fallbackRate, setFallbackRate] = useState(7250);
+  const [rates, setRates] = useState<Array<{ metal: string; purity: string; ratePerGram: number }>>(
+    [],
+  );
 
   const [basics, setBasics] = useState<BasicsForm>(basicsFromProduct(null));
   const [details, setDetails] = useState<DetailsForm>(detailsFromProduct(null));
@@ -86,8 +88,7 @@ export function AddProductWizard({
   useEffect(() => {
     void listMetalRates()
       .then((res) => {
-        const gold = res.items.find((r) => r.metal === "Gold");
-        if (gold?.ratePerGram) setFallbackRate(gold.ratePerGram);
+        setRates(res.items);
       })
       .catch(() => undefined);
   }, []);
@@ -108,12 +109,10 @@ export function AddProductWizard({
   }, [productId, initialStep, applyProduct, router]);
 
   useEffect(() => {
-    if (!productId && fallbackRate) {
-      setPricing((prev) =>
-        prev.metalRatePerGram ? prev : pricingFromProduct(null, fallbackRate),
-      );
-    }
-  }, [fallbackRate, productId]);
+    if (step !== 3) return;
+    const rate = rates.find((r) => r.metal === basics.metal && r.purity === details.purity);
+    setPricing((prev) => ({ ...prev, metalRatePerGram: rate ? String(rate.ratePerGram) : "" }));
+  }, [rates, basics.metal, details.purity, step, product]);
 
   const subtitle = useMemo(() => {
     if (!basics.name && !basics.sku) return "New draft";
@@ -122,8 +121,17 @@ export function AddProductWizard({
 
   function validateBasics() {
     const errors: Partial<Record<keyof BasicsForm, string>> = {};
-    if (basics.name.trim().length < 3) errors.name = "Enter a product name (at least 3 characters).";
-    if (!basics.sku.trim()) errors.sku = "Enter a SKU.";
+    if (basics.name.trim().length < 3)
+      errors.name = "Enter a product name (at least 3 characters).";
+    if (
+      !/^[A-Z0-9][A-Z0-9._-]{0,39}$/i.test(basics.sku.trim()) ||
+      /^(sample|static|mock|heritage|demo)-/i.test(basics.sku.trim())
+    )
+      errors.sku = "Use a valid SKU of up to 40 characters.";
+    if (!basics.productType) {
+      toast.error("Choose a category.");
+      return false;
+    }
     if (!basics.shortDescription.trim()) errors.shortDescription = "Add a short description.";
     setBasicsErrors(errors);
     return Object.keys(errors).length === 0;
@@ -132,7 +140,8 @@ export function AddProductWizard({
   function validateDetails() {
     const errors: Partial<Record<keyof DetailsForm, string>> = {};
     if (!(Number(details.metalWeightG) > 0)) errors.metalWeightG = "Enter net metal weight.";
-    if (details.stock === "" || Number(details.stock) < 0) errors.stock = "Enter available quantity.";
+    if (details.stock === "" || Number(details.stock) < 0)
+      errors.stock = "Enter available quantity.";
     if (!(Number(details.packWeight) > 0)) errors.packWeight = "Enter packed weight.";
     setDetailsErrors(errors);
     return Object.keys(errors).length === 0;
@@ -182,9 +191,10 @@ export function AddProductWizard({
         finish: details.finish,
         design: details.design,
         shape: details.shape,
+        hsn: details.hsn,
         hallmarkRef: details.hallmarkRef,
         stock: Number(details.stock),
-        lowStockAt: Number(details.lowStockAt) || 10,
+        lowStockAt: details.lowStockAt === "" ? 10 : Number(details.lowStockAt),
         inStock: details.inStock,
         packWeight: Number(details.packWeight),
         packLengthCm: Number(details.packLengthCm) || 0,
@@ -209,6 +219,7 @@ export function AddProductWizard({
     if (!product?.id) return;
     setSaving(true);
     try {
+      if (!Number(pricing.metalRatePerGram)) throw Error("No current rate for this purity");
       const saved = await patchProductPricing(product.id, {
         metalRatePerGram: Number(pricing.metalRatePerGram),
         convenienceFee: Number(pricing.convenienceFee) || 0,
@@ -323,9 +334,7 @@ export function AddProductWizard({
                 <span
                   className={cn(
                     "inline-flex items-center gap-2 rounded-full px-3 py-1 text-[13px] font-medium",
-                    savedAt
-                      ? "bg-[#dff1da] text-[#0f5a22]"
-                      : "bg-[#fbeccb] text-[#9a5d05]",
+                    savedAt ? "bg-[#dff1da] text-[#0f5a22]" : "bg-[#fbeccb] text-[#9a5d05]",
                   )}
                 >
                   {savedAt ? <Check className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
@@ -391,7 +400,9 @@ export function AddProductWizard({
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#e1e6e3] bg-white/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3">
-          <div className="text-[14px] font-medium text-[#3c4640]">© 2026 Bilva · Admin workspace</div>
+          <div className="text-[14px] font-medium text-[#3c4640]">
+            © 2026 Bilva · Admin workspace
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             {step === 1 ? (
               <Button

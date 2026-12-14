@@ -34,13 +34,12 @@ const Schema = z.object({
   S3_ENDPOINT: z.string().optional(),
   /** Browser-reachable endpoint used to sign upload URLs when S3_ENDPOINT is a private host (e.g. `minio:9000`). */
   S3_PRESIGN_ENDPOINT: z.string().optional(),
-  /**
-   * Temporary customer sign-in code (6 digits) until SMS/WhatsApp OTP is wired.
-   * When unset, customer OTP sign-in is disabled.
-   */
-  CUSTOMER_STATIC_OTP: z.string().regex(/^\d{6}$/).optional(),
-  /** When set, admin sign-in step 1 uses this fixed code instead of an emailed one. TOTP stays dynamic. */
-  ADMIN_STATIC_OTP: z.string().regex(/^\d{6}$/).optional(),
+  PAYMENT_PROVIDER: z
+    .enum(["simulation", "manual"])
+    .default(process.env.NODE_ENV === "development" ? "simulation" : "manual"),
+  OTP_DELIVERY_URL: z.string().optional(),
+  OTP_DELIVERY_TOKEN: z.string().optional(),
+  OTP_LOCAL_DIR: z.string().optional(),
   S3_REGION: z.string().default("us-east-1"),
   S3_BUCKET: z.string().default("bilwa"),
   S3_ACCESS_KEY_ID: z.string().optional().default(""),
@@ -84,7 +83,11 @@ const Schema = z.object({
     z.string().url().optional(),
   ),
   /** How often the cron refreshes rates. Default 4 hours. */
-  METAL_RATE_CRON_MS: z.coerce.number().int().positive().default(4 * 60 * 60 * 1000),
+  METAL_RATE_CRON_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(4 * 60 * 60 * 1000),
   /** When true (default), place-order refreshes rates from the provider before pricing. */
   METAL_RATE_FETCH_ON_ORDER: z
     .union([z.literal("true"), z.literal("false")])
@@ -114,7 +117,11 @@ const Schema = z.object({
     .transform((v) => v === "true"),
 
   /** Comment intelligence analysis interval. Defaults to 30 minutes. */
-  COMMENT_INTELLIGENCE_INTERVAL_MS: z.coerce.number().int().positive().default(30 * 60 * 1000),
+  COMMENT_INTELLIGENCE_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(30 * 60 * 1000),
 
   /** When false, ticket checkout uses wallet ledger only. */
   PSP_ENABLED: z
@@ -275,7 +282,6 @@ const Schema = z.object({
   INTELLIGENCE_SERVICE_URL: z.string().optional(),
   INTELLIGENCE_API_KEY: z.string().optional(),
 
-
   /** Google OAuth — platform login + YouTube creator connect */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -325,10 +331,7 @@ export const loadEnv = (): Env => {
     throw new Error("Invalid env");
   }
   cached = parsed.data;
-  if (
-    cached.NODE_ENV === "production" &&
-    /localhost|127\.0\.0\.1/i.test(cached.APP_PUBLIC_URL)
-  ) {
+  if (cached.NODE_ENV === "production" && /localhost|127\.0\.0\.1/i.test(cached.APP_PUBLIC_URL)) {
     // eslint-disable-next-line no-console
     console.warn(
       `[bilva-crm] APP_PUBLIC_URL points at localhost in production (${cached.APP_PUBLIC_URL}). Set a public URL.`,

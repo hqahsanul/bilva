@@ -57,6 +57,7 @@ export type WizardProduct = {
   finish?: string | null;
   design?: string | null;
   shape?: string | null;
+  hsn?: string;
   hallmarkRef?: string | null;
   stock: number;
   lowStockAt: number;

@@ -54,17 +54,11 @@ function QuickCardIcon({ id }: { id: string }) {
   const className = "shrink-0 text-[#e08a1e]";
   switch (id) {
     case "orders":
-      return (
-        <Package size={28} strokeWidth={1.4} className={className} aria-hidden="true" />
-      );
+      return <Package size={28} strokeWidth={1.4} className={className} aria-hidden="true" />;
     case "saved":
-      return (
-        <Heart size={28} strokeWidth={1.4} className={className} aria-hidden="true" />
-      );
+      return <Heart size={28} strokeWidth={1.4} className={className} aria-hidden="true" />;
     default:
-      return (
-        <Award size={28} strokeWidth={1.4} className={className} aria-hidden="true" />
-      );
+      return <Award size={28} strokeWidth={1.4} className={className} aria-hidden="true" />;
   }
 }
 
@@ -102,14 +96,23 @@ export function BilvaMyAccountPage({
   const { user, logout } = useCustomerSession();
   const { items: savedItems } = useBilvaWishlist();
   const [orders, setOrders] = useState<CustomerOrder[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("overview");
   const [signingOut, setSigningOut] = useState(false);
   const heroSubtitle = chrome?.subtitle?.trim() || hero.subtitle;
 
   useEffect(() => {
     let cancelled = false;
+    setOrders(null);
+    setMore(false);
     void fetchCustomerOrders().then((next) => {
-      if (!cancelled) setOrders(next);
+      if (!cancelled) {
+        setLoadError(!next);
+        setOrders(next ?? []);
+        setMore(next?.length === 20);
+      }
     });
     return () => {
       cancelled = true;
@@ -182,9 +185,7 @@ export function BilvaMyAccountPage({
                 <Link
                   href={tab.href}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`${styles["tabLink"]} ${
-                    isActive ? styles["tabLinkActive"] : ""
-                  }`}
+                  className={`${styles["tabLink"]} ${isActive ? styles["tabLinkActive"] : ""}`}
                   aria-current={isActive ? "page" : undefined}
                 >
                   <TabIcon id={tab.id} />
@@ -225,19 +226,29 @@ export function BilvaMyAccountPage({
         <section className={styles["splitGrid"]} aria-label="Orders and documents">
           <div id="recent-orders" className={`${styles["box"]} ${styles["ordersCard"]}`}>
             <h2 className={styles["sectionTitle"]}>{recentOrders.title}</h2>
-            {orders == null ? (
+            {loadError ? (
+              <p role="alert">Could not load orders. Please refresh.</p>
+            ) : orders == null ? (
               <p className={styles["orderNote"]}>Loading your orders…</p>
             ) : orders.length === 0 ? (
-              <p className={styles["orderNote"]}>You have no orders yet. Purchases appear here after you buy.</p>
+              <p className={styles["orderNote"]}>
+                You have no orders yet. Purchases appear here after you buy.
+              </p>
             ) : (
               <ul className="mt-3 flex flex-col gap-3">
-                {orders.slice(0, 4).map((order) => (
+                {orders.map((order) => (
                   <li key={order.orderId} className="border-b border-[#e6dfd2] pb-3 last:border-0">
                     <p className="font-serif text-[16px] text-[#1A2723]">
-                      {order.orderId} · {order.totalLabel}
+                      <Link
+                        className="underline"
+                        href={"/checkout/confirmed?order=" + encodeURIComponent(order.orderId)}
+                      >
+                        {order.orderId} · {order.totalLabel} · View details
+                      </Link>
                     </p>
                     <p className={styles["orderNote"]}>
                       {order.date} · {order.fulfilmentStatus} · {order.paymentStatus}
+                      {order.paymentMode === "simulation" ? " · Test order" : ""}
                     </p>
                     {order.items[0] ? (
                       <p className={styles["orderNote"]}>
@@ -249,19 +260,29 @@ export function BilvaMyAccountPage({
                 ))}
               </ul>
             )}
+            {more && orders && (
+              <button
+                className="mt-4 underline"
+                disabled={loadingMore}
+                onClick={async () => {
+                  setLoadingMore(true);
+                  const next = await fetchCustomerOrders(orders.length);
+                  setLoadingMore(false);
+                  if (next) {
+                    setOrders([...orders, ...next]);
+                    setMore(next.length === 20);
+                  } else setLoadError(true);
+                }}
+              >
+                Load more orders
+              </button>
+            )}
           </div>
 
-          <div
-            id="ownership-documents"
-            className={`${styles["box"]} ${styles["ownCard"]}`}
-          >
+          <div id="ownership-documents" className={`${styles["box"]} ${styles["ownCard"]}`}>
             <div>
-              <h2 className={styles["sectionTitle"]}>
-                {ownershipDocuments.title}
-              </h2>
-              <p className={styles["ownDesc"]}>
-                {ownershipDocuments.description}
-              </p>
+              <h2 className={styles["sectionTitle"]}>{ownershipDocuments.title}</h2>
+              <p className={styles["ownDesc"]}>{ownershipDocuments.description}</p>
               <Link
                 href={ownershipDocuments.ctaHref}
                 className={`${styles["btn"]} ${styles["btnCta"]}`}
@@ -295,7 +316,10 @@ export function BilvaMyAccountPage({
             <ul className="mt-3 flex flex-col gap-3">
               {savedItems.slice(0, 4).map((item) => (
                 <li key={item.id}>
-                  <Link href={item.href} className="font-serif text-[16px] text-[#1A2723] hover:text-[#0B6B5C]">
+                  <Link
+                    href={item.href}
+                    className="font-serif text-[16px] text-[#1A2723] hover:text-[#0B6B5C]"
+                  >
                     {item.title}
                   </Link>
                   <p className={styles["orderNote"]}>
@@ -325,10 +349,7 @@ export function BilvaMyAccountPage({
             <h3 className={styles["bannerTitle"]}>{help.title}</h3>
             <p className={styles["helpDesc"]}>{help.description}</p>
           </div>
-          <Link
-            href={help.ctaHref}
-            className={`${styles["btn"]} ${styles["btnContact"]}`}
-          >
+          <Link href={help.ctaHref} className={`${styles["btn"]} ${styles["btnContact"]}`}>
             <span>{help.ctaLabel}</span>
             <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
           </Link>
@@ -352,9 +373,7 @@ export function BilvaMyAccountPage({
             <div className={styles["prefsLinks"]}>
               {preferences.links.map((item, idx) => (
                 <span key={item.id} className="inline-flex items-center gap-3">
-                  {idx > 0 ? (
-                    <span className={styles["prefsSep"]} aria-hidden="true" />
-                  ) : null}
+                  {idx > 0 ? <span className={styles["prefsSep"]} aria-hidden="true" /> : null}
                   {item.id === "sign-out" ? (
                     <button
                       type="button"

@@ -70,7 +70,7 @@ function buildMongoUri(env) {
   const db = env.MONGO_DB || "bilwa_crm";
   const host = env.MONGO_HOST || "127.0.0.1";
   const port = env.MONGO_PORT || "8270";
-  return `mongodb://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@${host}:${port}/${db}?authSource=admin`;
+  return `mongodb://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@${host}:${port}/${db}?authSource=admin&directConnection=true`;
 }
 
 const env = inContainer

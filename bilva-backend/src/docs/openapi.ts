@@ -4,7 +4,7 @@ const bearerAuth: OpenAPIV3.SecuritySchemeObject = {
   type: "http",
   scheme: "bearer",
   bearerFormat: "JWT",
-  description: "Staff/admin access token from `POST /api/v1/auth/login`",
+  description: "Use the access token from staff MFA or shopper verification.",
 };
 
 const errorSchema: OpenAPIV3.SchemaObject = {
@@ -34,7 +34,7 @@ const tokenResponse: OpenAPIV3.SchemaObject = {
 };
 
 const channelEnum = ["Website", "WhatsApp", "Store", "Corporate"] as const;
-const paymentEnum = ["Paid", "Pending", "Failed"] as const;
+const paymentEnum = ["Paid", "Pending", "Failed", "Refunded"] as const;
 const fulfilmentEnum = [
   "New",
   "Packing",
@@ -43,6 +43,8 @@ const fulfilmentEnum = [
   "Packed",
   "Shipped",
   "Delivered",
+  "Cancelled",
+  "Returned",
 ] as const;
 const productThumbEnum = ["gcoin", "scoin", "sbar", "gbar", "rud", "gem", "gift"] as const;
 const priceTypeEnum = ["Live-rate", "Fixed"] as const;
@@ -239,13 +241,25 @@ const json = (schema: OpenAPIV3.SchemaObject | OpenAPIV3.ReferenceObject) => ({
 
 const bearer = [{ bearerAuth: [] }];
 
+const keyHeader: OpenAPIV3.ParameterObject = {
+  name: "Idempotency-Key",
+  in: "header",
+  required: true,
+  schema: { type: "string", minLength: 8, maxLength: 80 },
+  description: "New per edit or purchase. Reuse only when retrying the same write.",
+};
+const recipientInput: OpenAPIV3.SchemaObject = {
+  type: "object",
+  required: ["name", "phone"],
+  properties: { name: { type: "string" }, phone: { type: "string" }, email: { type: "string" } },
+};
 export const bilvaOpenApiDocument: OpenAPIV3.Document = {
   openapi: "3.0.3",
   info: {
     title: "Bilva CRM API",
     version: "1.0.0",
     description:
-      "Staff/admin APIs powering the Bilva CRM. Authenticate via `/api/v1/auth/login`, then send `Authorization: Bearer <accessToken>` on CRM routes.",
+      "Commerce API. Staff use admin/start, verify-otp and verify-mfa. Shoppers use customer/start and verify or signup.",
   },
   servers: [
     { url: "http://localhost:8400", description: "Local Docker / compose" },
@@ -301,25 +315,9 @@ export const bilvaOpenApiDocument: OpenAPIV3.Document = {
   paths: {
     "/api/v1/auth/login": {
       post: {
-        tags: ["Auth"],
-        summary: "Staff login",
-        security: [],
-        requestBody: {
-          required: true,
-          ...json({
-            type: "object",
-            required: ["email", "password"],
-            properties: {
-              email: { type: "string", format: "email", example: "admin@bilva.com" },
-              password: { type: "string", format: "password", example: "BilvaAdmin123!" },
-            },
-          }),
-        },
-        responses: {
-          "200": { description: "Tokens issued", ...json({ $ref: "#/components/schemas/TokenResponse" }) },
-          "401": { $ref: "#/components/responses/Unauthorized" },
-          "403": { $ref: "#/components/responses/Forbidden" },
-        },
+        summary: "Disabled password sign-in",
+        deprecated: true,
+        responses: { 403: { description: "Use admin/start" } },
       },
     },
     "/api/v1/auth/register": {
@@ -463,15 +461,18 @@ export const bilvaOpenApiDocument: OpenAPIV3.Document = {
       },
       post: {
         tags: ["Orders"],
-        summary: "Create order",
+        summary: "Create order at the reviewed quote",
+        parameters: [keyHeader],
         security: bearer,
         requestBody: {
           required: true,
           ...json({
             type: "object",
-            required: ["items", "channel", "shippingAddress"],
+            required: ["items", "channel", "shippingAddress", "recipient", "pin", "expectedTotal"],
             properties: {
-              customerId: { type: "string", description: "Existing customer pub_id or Mongo id" },
+              recipient: recipientInput,
+              expectedTotal: { type: "number" },
+              customerId: { type: "string", description: "Existing customer pub_id" },
               customer: {
                 type: "object",
                 required: ["name", "phone"],
@@ -499,7 +500,7 @@ export const bilvaOpenApiDocument: OpenAPIV3.Document = {
               shippingAddressLines: { type: "array", items: { type: "string" } },
               pin: { type: "string" },
               deliveryNotes: { type: "string" },
-              paymentStatus: { type: "string", enum: [...paymentEnum] },
+              paymentStatus: { type: "string", enum: ["Pending"] },
               packaging: { type: "number", minimum: 0 },
               insurance: { type: "number", minimum: 0 },
             },
@@ -981,10 +982,7 @@ export const bilvaOpenApiDocument: OpenAPIV3.Document = {
         tags: ["Customers"],
         summary: "List customers",
         security: bearer,
-        parameters: [
-          { name: "q", in: "query", schema: { type: "string" } },
-          ...pageQuery,
-        ],
+        parameters: [{ name: "q", in: "query", schema: { type: "string" } }, ...pageQuery],
         responses: {
           "200": {
             description: "Paged customers",
@@ -1782,7 +1780,10 @@ export const bilvaOpenApiDocument: OpenAPIV3.Document = {
           },
         ],
         responses: {
-          "200": { description: "All sections for admin", ...json({ type: "object", additionalProperties: true }) },
+          "200": {
+            description: "All sections for admin",
+            ...json({ type: "object", additionalProperties: true }),
+          },
         },
       },
       post: {
@@ -1857,3 +1858,144 @@ export const bilvaOpenApiDocument: OpenAPIV3.Document = {
     },
   },
 };
+const sampleLines = { items: [{ sku: "BLW-HOME-GC", qty: 1 }] };
+const otp = { channel: "email", email: "shopper@example.org" };
+function operation(
+  method: "get" | "post" | "patch" | "put" | "delete",
+  route: string,
+  summary: string,
+  example?: Record<string, unknown>,
+  status = 200,
+) {
+  const path = "/api/v1/" + route;
+  const endpoint = (bilvaOpenApiDocument.paths[path] ??= {});
+  const parameters: OpenAPIV3.ParameterObject[] = [...path.matchAll(/\{(\w+)\}/g)].map((m) => ({
+    name: m[1],
+    in: "path",
+    required: true,
+    schema: { type: "string" },
+  }));
+  if ((method === "put" && route.startsWith("account/")) || route === "account/orders") parameters.push(keyHeader);
+  if (route === "crm/products/next-sku")
+    parameters.push({ in: "query", name: "productType", required: true, schema: { type: "string" } });
+  if (route === "auth/customer/orders")
+    parameters.push({ in: "query", name: "offset", schema: { type: "integer" } });
+  if (route === "delivery/webhook")
+    parameters.push({ in: "header", name: "x-bilva-delivery-secret", required: true, schema: { type: "string" } });
+  const publicRoute = /^(auth\/(admin|customer)\/(start|signup|verify.*)|catalog\/|enquiries|delivery\/)/.test(
+    route,
+  );
+  endpoint[method] = {
+    summary,
+    tags: [route.split("/")[0]],
+    parameters,
+    security: publicRoute ? [] : bearer,
+    ...(example
+      ? {
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { type: "object", additionalProperties: true }, example } },
+          },
+        }
+      : {}),
+    responses: {
+      [status]: { description: summary },
+      400: { description: "Invalid fields" },
+      401: { description: "Sign in again" },
+      403: { description: "Insufficient permissions" },
+      409: { description: "Refresh and review the current state" },
+    },
+  };
+}
+operation("post", "auth/admin/start", "Request a staff code", { email: "admin@example.org" });
+operation("post", "auth/admin/verify-otp", "Verify staff code", { email: "admin@example.org", code: "<code>" });
+operation("post", "auth/admin/verify-mfa", "Complete authenticator challenge", {
+  challenge_token: "<token>",
+  code: "<code>",
+});
+operation("post", "auth/customer/start", "Request one-time code", otp);
+operation("post", "auth/customer/verify", "Verify one-time code", { ...otp, code: "<code>" });
+operation("post", "auth/customer/signup", "Create shopper", { ...otp, code: "<code>", name: "Example" }, 201);
+operation("get", "auth/customer/me", "Signed-in shopper");
+operation("get", "auth/customer/orders", "My orders, 20 per page");
+for (const name of ["bag", "wishlist", "addresses"]) operation("get", "account/" + name, "Read " + name);
+operation("put", "account/bag", "Replace bag", sampleLines);
+operation("put", "account/wishlist", "Replace wishlist", { skus: ["BLW-HOME-GC"] });
+operation("put", "account/addresses", "Add or edit addresses by ID, retaining omitted entries", {
+  items: [
+    {
+      label: "Home",
+      fullName: "Example",
+      addressLine1: "Main Road",
+      city: "Hyderabad",
+      state: "Telangana",
+      pin: "500001",
+      isDefault: true,
+    },
+  ],
+});
+operation("delete", "account/addresses/{addressId}", "Delete saved address");
+operation("post", "account/quote", "Review price and availability", sampleLines);
+operation(
+  "post",
+  "account/orders",
+  "Reserve stock. Use total from the current quote",
+  {
+    ...sampleLines,
+    expectedTotal: 100,
+    termsAccepted: true,
+    paymentMethod: "upi",
+    recipient: { name: "Example", phone: "9999999999" },
+    shippingAddress: "Main Road",
+    pin: "500001",
+  },
+  201,
+);
+operation("get", "account/orders/{id}", "Read my receipt and payment state");
+operation("post", "account/orders/{id}/actions", "simulate-success, simulate-failure, cancel or request-return", {
+  action: "simulate-success",
+});
+operation("post", "crm/orders/quote", "Review staff order prices before packaging and insurance", sampleLines);
+operation("post", "crm/orders/{orderId}/actions", "confirm, refund, cancel or test a simulation", {
+  action: "confirm",
+  reference: "external receipt",
+});
+operation("patch", "crm/orders/{orderId}/delivery", "Record delivery progress", { fulfilmentStatus: "Delivered" });
+operation("post", "crm/orders/{orderId}/delivery/refresh", "Poll delivery partner");
+operation("get", "crm/products/next-sku", "Suggest SKU");
+operation("patch", "crm/inventory/{sku}", "Adjust stock", { adjustBy: 1 });
+operation("put", "crm/settings", "Admin workspace settings", {
+  name: "Bilva",
+  currency: "INR",
+  timezone: "Asia/Kolkata",
+  deliveryByPartner: false,
+});
+operation("post", "delivery/webhook", "Partner status update", { orderId: "BLW102436", status: "Delivered" });
+operation("post", "crm/landing-content/import-media", "Import landing media");
+operation("get", "crm/media", "Browse uploads");
+operation(
+  "post",
+  "crm/media/sign",
+  "Sign a media upload",
+  { fileName: "product.jpg", mimeType: "image/jpeg", size: 100, folder: "products" },
+  201,
+);
+operation("post", "crm/media/{id}/complete", "Verify upload");
+operation("patch", "crm/media/{id}", "Edit metadata", { alt: "Example" });
+operation("delete", "crm/media/{id}", "Remove media");
+operation("get", "catalog/metal-rates", "Current rates and provider source");
+operation(
+  "post",
+  "enquiries",
+  "Send enquiry",
+  {
+    companyName: "Example",
+    contactName: "Alice",
+    email: "a@example.org",
+    phone: "9999999999",
+    message: "Product enquiry",
+    consent: true,
+  },
+  201,
+);
+operation("get", "crm/enquiries/{id}/attachment", "Download enquiry attachment");

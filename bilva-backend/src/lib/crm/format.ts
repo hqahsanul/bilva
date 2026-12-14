@@ -1,14 +1,6 @@
 /** Indian grouping for INR amounts without the ₹ symbol (e.g. 1,22,340). */
 export function formatInrAmount(amount: number): string {
-  const rounded = Math.round(amount);
-  const negative = rounded < 0;
-  const abs = Math.abs(rounded).toString();
-  const lastThree = abs.slice(-3);
-  const other = abs.slice(0, -3);
-  const grouped = other
-    ? `${other.replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${lastThree}`
-    : lastThree;
-  return negative ? `-${grouped}` : grouped;
+  return amount.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 }
 
 export function formatInr(amount: number): string {
@@ -128,7 +120,8 @@ export function splitProductName(name: string): string[] {
 }
 
 export function csvEscape(value: string | number | boolean | null | undefined): string {
-  const raw = value == null ? "" : String(value);
+  const text = value == null ? "" : String(value);
+  const raw = typeof value === "string" && /^\s*[=+@-]/.test(text) ? "'" + text : text;
   if (/[",\n\r]/.test(raw)) return `"${raw.replace(/"/g, '""')}"`;
   return raw;
 }

@@ -19,6 +19,7 @@ import { startDomainConsumers } from "./lib/queue/consumers.js";
 import { connectKafka, closeKafka } from "./lib/queue/kafka.js";
 import { startOutboxDispatcher, stopOutboxDispatcher } from "./lib/queue/outbox.js";
 
+import { expireReservations } from "./lib/commerce/orders.js";
 const start = async () => {
   await connectMongo();
   // Redis caches public reads. Kafka carries order, rate, and content events.
@@ -54,13 +55,15 @@ const start = async () => {
     logger.info("bilva-app-backend listening", { port: env.PORT, service: env.SERVICE_NAME });
   });
   const deliveryPoll = setInterval(() => {
-    void pollOpenDeliveries();
+    void pollOpenDeliveries().catch(err=>logger.warn("Delivery poll failed",{err:String(err)}));
   }, 120_000);
+  const expiry=setInterval(()=>void expireReservations().catch(err=>logger.error("Stock release failed",{err:String(err)})),60000);
   startMetalRateCron();
 
   const shutdown = async (signal: string) => {
     logger.info("bilva-app-backend shutting down", { signal });
     clearInterval(deliveryPoll);
+    clearInterval(expiry);
     stopMetalRateCron();
     stopOutboxDispatcher();
     server.close(() => undefined);

@@ -9,6 +9,7 @@ const BilvaIdempotencySchema = new Schema(
   {
     actorId: { type: String, required: true, trim: true },
     scope: { type: String, required: true, trim: true },
+    digest: String,
     key: { type: String, required: true, trim: true },
     /** 0 while the first request is still running. */
     status: { type: Number, required: true, default: 0 },
@@ -24,7 +25,4 @@ BilvaIdempotencySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 export type BilvaIdempotency = InferSchemaType<typeof BilvaIdempotencySchema> & {
   _id: Types.ObjectId;
 };
-export const BilvaIdempotencyModel = model<BilvaIdempotency>(
-  "BilvaIdempotency",
-  BilvaIdempotencySchema,
-);
+export const BilvaIdempotencyModel = model<BilvaIdempotency>("BilvaIdempotency", BilvaIdempotencySchema);

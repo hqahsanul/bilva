@@ -28,7 +28,7 @@ export type PricingForm = {
   saleMode: SaleMode;
 };
 
-export function pricingFromProduct(p?: WizardProduct | null, fallbackRate = 7250): PricingForm {
+export function pricingFromProduct(p?: WizardProduct | null, fallbackRate = 0): PricingForm {
   return {
     metalRatePerGram:
       p?.metalRatePerGram != null ? String(p.metalRatePerGram) : String(fallbackRate),
@@ -86,15 +86,19 @@ export function StepPricing({
         insuranceCost: Number(form.insuranceCost) || 0,
         insuranceCoveredByBilva: form.insuranceCoveredByBilva,
         shippingFee: Number(form.shippingFee) || 0,
-        discountPercent: form.saleEnabled ? Number(form.discountPercent) || 0 : 0,
+        discountPercent:
+          form.saleEnabled &&
+          (form.saleMode === "immediate" ||
+            ((!form.saleStarts || +new Date(form.saleStarts) <= Date.now()) &&
+              (!form.saleEnds || +new Date(form.saleEnds) > Date.now())))
+            ? Number(form.discountPercent) || 0
+            : 0,
       })
         .then(setBreakdown)
         .catch(() => {
           // Local fallback if API not ready yet
           const base = weight * rate;
-          const insuranceInMrp = form.insuranceCoveredByBilva
-            ? 0
-            : Number(form.insuranceCost) || 0;
+          const insuranceInMrp = form.insuranceCoveredByBilva ? 0 : Number(form.insuranceCost) || 0;
           const taxable =
             base +
             (Number(form.convenienceFee) || 0) +
@@ -103,7 +107,13 @@ export function StepPricing({
             (Number(form.shippingFee) || 0);
           const gst = taxable * 0.03;
           const mrp = taxable + gst;
-          const discPct = form.saleEnabled ? Number(form.discountPercent) || 0 : 0;
+          const discPct =
+            form.saleEnabled &&
+            (form.saleMode === "immediate" ||
+              ((!form.saleStarts || +new Date(form.saleStarts) <= Date.now()) &&
+                (!form.saleEnds || +new Date(form.saleEnds) > Date.now())))
+              ? Number(form.discountPercent) || 0
+              : 0;
           const discountAmount = (mrp * discPct) / 100;
           setBreakdown({
             baseMetalValue: round2(base),
@@ -130,9 +140,9 @@ export function StepPricing({
       <div className="space-y-4">
         <section className="rounded-xl border border-[#e1e6e3] bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[22px] font-bold text-[#0d3d1f]">Live metal price</h2>
+            <h2 className="text-[22px] font-bold text-[#0d3d1f]">Metal rate</h2>
             <span className="rounded-full bg-[#dff2d9] px-3 py-1 text-[13px] font-medium text-[#1d3a27]">
-              Rate feed
+              Configured rate feed
             </span>
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
@@ -141,7 +151,11 @@ export function StepPricing({
                 {metalLabel} · ₹{formatInrPlain(Number(form.metalRatePerGram) || 0)} / g
               </div>
               <label className="mt-3 block text-[13px] text-[#3c4640]">Metal net weight</label>
-              <Input value={`${metalWeightG.toFixed(3)} g`} disabled className="mt-1 h-10 bg-[#eceeed]" />
+              <Input
+                value={`${metalWeightG.toFixed(3)} g`}
+                disabled
+                className="mt-1 h-10 bg-[#eceeed]"
+              />
             </div>
             <div className="hidden h-16 w-px bg-[#d3d9d5] sm:block" />
             <div>
@@ -151,8 +165,9 @@ export function StepPricing({
               </div>
             </div>
           </div>
-          <Field label="Override rate (₹ / g)" className="mt-4 max-w-xs">
+          <Field label="Rate (₹ / g)" className="mt-4 max-w-xs">
             <Input
+              disabled
               value={form.metalRatePerGram}
               onChange={(e) => onChange({ metalRatePerGram: e.target.value })}
               className="h-10"
@@ -308,7 +323,9 @@ export function StepPricing({
             <p className="mt-2 text-[13px] text-[#3c4640]">Inclusive of GST. Rounded to paise.</p>
           </>
         ) : (
-          <p className="text-[14px] text-[#4a564f]">Enter metal weight and rate to preview price.</p>
+          <p className="text-[14px] text-[#4a564f]">
+            Enter metal weight and rate to preview price.
+          </p>
         )}
         <div className="mt-4 flex items-center gap-3 rounded-lg bg-[#dff2d9] px-4 py-3 text-[15px] font-medium">
           <Info className="h-6 w-6 shrink-0 text-[#0f5a22]" />

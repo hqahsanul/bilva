@@ -41,9 +41,13 @@ export async function enqueueOutbox(input: {
 /** Orders saved without an outbox row are picked up here so the event log cannot miss them. */
 async function backfillWebsiteOrders() {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const orders = await BilvaOrderModel.find({ channel: "Website", createdAt: { $gte: since } })
+  const orders = await BilvaOrderModel.find({
+    channel: "Website",
+    checkoutKey: { $exists: false },
+    createdAt: { $gte: since },
+  })
     .sort({ createdAt: -1 })
-    .limit(30)
+    .select("orderId totalAmount paymentStatus fulfilmentStatus")
     .lean();
   for (const order of orders) {
     const eventId = `order:${order.orderId}`;
@@ -63,10 +67,14 @@ async function backfillWebsiteOrders() {
   }
 }
 
+let checkedLegacyOrders = false;
 export async function pumpOutbox() {
-  await backfillWebsiteOrders().catch((err) =>
-    logger.warn("order outbox backfill failed", { err: (err as Error).message }),
-  );
+  if (!checkedLegacyOrders)
+    await backfillWebsiteOrders()
+      .then(() => {
+        checkedLegacyOrders = true;
+      })
+      .catch((err) => logger.warn("order outbox backfill failed", { err: (err as Error).message }));
 
   const pending = await BilvaOutboxModel.find({
     attempts: { $lt: MAX_ATTEMPTS },

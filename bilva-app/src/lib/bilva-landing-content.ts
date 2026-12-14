@@ -12,6 +12,10 @@ export type LandingSectionDto = {
 };
 
 export type CatalogProductCard = {
+  stock?: number;
+  description?: string;
+  photos?: string[];
+  certificates?: { name: string; url: string }[];
   sku: string;
   title: string;
   subtitle: string;
@@ -29,26 +33,19 @@ export type CatalogProductCard = {
   tags?: string[];
 };
 
-export async function fetchLandingContent(
-  pageKey: string,
-): Promise<LandingSectionDto[] | null> {
+export async function fetchLandingContent(pageKey: string): Promise<LandingSectionDto[] | null> {
   try {
-    const res = await fetch(
-      `${apiBase()}/landing/content?page=${encodeURIComponent(pageKey)}`,
-      {
-        next: {
-          revalidate: 30,
-          tags: ["landing-content", `landing-content:${pageKey}`],
-        },
+    const res = await fetch(`${apiBase()}/landing/content?page=${encodeURIComponent(pageKey)}`, {
+      next: {
+        revalidate: 30,
+        tags: ["landing-content", `landing-content:${pageKey}`],
       },
-    );
+    });
     if (!res.ok) return null;
     const body = (await res.json()) as { items?: LandingSectionDto[] };
     // Empty array means API is up but no sections — do not treat as total failure.
     const items = body.items ?? [];
-    return items
-      .slice()
-      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    return items.slice().sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   } catch {
     return null;
   }
@@ -77,10 +74,11 @@ export async function fetchCatalogListing(input: {
   }
 }
 
-export async function fetchCatalogProducts(
-  skus: string[],
-): Promise<CatalogProductCard[] | null> {
-  const clean = skus.map((s) => s.trim()).filter(Boolean).slice(0, 50);
+export async function fetchCatalogProducts(skus: string[]): Promise<CatalogProductCard[] | null> {
+  const clean = skus
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 50);
   if (!clean.length) return null;
   try {
     const res = await fetch(
@@ -140,7 +138,8 @@ export function ratePerGram(
   if (!rates?.length) return null;
   const hint = purityHint.toLowerCase();
   const match = rates.find(
-    (rate) => rate.metal === metal && rate.purity.toLowerCase().includes(hint) && rate.ratePerGram > 0,
+    (rate) =>
+      rate.metal === metal && rate.purity.toLowerCase().includes(hint) && rate.ratePerGram > 0,
   );
   return match ? match.ratePerGram : null;
 }

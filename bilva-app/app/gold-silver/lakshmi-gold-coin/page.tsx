@@ -18,7 +18,7 @@ export default async function Page({
   const sku = (Array.isArray(params.sku) ? params.sku[0] : params.sku)?.trim();
   const [{ pdp, pdpRelatedProducts, global }, listed, rates] = await Promise.all([
     loadPageChrome("pdp-lakshmi-gold"),
-    sku ? fetchCatalogProducts([sku]) : Promise.resolve(null),
+    fetchCatalogProducts([sku || "BLW-HOME-GC"]),
     fetchMetalRates(),
   ]);
   return (

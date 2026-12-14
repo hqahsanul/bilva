@@ -18,6 +18,9 @@ export type OrderHistoryEvent = {
 };
 
 export type OrderDetail = {
+  paymentMode?: "manual" | "simulation";
+  deliveryMode?: string;
+  returnRequestedAt?: string;
   id: string;
   date: string;
   paymentLabel: string;
@@ -85,8 +88,7 @@ export const DEMO_ORDER_DETAIL: OrderDetail = {
     phone: "+91 98201 45678",
     email: "rohan.mehta@demo.com",
   },
-  shippingAddress:
-    "A-402, Lakeview Apartments, Bandra West, Mumbai, Maharashtra – 400050",
+  shippingAddress: "A-402, Lakeview Apartments, Bandra West, Mumbai, Maharashtra – 400050",
   shippingAddressLines: [
     "A-402, Lakeview Apartments,",
     "Bandra West,",
@@ -201,9 +203,7 @@ function buildFallbackDetail(id: string): OrderDetail | null {
       subtotal: `₹${row.total}`,
       totalPaid: `₹${row.total}`,
       statusTitle:
-        row.payment === "Paid"
-          ? "Payment verified – Paid"
-          : `Payment ${row.payment.toLowerCase()}`,
+        row.payment === "Paid" ? "Payment verified – Paid" : `Payment ${row.payment.toLowerCase()}`,
       statusDetail:
         row.payment === "Paid"
           ? "Payment received and confirmed."

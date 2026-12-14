@@ -1,17 +1,15 @@
 "use client";
 
 import { apiBase } from "@/lib/bilva-api-base";
-import { getCustomerSession } from "@/lib/bilva-customer-session";
+import { getCustomerSession, restoreCustomerSession } from "@/lib/bilva-customer-session";
 import type { BilvaBagEntry } from "@/lib/bilva-bag-store";
 import type { BilvaWishlistEntry } from "@/lib/bilva-wishlist-store";
 
 export const CHECKOUT_ADDRESS_KEY = "bilva-checkout-address-v1";
 export const CHECKOUT_IDEMPOTENCY_KEY = "bilva-checkout-idempotency-v1";
-export const CHECKOUT_RATE_NOTICE_KEY = "bilva-checkout-rate-notice-v1";
-export const CHECKOUT_LAST_ORDER_KEY = "bilva-checkout-last-order-v1";
 
 export function formatInr(value: number) {
-  return `₹${Math.round(value).toLocaleString("en-IN")}`;
+  return `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 }
 
 export type AccountLine = {
@@ -39,41 +37,12 @@ export type AddressDraft = {
   shippingAddress: string;
   shippingAddressLines: string[];
   pin: string;
+  billingAddress?: string;
+  sendUpdates?: boolean;
   fullName?: string;
   email?: string;
   phone?: string;
 };
-
-export type LastOrderSnapshot = {
-  orderId: string;
-  totalLabel: string;
-  rateNotice?: string | null;
-  items: Array<{
-    id: string;
-    title: string;
-    subtitle: string;
-    quantity: number;
-    lineTotal: number;
-    image: string;
-    alt: string;
-  }>;
-};
-
-export function writeLastOrderSnapshot(snapshot: LastOrderSnapshot) {
-  if (typeof window === "undefined") return;
-  sessionStorage.setItem(CHECKOUT_LAST_ORDER_KEY, JSON.stringify(snapshot));
-}
-
-export function readLastOrderSnapshot(): LastOrderSnapshot | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = sessionStorage.getItem(CHECKOUT_LAST_ORDER_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as LastOrderSnapshot;
-  } catch {
-    return null;
-  }
-}
 
 function authHeaders(idempotencyKey?: string) {
   const session = getCustomerSession();
@@ -85,36 +54,11 @@ function authHeaders(idempotencyKey?: string) {
   };
 }
 
-/** Stable-enough key for retries. Avoids crypto.subtle (unavailable on plain HTTP). */
-async function idempotencyKey(scope: string, payload: unknown) {
-  const raw = `${scope}:${JSON.stringify(payload)}`;
-  const subtle = globalThis.crypto?.subtle;
-  if (subtle?.digest) {
-    try {
-      const digest = await subtle.digest("SHA-256", new TextEncoder().encode(raw));
-      const hex = Array.from(new Uint8Array(digest))
-        .map((byte) => byte.toString(16).padStart(2, "0"))
-        .join("");
-      return `${scope}-${hex.slice(0, 40)}`;
-    } catch {
-      // fall through — e.g. insecure context without SubtleCrypto
-    }
-  }
-  // Stable FNV-1a hex (no random) so HTTP retries stay idempotent.
-  let hash = 2166136261;
-  for (let i = 0; i < raw.length; i += 1) {
-    hash ^= raw.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  let extended = "";
-  let rolling = hash >>> 0;
-  for (let i = 0; i < 5; i += 1) {
-    rolling = Math.imul(rolling ^ (i + 1), 16777619) >>> 0;
-    extended += rolling.toString(16).padStart(8, "0");
-  }
-  return `${scope}-${extended.slice(0, 40)}`;
+function newKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
 }
-
 /** Published CRM SKUs only — mock / sample ids stay browser-local. */
 export function isAccountSku(id: string) {
   if (!id) return false;
@@ -158,7 +102,7 @@ export async function fetchAccountBag(): Promise<BilvaBagEntry[] | null> {
   if (!headers) return [];
   try {
     const res = await fetch(`${apiBase()}/account/bag`, { headers, cache: "no-store" });
-    if (res.status === 401 || res.status === 403) return [];
+    if (res.status === 401 || res.status === 403) return null;
     if (!res.ok) return null;
     const body = (await res.json()) as { items?: AccountLine[] };
     return (body.items ?? []).map(toBagEntry);
@@ -169,16 +113,20 @@ export async function fetchAccountBag(): Promise<BilvaBagEntry[] | null> {
 
 export async function saveAccountBag(items: BilvaBagEntry[]): Promise<void> {
   const payload = {
-    items: items.filter((item) => isAccountSku(item.id)).map((item) => ({ sku: item.id, qty: item.quantity })),
+    items: items
+      .filter((item) => isAccountSku(item.id))
+      .map((item) => ({ sku: item.id, qty: item.quantity })),
   };
-  const headers = authHeaders(await idempotencyKey("bag", payload));
+  const headers = authHeaders(newKey());
   if (!headers) return;
-  await fetch(`${apiBase()}/account/bag`, {
+  const response = await fetch(`${apiBase()}/account/bag`, {
     method: "PUT",
     headers,
     body: JSON.stringify(payload),
     cache: "no-store",
   });
+  if (!response.ok)
+    throw new Error("Could not sync your saved items. Check the quantities and try again.");
 }
 
 export async function fetchAccountWishlist(): Promise<BilvaWishlistEntry[] | null> {
@@ -186,7 +134,7 @@ export async function fetchAccountWishlist(): Promise<BilvaWishlistEntry[] | nul
   if (!headers) return [];
   try {
     const res = await fetch(`${apiBase()}/account/wishlist`, { headers, cache: "no-store" });
-    if (res.status === 401 || res.status === 403) return [];
+    if (res.status === 401 || res.status === 403) return null;
     if (!res.ok) return null;
     const body = (await res.json()) as { items?: AccountLine[] };
     return (body.items ?? []).map(toWishlistEntry);
@@ -197,14 +145,16 @@ export async function fetchAccountWishlist(): Promise<BilvaWishlistEntry[] | nul
 
 export async function saveAccountWishlist(items: BilvaWishlistEntry[]): Promise<void> {
   const payload = { skus: items.filter((item) => isAccountSku(item.id)).map((item) => item.id) };
-  const headers = authHeaders(await idempotencyKey("wish", payload));
+  const headers = authHeaders(newKey());
   if (!headers) return;
-  await fetch(`${apiBase()}/account/wishlist`, {
+  const response = await fetch(`${apiBase()}/account/wishlist`, {
     method: "PUT",
     headers,
     body: JSON.stringify(payload),
     cache: "no-store",
   });
+  if (!response.ok)
+    throw new Error("Could not sync your saved items. Check the quantities and try again.");
 }
 
 export type SavedAccountAddress = {
@@ -226,14 +176,9 @@ export type SavedAccountAddress = {
 export async function fetchAccountAddresses(): Promise<SavedAccountAddress[]> {
   const headers = authHeaders();
   if (!headers) return [];
-  try {
-    const res = await fetch(`${apiBase()}/account/addresses`, { headers, cache: "no-store" });
-    if (!res.ok) return [];
-    const body = (await res.json()) as { items?: SavedAccountAddress[] };
-    return body.items ?? [];
-  } catch {
-    return [];
-  }
+  const res = await fetch(apiBase() + "/account/addresses", { headers, cache: "no-store" });
+  if (!res.ok) throw new Error("Could not load saved addresses. Retry before saving.");
+  return (await res.json()).items ?? [];
 }
 
 export async function saveAccountAddresses(
@@ -255,7 +200,7 @@ export async function saveAccountAddresses(
       isDefault: Boolean(item.isDefault),
     })),
   };
-  const headers = authHeaders(await idempotencyKey("addresses", payload));
+  const headers = authHeaders(newKey());
   if (!headers) return [];
   const res = await fetch(`${apiBase()}/account/addresses`, {
     method: "PUT",
@@ -264,7 +209,10 @@ export async function saveAccountAddresses(
     cache: "no-store",
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: string; error?: { message?: string } } | null;
+    const body = (await res.json().catch(() => null)) as {
+      message?: string;
+      error?: { message?: string };
+    } | null;
     throw new Error(body?.error?.message || body?.message || "Could not save addresses.");
   }
   const body = (await res.json()) as { items?: SavedAccountAddress[] };
@@ -287,7 +235,7 @@ export async function deleteAccountAddress(addressId: string): Promise<void> {
 export function readCheckoutAddress(): AddressDraft | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = sessionStorage.getItem(CHECKOUT_ADDRESS_KEY);
+    const raw = sessionStorage.getItem(CHECKOUT_ADDRESS_KEY + getCustomerSession()?.user.id);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AddressDraft;
     if (!parsed.shippingAddress || !/^\d{6}$/.test(parsed.pin)) return null;
@@ -298,74 +246,104 @@ export function readCheckoutAddress(): AddressDraft | null {
 }
 
 export function writeCheckoutAddress(address: AddressDraft) {
-  sessionStorage.setItem(CHECKOUT_ADDRESS_KEY, JSON.stringify(address));
-}
-
-export function checkoutIdempotencyKey() {
-  const existing = sessionStorage.getItem(CHECKOUT_IDEMPOTENCY_KEY);
-  if (existing) return existing;
-  const key = crypto.randomUUID();
-  sessionStorage.setItem(CHECKOUT_IDEMPOTENCY_KEY, key);
-  return key;
+  sessionStorage.setItem(
+    CHECKOUT_ADDRESS_KEY + getCustomerSession()?.user.id,
+    JSON.stringify(address),
+  );
 }
 
 export function clearCheckoutIdempotencyKey() {
   sessionStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY);
 }
 
+export type Quote = {
+  total: number;
+  paymentMode: "manual" | "simulation";
+  rateSource: string;
+  lines: { sku: string; unitPrice: number; lineTotal: number; qty: number }[];
+};
+export type Receipt = PlacedOrder & {
+  totalAmount: number;
+  notifications?: { title: string; body: string; createdAt: string }[];
+  paymentMode: "manual" | "simulation";
+  paymentMethod: string;
+  createdAt: string;
+  reservedUntil?: string;
+  deliveryMode: string;
+  recipient?: { name: string; phone: string; email: string };
+  shippingAddress: string;
+  billingAddress?: string;
+  pin: string;
+  trackingNumber?: string;
+  courierName?: string;
+  transactionRef?: string;
+  returnRequestedAt?: string;
+  packaging: number;
+  insurance: number;
+  items: {
+    name: string;
+    subtitle: string;
+    sku: string;
+    qty: number;
+    unitPrice: number;
+    lineTotal: number;
+    image?: string;
+    certificates?: { name: string; url: string }[];
+  }[];
+};
+
+async function request<T>(path: string, body?: unknown, key?: string): Promise<T> {
+  let headers = authHeaders(key);
+  if (!headers) throw new Error("Please sign in to continue.");
+  const owner = getCustomerSession()?.user.id;
+  const send = () =>
+    fetch(apiBase() + "/account/" + path, {
+      headers: headers!,
+      cache: "no-store",
+      method: body ? "POST" : "GET",
+      body: JSON.stringify(body),
+    });
+  let res = await send();
+  if (res.status === 401 && (await restoreCustomerSession())?.user.id === owner) {
+    headers = authHeaders(key);
+    if (headers) res = await send();
+  }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.message || "Could not load order.");
+  return data;
+}
+export function quoteBag(items: BilvaBagEntry[]) {
+  if (items.some((i) => !isAccountSku(i.id)))
+    return Promise.reject(new Error("Remove sample pieces to check out."));
+  return request<Quote>("quote", { items: items.map((i) => ({ sku: i.id, qty: i.quantity })) });
+}
+export function getReceipt(id: string, action?: string) {
+  return request<Receipt>(
+    "orders/" + encodeURIComponent(id) + (action ? "/actions" : ""),
+    action ? { action } : undefined,
+  );
+}
 export async function placeAccountOrder(input: {
-  items: BilvaBagEntry[];
+  quote: Quote;
   address: AddressDraft;
-  customerNote?: string;
-}): Promise<PlacedOrder> {
+  paymentMethod: string;
+}) {
+  const { quote, address } = input;
   const payload = {
-    items: input.items
-      .filter((item) => isAccountSku(item.id))
-      .map((item) => ({
-        sku: item.id,
-        qty: item.quantity,
-        shownUnitPrice: item.unitPrice,
-      })),
-    shippingAddress: input.address.shippingAddress,
-    shippingAddressLines: input.address.shippingAddressLines,
-    pin: input.address.pin,
-    customerNote: input.customerNote ?? "",
+    items: quote.lines.map((l) => ({ sku: l.sku, qty: l.qty, shownUnitPrice: l.unitPrice })),
+    recipient: { name: address.fullName, phone: address.phone, email: address.email },
+    pin: address.pin,
+    shippingAddress: address.shippingAddress,
+    shippingAddressLines: address.shippingAddressLines,
+    billingAddress: address.billingAddress,
+    sendUpdates: address.sendUpdates,
+    termsAccepted: true,
+    paymentMethod: quote.paymentMode === "manual" ? "manual" : input.paymentMethod,
+    expectedTotal: quote.total,
   };
-  if (!payload.items.length) {
-    throw new Error("Add a published piece before placing the order.");
-  }
-  const headers = authHeaders(checkoutIdempotencyKey());
-  if (!headers) throw new Error("Sign in to place this order.");
-  const res = await fetch(`${apiBase()}/account/orders`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(payload),
-    cache: "no-store",
-  });
-  const body = (await res.json().catch(() => null)) as {
-    message?: string;
-    error?: { message?: string };
-    orderId?: string;
-  } | null;
-  if (!res.ok) {
-    throw new Error(body?.error?.message || body?.message || "The order could not be placed.");
-  }
-  const order = body as PlacedOrder;
-  writeLastOrderSnapshot({
-    orderId: order.orderId,
-    totalLabel: order.totalLabel || formatInr(
-      input.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0),
-    ),
-    rateNotice: order.rateNotice ?? null,
-    items: input.items.map((item) => ({
-      id: item.id,
-      title: item.title,
-      subtitle: item.subtitle,
-      quantity: item.quantity,
-      lineTotal: item.unitPrice * item.quantity,
-      image: item.image,
-      alt: item.alt,
-    })),
-  });
-  return order;
+  const fingerprint = JSON.stringify([getCustomerSession()?.user.id, payload]);
+  const prior = JSON.parse(sessionStorage.getItem(CHECKOUT_IDEMPOTENCY_KEY) || "null");
+  const key = prior?.fingerprint === fingerprint ? prior.key : newKey();
+  sessionStorage.setItem(CHECKOUT_IDEMPOTENCY_KEY, JSON.stringify({ fingerprint, key }));
+  return request<Receipt>("orders", payload, key);
 }

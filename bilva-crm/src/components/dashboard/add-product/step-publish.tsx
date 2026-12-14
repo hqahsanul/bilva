@@ -2,7 +2,16 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Check, FileText, Images, Info, Loader2, Plus, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  FileText,
+  Images,
+  Info,
+  Loader2,
+  Plus,
+  ShieldCheck,
+} from "lucide-react";
 import {
   formatInr,
   type DocStatus,
@@ -95,22 +104,33 @@ export function StepPublish({
   }
 
   function removePhoto(index: number) {
-    const next = form.photos.filter((_, i) => i !== index).map((p, i) => ({
-      ...p,
-      sortOrder: i,
-      isCover: false,
-    }));
+    const next = form.photos
+      .filter((_, i) => i !== index)
+      .map((p, i) => ({
+        ...p,
+        sortOrder: i,
+        isCover: false,
+      }));
     if (next[0]) next[0].isCover = true;
     onChange({ photos: next });
   }
 
-  function addDocument() {
-    onChange({
-      documents: [
-        ...form.documents,
-        { name: `Certificate ${form.documents.length + 1}.pdf`, status: "Pending" as DocStatus },
-      ],
-    });
+  async function addDocument(file?: File) {
+    if (!file) return;
+    setUploading((v) => v + 1);
+    try {
+      const item = await uploadMedia(file, { folder: "certificates", alt: product.name });
+      onChange({
+        documents: [
+          ...form.documents,
+          { name: file.name, url: item.url, status: "Pending" as DocStatus },
+        ],
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Certificate upload failed");
+    } finally {
+      setUploading((v) => v - 1);
+    }
   }
 
   const mrp = breakdown?.mrp ?? product.pricing?.mrp ?? null;
@@ -124,7 +144,8 @@ export function StepPublish({
     details: Number(product.metalWeightG) > 0,
     pricing: Number(product.price) > 0 || !!breakdown,
     photos: form.photos.length > 0,
-    certificatesWarning: form.documents.every((d) => d.status === "Pending") || form.documents.length === 0,
+    certificatesWarning:
+      form.documents.every((d) => d.status === "Pending") || form.documents.length === 0,
   };
 
   return (
@@ -250,17 +271,21 @@ export function StepPublish({
               ))
             )}
           </div>
-          <button
-            type="button"
-            onClick={addDocument}
-            className="mt-3 inline-flex h-10 items-center gap-2 rounded-md border border-[#0f5a22] px-4 text-[15px] font-medium text-[#0b4a22]"
-          >
-            <Plus className="h-4 w-4" />
-            Add document
-          </button>
+          <label className="mt-4 block">
+            Upload certificate
+            <input
+              className="block mt-2"
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              disabled={uploading > 0}
+              onChange={(e) => void addDocument(e.target.files?.[0])}
+            />
+          </label>
           <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
             <div>
-              <label className="mb-1 block text-[14px] font-medium">Hallmark / assay reference</label>
+              <label className="mb-1 block text-[14px] font-medium">
+                Hallmark / assay reference
+              </label>
               <Input
                 value={form.hallmarkRef}
                 onChange={(e) => onChange({ hallmarkRef: e.target.value })}
@@ -269,7 +294,9 @@ export function StepPublish({
             </div>
             <div className="hidden w-px self-stretch bg-[#d3d9d5] sm:block" />
             <div>
-              <label className="mb-1 block text-[14px] font-medium">Show certificate on product page</label>
+              <label className="mb-1 block text-[14px] font-medium">
+                Show certificate on product page
+              </label>
               <div className="mt-2 flex items-center gap-3">
                 <button
                   type="button"
@@ -378,8 +405,7 @@ export function StepPublish({
             </div>
           ) : null}
           <div className="mt-4 flex items-center gap-2 text-[14px] text-[#3c4640]">
-            <Info className="h-5 w-5" />
-            A product can be saved as a draft at any time.
+            <Info className="h-5 w-5" />A product can be saved as a draft at any time.
           </div>
         </aside>
       </div>

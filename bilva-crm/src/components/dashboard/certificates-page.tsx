@@ -1,4 +1,5 @@
 "use client";
+import { uploadMedia } from "@/lib/crm-api";
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -31,6 +32,7 @@ import {
 export function CertificatesPage() {
   const [items, setItems] = useState<CrmCertificate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [sku, setSku] = useState("");
   const [creating, setCreating] = useState(false);
@@ -68,11 +70,15 @@ export function CertificatesPage() {
     }
     setCreating(true);
     try {
+      if (!file || !sku.trim()) throw new Error("Choose a certificate file and product SKU");
+      const saved = await uploadMedia(file, { folder: "certificates" });
       await createCertificate({
+        fileUrl: saved.url,
         title: title.trim(),
         sku: sku.trim() || undefined,
         status: "Pending",
       });
+      setFile(null);
       setTitle("");
       setSku("");
       toast.success("Certificate created");
@@ -90,6 +96,13 @@ export function CertificatesPage() {
       subtitle="Authenticity and lab documentation"
       actions={
         <div className="flex flex-wrap gap-2">
+          <input
+            key={file ? "chosen" : "empty"}
+            aria-label="Certificate file"
+            type="file"
+            accept="application/pdf,image/jpeg,image/png"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
           <Input
             className="h-10 w-52 rounded-[6px] text-[14px] font-semibold"
             placeholder="Certificate title"
@@ -140,7 +153,15 @@ export function CertificatesPage() {
           <TableBody>
             {items.map((c) => (
               <TableRow key={c.id}>
-                <TableCell className="font-semibold text-[#1b2320]">{c.title}</TableCell>
+                <TableCell className="font-semibold text-[#1b2320]">
+                  {c.fileUrl && /^https?:\/\//.test(c.fileUrl) ? (
+                    <a className="underline" href={c.fileUrl} target="_blank" rel="noreferrer">
+                      {c.title}
+                    </a>
+                  ) : (
+                    c.title
+                  )}
+                </TableCell>
                 <TableCell className="font-medium text-[#2b332f]">{c.sku || "—"}</TableCell>
                 <TableCell className="font-semibold">{c.status}</TableCell>
                 <TableCell className="max-w-[220px] truncate font-medium text-[#3d4642]">
@@ -148,10 +169,7 @@ export function CertificatesPage() {
                 </TableCell>
                 <TableCell>
                   <div className="flex gap-2">
-                    <Select
-                      value={c.status}
-                      onValueChange={(value) => void onStatus(c.id, value)}
-                    >
+                    <Select value={c.status} onValueChange={(value) => void onStatus(c.id, value)}>
                       <SelectTrigger className="h-9 w-[130px] rounded-[6px] text-[13px] font-semibold">
                         <SelectValue />
                       </SelectTrigger>

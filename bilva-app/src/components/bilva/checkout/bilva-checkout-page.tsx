@@ -4,15 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Info,
-  Mail,
-  ShieldCheck,
-  Smartphone,
-} from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Info, Mail, ShieldCheck, Smartphone } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { BAG_PATH, CHECKOUT_DELIVERY_PATH, LOGIN_PATH } from "@/lib/bilva-collection-routes";
 import { CHECKOUT_DATA } from "@/data/bilva/checkout";
@@ -31,8 +23,14 @@ import styles from "./bilva-checkout-page.module.css";
 const COUNTRY_CODES = ["+91", "+1", "+44", "+971", "+65"];
 
 export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload | null } = {}) {
-  const { title: titleBase, mobileOtp, guest, guestNote, bag: bagCopy, insuredBanner } =
-    CHECKOUT_DATA;
+  const {
+    title: titleBase,
+    mobileOtp,
+    guest,
+    guestNote,
+    bag: bagCopy,
+    insuredBanner,
+  } = CHECKOUT_DATA;
   const title = chrome?.identifyTitle?.trim() || chrome?.title?.trim() || titleBase;
 
   const router = useRouter();
@@ -184,7 +182,11 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
     setOtpSent(true);
     setCooldownSeconds(30);
     setOtpMessage({
-      text: `Enter the WhatsApp code for ${countryCode} ${phoneNumber}.`,
+      text: started.devCode
+        ? "Development code · " + started.devCode
+        : started.delivery === "local"
+          ? "Use the one-time code from your local operator."
+          : `Enter the WhatsApp code for ${countryCode} ${phoneNumber}.`,
       tone: "ok",
     });
     otpRefs.current[0]?.focus();
@@ -242,9 +244,13 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
     setGuestOtpSent(true);
     setGuestCooldown(30);
     setGuestMessage({
-      text: started.exists
-        ? `Enter the code sent to ${trimmed}.`
-        : `Enter the code sent to ${trimmed} to continue as a guest.`,
+      text: started.devCode
+        ? "Development code · " + started.devCode
+        : started.delivery === "local"
+          ? "Use the one-time code from your local operator."
+          : started.exists
+            ? `Enter the code sent to ${trimmed}.`
+            : `Enter the code sent to ${trimmed} to continue as a guest.`,
       tone: "ok",
     });
     guestOtpRefs.current[0]?.focus();
@@ -266,7 +272,11 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
         if (guestExists) {
           await verifyCustomerOtp({ channel: "email", email: trimmed, code });
         } else {
-          const nameFromEmail = trimmed.split("@")[0]?.replace(/[._-]+/g, " ").trim() || "Guest";
+          const nameFromEmail =
+            trimmed
+              .split("@")[0]
+              ?.replace(/[._-]+/g, " ")
+              .trim() || "Guest";
           await signupCustomer({
             channel: "email",
             email: trimmed,
@@ -386,9 +396,7 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
                     maxLength={10}
                     placeholder={mobileOtp.defaultPhone}
                     value={phoneNumber}
-                    onChange={(e) =>
-                      setPhoneNumber(e.target.value.replace(/\D/g, ""))
-                    }
+                    onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ""))}
                     className={styles["input"]}
                   />
                 </div>
@@ -444,9 +452,7 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
                 <div className={styles["spacer"]} />
 
                 <button type="submit" className={styles["btn"]} disabled={busy}>
-                  <span>
-                    {otpSent ? "Verify and continue" : mobileOtp.cta}
-                  </span>
+                  <span>{otpSent ? "Verify and continue" : mobileOtp.cta}</span>
                   <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true" />
                 </button>
                 <p
@@ -646,12 +652,7 @@ export function BilvaCheckoutPage({ chrome }: { chrome?: CommerceChromePayload |
         </div>
 
         <div className={styles["insBanner"]}>
-          <ShieldCheck
-            size={26}
-            strokeWidth={1.6}
-            className="shrink-0"
-            aria-hidden="true"
-          />
+          <ShieldCheck size={26} strokeWidth={1.6} className="shrink-0" aria-hidden="true" />
           <span className={styles["insSep"]} aria-hidden="true" />
           <span>{insuredBanner.text}</span>
         </div>

@@ -19,6 +19,7 @@ export type DetailsForm = {
   finish: string;
   design: string;
   shape: string;
+  hsn: string;
   hallmarkRef: string;
   stock: string;
   lowStockAt: string;
@@ -29,7 +30,10 @@ export type DetailsForm = {
   packHeightCm: string;
 };
 
-export function detailsFromProduct(p?: WizardProduct | null, metal: WizardMetal = "Gold"): DetailsForm {
+export function detailsFromProduct(
+  p?: WizardProduct | null,
+  metal: WizardMetal = "Gold",
+): DetailsForm {
   const purities = PURITIES[metal];
   return {
     purity: p?.purity || purities[0]!,
@@ -37,6 +41,7 @@ export function detailsFromProduct(p?: WizardProduct | null, metal: WizardMetal 
     finish: p?.finish || FINISHES[0]!,
     design: p?.design || DESIGNS[0]!,
     shape: p?.shape || SHAPES[0]!,
+    hsn: p?.hsn || "",
     hallmarkRef: p?.hallmarkRef || "",
     stock: p?.stock != null ? String(p.stock) : "0",
     lowStockAt: p?.lowStockAt != null ? String(p.lowStockAt) : "10",
@@ -98,7 +103,9 @@ export function StepDetails({
                   className="h-[46px] rounded-[6px] pr-10 text-[15px] font-semibold"
                   inputMode="decimal"
                 />
-                <span className="absolute right-3 top-3 text-[14px] font-semibold text-[#4a564f]">g</span>
+                <span className="absolute right-3 top-3 text-[14px] font-semibold text-[#4a564f]">
+                  g
+                </span>
               </div>
             </Field>
             <Field label="Finish">
@@ -120,6 +127,13 @@ export function StepDetails({
                 value={form.shape}
                 onValueChange={(shape) => onChange({ shape })}
                 options={SHAPES}
+              />
+            </Field>
+            <Field label="HSN code">
+              <Input
+                value={form.hsn}
+                inputMode="numeric"
+                onChange={(e) => onChange({ hsn: e.target.value })}
               />
             </Field>
             <Field label="Hallmark / assay reference" className="sm:col-span-2">

@@ -26,7 +26,15 @@ services:
     image: mongo:7
     container_name: bilwa-mongo
     restart: unless-stopped
-    command: ["mongod", "--bind_ip_all"]
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        key=/data/configdb/bilva.key
+        if [ ! -s "$$key" ]; then openssl rand -base64 512 > "$$key"; fi
+        chmod 400 "$$key"
+        chown mongodb:mongodb "$$key"
+        exec docker-entrypoint.sh mongod --bind_ip_all --replSet bilva --keyFile "$$key"
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-bilwa}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-bilwa_mongo_change_me}
@@ -35,6 +43,7 @@ services:
       - "${MONGO_PORT:-8270}:27017"
     volumes:
       - bilwa_mongo_data:/data/db
+      - bilwa_mongo_config:/data/configdb
     networks:
       - bilwa-net
     healthcheck:
@@ -50,7 +59,7 @@ services:
           "--authenticationDatabase",
           "admin",
           "--eval",
-          "db.adminCommand('ping').ok",
+          "try { if (!rs.status().ok) quit(1) } catch (e) { if (e.code !== 94) throw e; rs.initiate({_id:'bilva',members:[{_id:0,host:'mongo:27017'}]}); quit(1) } if (!db.hello().isWritablePrimary) quit(1)",
         ]
       interval: 15s
       timeout: 10s
@@ -261,13 +270,15 @@ services:
       METAL_RATE_PROVIDER_URL: ${METAL_RATE_PROVIDER_URL:-}
       METAL_RATE_CRON_MS: ${METAL_RATE_CRON_MS:-14400000}
       METAL_RATE_FETCH_ON_ORDER: ${METAL_RATE_FETCH_ON_ORDER:-true}
-      # Temporary customer sign-in code (the app) until real OTP delivery is wired.
-      CUSTOMER_STATIC_OTP: ${CUSTOMER_STATIC_OTP:-000000}
-      # Admin (CRM) sign-in step 1 code. Authenticator (TOTP) step stays dynamic. Dev default only.
-      ADMIN_STATIC_OTP: ${ADMIN_STATIC_OTP:-000000}
+      PAYMENT_PROVIDER: ${BILVA_PAYMENT_PROVIDER:-simulation}
+      OTP_LOCAL_DIR: /tmp/bilva-codes
+      DELIVERY_PARTNER_ORIGIN: ${DELIVERY_PARTNER_ORIGIN:-}
+      OTP_DELIVERY_URL: ${OTP_DELIVERY_URL:-}
+      OTP_DELIVERY_TOKEN: ${OTP_DELIVERY_TOKEN:-}
     volumes:
       # Menu images are copied from here into MinIO on first boot.
       - ./bilva-app/public:/app/landing-public:ro
+      - ./scripts/local-code.mjs:/app/local-code.mjs:ro
     ports:
       - "${API_PORT:-8400}:8400"
     networks:
@@ -336,8 +347,11 @@ services:
       S3_PUBLIC_READ: ${S3_PUBLIC_READ:-true}
       RESEND_FROM: ${RESEND_FROM:-Bilva <noreply@bilwa.com>}
       LANDING_ASSETS_DIR: /app/landing-public
-      CUSTOMER_STATIC_OTP: ${CUSTOMER_STATIC_OTP:-000000}
-      ADMIN_STATIC_OTP: ${ADMIN_STATIC_OTP:-000000}
+      PAYMENT_PROVIDER: ${BILVA_PAYMENT_PROVIDER:-simulation}
+      OTP_LOCAL_DIR: /tmp/bilva-codes
+      DELIVERY_PARTNER_ORIGIN: ${DELIVERY_PARTNER_ORIGIN:-}
+      OTP_DELIVERY_URL: ${OTP_DELIVERY_URL:-}
+      OTP_DELIVERY_TOKEN: ${OTP_DELIVERY_TOKEN:-}
       LANDING_REVALIDATE_URL: ${LANDING_REVALIDATE_URL:-http://bilva-app:8000/api/revalidate}
       LANDING_REVALIDATE_SECRET: ${REVALIDATE_SECRET:-bilwa-revalidate-change-me}
       METAL_RATE_PROVIDER_URL: ${METAL_RATE_PROVIDER_URL:-}
@@ -345,6 +359,7 @@ services:
       METAL_RATE_FETCH_ON_ORDER: ${METAL_RATE_FETCH_ON_ORDER:-true}
     volumes:
       - ./bilva-app/public:/app/landing-public:ro
+      - ./scripts/local-code.mjs:/app/local-code.mjs:ro
     ports:
       - "${LANDING_API_PORT:-8410}:8410"
     networks:
@@ -390,7 +405,7 @@ services:
       dockerfile: Dockerfile
       args:
         # Must be a browser-reachable host (not localhost) when the site is opened remotely.
-        NEXT_PUBLIC_API_URL: ${APP_API_PUBLIC_URL:-${LANDING_API_PUBLIC_URL:-http://37.27.0.200:8410/api/v1}}
+        NEXT_PUBLIC_API_URL: ${APP_API_PUBLIC_URL:-${LANDING_API_PUBLIC_URL:-http://localhost:8410/api/v1}}
         NEXT_PUBLIC_MINIO_HOST: ${NEXT_PUBLIC_MINIO_HOST:-37.27.0.200}
         NEXT_PUBLIC_MINIO_PORT: ${MINIO_PORT:-8900}
     image: bilva-app:local
@@ -403,7 +418,7 @@ services:
       NODE_ENV: production
       PORT: "8000"
       HOSTNAME: 0.0.0.0
-      NEXT_PUBLIC_API_URL: ${APP_API_PUBLIC_URL:-${LANDING_API_PUBLIC_URL:-http://37.27.0.200:8410/api/v1}}
+      NEXT_PUBLIC_API_URL: ${APP_API_PUBLIC_URL:-${LANDING_API_PUBLIC_URL:-http://localhost:8410/api/v1}}
       NEXT_PUBLIC_MINIO_HOST: ${NEXT_PUBLIC_MINIO_HOST:-37.27.0.200}
       NEXT_PUBLIC_MINIO_PORT: ${MINIO_PORT:-8900}
       # Server-side rendering runs inside the container and calls the app API on the compose network.
@@ -426,6 +441,7 @@ networks:
 
 volumes:
   bilwa_mongo_data:
+  bilwa_mongo_config:
   bilwa_redis_data:
   bilwa_rabbitmq_data:
   bilwa_kafka_data:

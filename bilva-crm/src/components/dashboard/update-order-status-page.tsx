@@ -63,6 +63,10 @@ export function UpdateOrderStatusPage({ data }: { data: UpdateOrderStatusData })
   const [saving, setSaving] = useState(false);
 
   async function handleConfirm() {
+    if (data.paymentLabel !== "Paid") {
+      toast.error("Confirm payment first");
+      return;
+    }
     if (!courierName.trim() || !trackingNumber.trim() || !dispatchDate.trim()) {
       toast.error("Please fill all required dispatch fields");
       return;
@@ -84,9 +88,7 @@ export function UpdateOrderStatusPage({ data }: { data: UpdateOrderStatusData })
         customerNote: customerNote.trim() || undefined,
         sendUpdate,
       });
-      toast.success(
-        sendUpdate ? "Dispatch confirmed · tracking update sent" : "Dispatch confirmed",
-      );
+      toast.success(sendUpdate ? "Dispatch confirmed · tracking saved" : "Dispatch confirmed");
       router.push(`/orders/${data.orderId}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Dispatch failed");
@@ -127,7 +129,9 @@ export function UpdateOrderStatusPage({ data }: { data: UpdateOrderStatusData })
               strokeWidth={1.7}
             />
             <div>
-              <h3 className="text-[15.5px] font-bold text-[#0d1a12]">Payment confirmed</h3>
+              <h3 className="text-[15.5px] font-bold text-[#0d1a12]">
+                Payment · {data.paymentLabel}
+              </h3>
               <p className="mt-0.5 text-[12px] font-medium text-[#2c3a31]">
                 The customer&apos;s payment of {data.paymentAmount} has been received and verified.
               </p>
@@ -182,8 +186,7 @@ export function UpdateOrderStatusPage({ data }: { data: UpdateOrderStatusData })
                       className={cn(
                         "relative z-[1] mt-0.5 grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full",
                         step.state === "done" && "bg-[#0b5a2a] text-white",
-                        step.state === "current" &&
-                          "border-[7px] border-[#0b5a2a] bg-white",
+                        step.state === "current" && "border-[7px] border-[#0b5a2a] bg-white",
                         step.state === "todo" && "border-2 border-[#b9c2bd] bg-white",
                       )}
                     >
@@ -305,10 +308,10 @@ export function UpdateOrderStatusPage({ data }: { data: UpdateOrderStatusData })
                 />
                 <span>
                   <b className="block text-[12px] font-medium text-[#0d1a12]">
-                    Send tracking update to customer
+                    Notify in customer account
                   </b>
                   <span className="text-[10.5px] font-medium text-[#4a564f]">
-                    An SMS and email will be sent with the tracking details.
+                    Add an in-app notification for linked customers who opted in.
                   </span>
                 </span>
               </label>
@@ -489,7 +492,9 @@ export function UpdateOrderStatusPage({ data }: { data: UpdateOrderStatusData })
                     <span
                       className={cn(
                         "inline-block rounded-full px-2.5 py-0.5 text-[11.5px] font-medium",
-                        row.tone === "green" ? "bg-[#e1f2dc] text-[#0d1a12]" : "bg-[#e8eef2] text-[#0d1a12]",
+                        row.tone === "green"
+                          ? "bg-[#e1f2dc] text-[#0d1a12]"
+                          : "bg-[#e8eef2] text-[#0d1a12]",
                       )}
                     >
                       {row.action}
@@ -569,7 +574,12 @@ function SummaryRow({
     <div className="flex items-center gap-3 border-b border-[#e4e8e5] py-2.5">
       <Icon className="h-[19px] w-[19px] shrink-0 text-[#0d1a12]" strokeWidth={1.7} />
       <span className="w-[90px] shrink-0 text-[12.5px] font-medium text-[#0d1a12]">{label}</span>
-      <div className={cn("ml-auto text-right font-bold text-[#0d1a12]", big ? "text-[16px]" : "text-[14px]")}>
+      <div
+        className={cn(
+          "ml-auto text-right font-bold text-[#0d1a12]",
+          big ? "text-[16px]" : "text-[14px]",
+        )}
+      >
         {value}
         {sub ? (
           <small

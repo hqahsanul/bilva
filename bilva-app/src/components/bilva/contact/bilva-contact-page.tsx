@@ -1,4 +1,5 @@
 "use client";
+import { submitEnquiry } from "@/lib/bilva-enquiries";
 
 import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
@@ -103,15 +104,14 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
   const [message, setMessage] = useState("");
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<ContactErrors>({});
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isTopicOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (
-        topicWrapRef.current &&
-        !topicWrapRef.current.contains(e.target as Node)
-      ) {
+      if (topicWrapRef.current && !topicWrapRef.current.contains(e.target as Node)) {
         setIsTopicOpen(false);
       }
     };
@@ -139,8 +139,7 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
       return;
     }
 
-    const targetTopic =
-      id === "track" ? "Order status & changes" : "Gifting & bulk needs";
+    const targetTopic = id === "track" ? "Order status & changes" : "Gifting & bulk needs";
     selectTopic(targetTopic);
     setSubmittedRef(null);
     mainRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -150,7 +149,7 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
     }, 350);
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const nextErrors: ContactErrors = {};
 
@@ -185,8 +184,25 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
       return;
     }
 
-    const code = Math.floor(1000 + Math.random() * 9000);
-    setSubmittedRef(`BLW-SP-${code}`);
+    if (saving) return;
+    setSaving(true);
+    setSubmitError("");
+    try {
+      const reference = await submitEnquiry({
+        contactName: name,
+        email,
+        phone,
+        consent,
+        companyName: "Contact",
+        message: [topic, orderNumber, message].filter(Boolean).join(" · "),
+      });
+      setSubmittedRef(reference);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {
+      setSubmitError(e instanceof Error ? e.message : "Submission failed. Please try again.");
+    } finally {
+      setSaving(false);
+    }
     mainRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
@@ -229,11 +245,7 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
           <div ref={mainRef} className={styles["main"]}>
             <aside className={styles["left"]}>
               <h2 className={styles["leftTitle"]}>{sidebarTitle}</h2>
-              <div
-                className={styles["opts"]}
-                role="radiogroup"
-                aria-label={sidebarTitle}
-              >
+              <div className={styles["opts"]} role="radiogroup" aria-label={sidebarTitle}>
                 {enquiryOptions.map((option) => {
                   const isSelected = topic === option.topic;
                   return (
@@ -248,24 +260,14 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
                           preventScroll: window.innerWidth > 860,
                         });
                       }}
-                      className={`${styles["opt"]} ${
-                        isSelected ? styles["optSelected"] : ""
-                      }`}
+                      className={`${styles["opt"]} ${isSelected ? styles["optSelected"] : ""}`}
                     >
                       <EnquiryIcon id={option.id} />
                       <span className={styles["optText"]}>
-                        <strong className={styles["optTitle"]}>
-                          {option.title}
-                        </strong>
-                        <small className={styles["optSub"]}>
-                          {option.subtitle}
-                        </small>
+                        <strong className={styles["optTitle"]}>{option.title}</strong>
+                        <small className={styles["optSub"]}>{option.subtitle}</small>
                       </span>
-                      <ChevronRight
-                        size={14}
-                        strokeWidth={1.6}
-                        aria-hidden="true"
-                      />
+                      <ChevronRight size={14} strokeWidth={1.6} aria-hidden="true" />
                     </button>
                   );
                 })}
@@ -280,8 +282,7 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
                   </div>
                   <h2 className={styles["doneHeading"]}>{done.heading}</h2>
                   <p className={styles["doneSub"]}>
-                    Reference: {submittedRef}. Our team will get back to you
-                    shortly.
+                    Reference: {submittedRef}. Our team will get back to you shortly.
                   </p>
                   <button
                     type="button"
@@ -307,16 +308,11 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
                         value={name}
                         onChange={(e) => {
                           setName(e.target.value);
-                          if (errors.name)
-                            setErrors((prev) => ({ ...prev, name: undefined }));
+                          if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
                         }}
-                        className={`${styles["input"]} ${
-                          errors.name ? styles["badControl"] : ""
-                        }`}
+                        className={`${styles["input"]} ${errors.name ? styles["badControl"] : ""}`}
                       />
-                      {errors.name ? (
-                        <div className={styles["err"]}>{errors.name}</div>
-                      ) : null}
+                      {errors.name ? <div className={styles["err"]}>{errors.name}</div> : null}
                     </div>
 
                     <div className={styles["fld"]}>
@@ -332,16 +328,11 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
                         value={email}
                         onChange={(e) => {
                           setEmail(e.target.value);
-                          if (errors.email)
-                            setErrors((prev) => ({ ...prev, email: undefined }));
+                          if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
                         }}
-                        className={`${styles["input"]} ${
-                          errors.email ? styles["badControl"] : ""
-                        }`}
+                        className={`${styles["input"]} ${errors.email ? styles["badControl"] : ""}`}
                       />
-                      {errors.email ? (
-                        <div className={styles["err"]}>{errors.email}</div>
-                      ) : null}
+                      {errors.email ? <div className={styles["err"]}>{errors.email}</div> : null}
                     </div>
                   </div>
 
@@ -359,16 +350,11 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
                         value={phone}
                         onChange={(e) => {
                           setPhone(e.target.value);
-                          if (errors.phone)
-                            setErrors((prev) => ({ ...prev, phone: undefined }));
+                          if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
                         }}
-                        className={`${styles["input"]} ${
-                          errors.phone ? styles["badControl"] : ""
-                        }`}
+                        className={`${styles["input"]} ${errors.phone ? styles["badControl"] : ""}`}
                       />
-                      {errors.phone ? (
-                        <div className={styles["err"]}>{errors.phone}</div>
-                      ) : null}
+                      {errors.phone ? <div className={styles["err"]}>{errors.phone}</div> : null}
                     </div>
 
                     <div className={styles["fld"]}>
@@ -392,11 +378,7 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
                           <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
                         </button>
                         {isTopicOpen ? (
-                          <ul
-                            id={topicListId}
-                            role="listbox"
-                            className={styles["ddList"]}
-                          >
+                          <ul id={topicListId} role="listbox" className={styles["ddList"]}>
                             {topics.map((item) => {
                               const selected = topic === item;
                               return (
@@ -419,17 +401,14 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
                           </ul>
                         ) : null}
                       </div>
-                      {errors.topic ? (
-                        <div className={styles["err"]}>{errors.topic}</div>
-                      ) : null}
+                      {errors.topic ? <div className={styles["err"]}>{errors.topic}</div> : null}
                     </div>
                   </div>
 
                   <div className={styles["row"]}>
                     <div className={`${styles["fld"]} ${styles["fldWide"]}`}>
                       <label htmlFor={orderId} className={styles["label"]}>
-                        Order number{" "}
-                        <em className={styles["labelOpt"]}>(optional)</em>
+                        Order number <em className={styles["labelOpt"]}>(optional)</em>
                       </label>
                       <input
                         ref={orderRef}
@@ -455,16 +434,13 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
                         value={message}
                         onChange={(e) => {
                           setMessage(e.target.value);
-                          if (errors.msg)
-                            setErrors((prev) => ({ ...prev, msg: undefined }));
+                          if (errors.msg) setErrors((prev) => ({ ...prev, msg: undefined }));
                         }}
                         className={`${styles["textarea"]} ${
                           errors.msg ? styles["badControl"] : ""
                         }`}
                       />
-                      {errors.msg ? (
-                        <div className={styles["err"]}>{errors.msg}</div>
-                      ) : null}
+                      {errors.msg ? <div className={styles["err"]}>{errors.msg}</div> : null}
                     </div>
                   </div>
 
@@ -487,12 +463,11 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
                       />
                       <span>{consentText}</span>
                     </label>
-                    {errors.consent ? (
-                      <div className={styles["err"]}>{errors.consent}</div>
-                    ) : null}
+                    {errors.consent ? <div className={styles["err"]}>{errors.consent}</div> : null}
                   </div>
 
-                  <button type="submit" className={styles["sendBtn"]}>
+                  {submitError && <p role="alert">{submitError}</p>}
+                  <button type="submit" disabled={saving} className={styles["sendBtn"]}>
                     <span>{submitLabel}</span>
                     <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true" />
                   </button>
@@ -524,7 +499,6 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
               </button>
             ))}
           </nav>
-
         </div>
       </div>
     </section>

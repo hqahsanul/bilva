@@ -242,10 +242,7 @@ export function hasUsableAccessToken() {
   if (!accessToken && typeof window !== "undefined") {
     restoreAccessTokenFromStorage();
   }
-  return Boolean(
-    accessToken &&
-      accessTokenExpiresAt > Date.now() + 10_000,
-  );
+  return Boolean(accessToken && accessTokenExpiresAt > Date.now() + 10_000);
 }
 
 export function hasAuthenticationHint() {
@@ -292,6 +289,8 @@ export function setAccessToken(token: string | null, expiresIn?: number) {
         window.sessionStorage.setItem(AUTH_HINT_KEY, "1");
       } else {
         window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+        for (const key of Object.keys(window.sessionStorage))
+          if (key.startsWith("bilva-store-draft:")) window.sessionStorage.removeItem(key);
         window.localStorage.removeItem(ACCESS_EXPIRES_KEY);
         window.localStorage.removeItem(REFRESH_TOKEN_KEY);
         window.localStorage.removeItem(AUTH_HINT_KEY);
@@ -304,12 +303,11 @@ export function setAccessToken(token: string | null, expiresIn?: number) {
   }
 }
 
-/** `otpDelivery: "static"` means a fixed code is used (no email is sent, so there is nothing to resend). */
 export type AdminStartResponse = {
   ok: boolean;
   step: "otp";
   devCode?: string;
-  otpDelivery?: "static" | "email";
+  otpDelivery?: "local" | "email";
 };
 
 export type AdminOtpResponse =
@@ -371,8 +369,12 @@ export async function adminVerifyOtp(email: string, code: string): Promise<Admin
 }
 
 /** Step 3 — verify the authenticator code; the session is only issued here. */
-export async function adminVerifyMfa(challengeToken: string, code: string): Promise<AdminMfaResponse> {
-  if (!SIX_DIGITS.test(code)) throw new Error("Enter the 6-digit code from your authenticator app.");
+export async function adminVerifyMfa(
+  challengeToken: string,
+  code: string,
+): Promise<AdminMfaResponse> {
+  if (!SIX_DIGITS.test(code))
+    throw new Error("Enter the 6-digit code from your authenticator app.");
   let result: AdminMfaResponse;
   if (await inDemoMode()) {
     const enrolling = !demoMfaEnrolled();
@@ -403,9 +405,7 @@ export async function refresh() {
     const refreshToken = getRefreshToken();
     refreshPromise = request<AuthResponse>("/auth/refresh", {
       method: "POST",
-      body: JSON.stringify(
-        refreshToken ? { refresh_token: refreshToken } : {},
-      ),
+      body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
     })
       .then((result) => {
         setAccessToken(result.access_token, result.expires_in);
@@ -431,9 +431,7 @@ export async function logout() {
     const refreshToken = getRefreshToken();
     await request<void>("/auth/logout", {
       method: "POST",
-      body: JSON.stringify(
-        refreshToken ? { refresh_token: refreshToken } : {},
-      ),
+      body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
     });
   } catch {
     // Clear local session even if the API is unavailable.
@@ -470,7 +468,9 @@ export type FeedOpportunity = {
   compose_url?: string | null;
 };
 
-export function getFeedOpportunities(state: "open" | "acted" | "skipped" | "expired" | "all" = "open") {
+export function getFeedOpportunities(
+  state: "open" | "acted" | "skipped" | "expired" | "all" = "open",
+) {
   return request<FeedOpportunity[]>(`/feed/?state=${encodeURIComponent(state)}&per_page=50`);
 }
 
@@ -500,7 +500,10 @@ export function removeWatchlistAccount(accountId: string) {
   });
 }
 
-export function updateWatchlistEntry(entryId: string, payload: { muted?: boolean; weight?: number }) {
+export function updateWatchlistEntry(
+  entryId: string,
+  payload: { muted?: boolean; weight?: number },
+) {
   return request<{
     id: string;
     account_id: string;
@@ -531,7 +534,10 @@ export function getDashboardDraft(draftId: string) {
   return request<DraftItem>(`/dashboard/drafts/${encodeURIComponent(draftId)}`);
 }
 
-export function updateDashboardDraft(draftId: string, draft: Pick<DraftItem, "title" | "content" | "status">) {
+export function updateDashboardDraft(
+  draftId: string,
+  draft: Pick<DraftItem, "title" | "content" | "status">,
+) {
   return request<DraftItem>(`/dashboard/drafts/${encodeURIComponent(draftId)}`, {
     method: "PUT",
     body: JSON.stringify(draft),
@@ -554,7 +560,9 @@ export function getAssets() {
   return request<Asset[]>("/product/assets");
 }
 
-export function createAsset(asset: Pick<Asset, "title" | "content" | "tags" | "asset_type" | "image_url">) {
+export function createAsset(
+  asset: Pick<Asset, "title" | "content" | "tags" | "asset_type" | "image_url">,
+) {
   return request<Asset>("/product/assets", {
     method: "POST",
     body: JSON.stringify(asset),

@@ -59,7 +59,6 @@ const STAT_ICONS = {
 
 type ProductStat = { label: string; value: string; icon: string; warn?: boolean };
 
-
 function ProductThumbMark({ thumb }: { thumb: ProductThumb }) {
   if (thumb === "gbar" || thumb === "sbar") {
     const gold = thumb === "gbar";
@@ -155,11 +154,7 @@ export function ProductsPage() {
         q: debouncedQuery || undefined,
         category: category === "all" ? undefined : category,
         status:
-          publication === "all"
-            ? undefined
-            : publication === "published"
-              ? "Published"
-              : "Draft",
+          publication === "all" ? undefined : publication === "published" ? "Published" : "Draft",
         lowStockOnly: stockStatus === "low stock" ? true : undefined,
         documentation: moreFilter === "needs attention" ? "Needs certificate" : undefined,
         page,
@@ -182,7 +177,7 @@ export function ProductsPage() {
 
   const filteredProducts = useMemo(() => {
     return products.filter((product) => {
-      if (stockStatus === "available" && product.stock <= 5) return false;
+      if (stockStatus === "available" && product.stock <= (product.lowStockAt ?? 10)) return false;
       if (moreFilter === "live-rate price" && product.priceType !== "Live-rate") return false;
       if (moreFilter === "fixed price" && product.priceType !== "Fixed") return false;
       if (moreFilter === "needs attention" && !needsAttention(product)) return false;
@@ -200,7 +195,8 @@ export function ProductsPage() {
           sku: p.sku,
           name: p.name,
           thumb: p.thumb,
-          issueTitle: p.documentation === "Needs certificate" ? "Missing certificate" : "Incomplete data",
+          issueTitle:
+            p.documentation === "Needs certificate" ? "Missing certificate" : "Incomplete data",
           issueDetail:
             p.hsn === "Missing"
               ? "HSN code is missing."
@@ -301,26 +297,30 @@ export function ProductsPage() {
       </div>
 
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {(stats.length ? stats : [{ label: "Products", value: "—", icon: "layers" }]).map((stat) => {
-          const Icon = STAT_ICONS[stat.icon as keyof typeof STAT_ICONS] ?? Layers;
-          return (
-            <Card
-              key={stat.label}
-              className={cn(
-                "flex h-[88px] items-center gap-[18px] rounded-[10px] border-[#e3e7e0] px-5 shadow-[0_1px_4px_rgba(30,50,30,0.06)]",
-                stat.warn ? "text-[#c9791a]" : "text-[#0f5a22]",
-              )}
-            >
-              <Icon className="h-[30px] w-[30px] shrink-0" strokeWidth={1.7} />
-              <div>
-                <small className="block text-[15px] font-semibold text-[#2b332f]">{stat.label}</small>
-                <b className="mt-0.5 block text-[32px] font-extrabold leading-[1.1] text-[#1b2320]">
-                  {stat.value}
-                </b>
-              </div>
-            </Card>
-          );
-        })}
+        {(stats.length ? stats : [{ label: "Products", value: "—", icon: "layers" }]).map(
+          (stat) => {
+            const Icon = STAT_ICONS[stat.icon as keyof typeof STAT_ICONS] ?? Layers;
+            return (
+              <Card
+                key={stat.label}
+                className={cn(
+                  "flex h-[88px] items-center gap-[18px] rounded-[10px] border-[#e3e7e0] px-5 shadow-[0_1px_4px_rgba(30,50,30,0.06)]",
+                  stat.warn ? "text-[#c9791a]" : "text-[#0f5a22]",
+                )}
+              >
+                <Icon className="h-[30px] w-[30px] shrink-0" strokeWidth={1.7} />
+                <div>
+                  <small className="block text-[15px] font-semibold text-[#2b332f]">
+                    {stat.label}
+                  </small>
+                  <b className="mt-0.5 block text-[32px] font-extrabold leading-[1.1] text-[#1b2320]">
+                    {stat.value}
+                  </b>
+                </div>
+              </Card>
+            );
+          },
+        )}
       </div>
 
       <Card className="mt-6 flex flex-col gap-3.5 rounded-[10px] border-[#e3e7e0] p-3 shadow-[0_1px_4px_rgba(30,50,30,0.06)] sm:p-5">
@@ -640,7 +640,9 @@ export function ProductsPage() {
         <div className="mb-4 flex items-start gap-3">
           <ClipboardList className="mt-0.5 h-6 w-6 shrink-0 text-[#0f5a22]" strokeWidth={1.7} />
           <div>
-            <h2 className="text-[20px] font-bold text-[#1b2320]">Before publishing or dispatching</h2>
+            <h2 className="text-[20px] font-bold text-[#1b2320]">
+              Before publishing or dispatching
+            </h2>
             <p className="mt-1 text-[13px] text-[#46514a]">
               Ensure the following are complete for a smooth customer and compliance experience.
             </p>
@@ -693,9 +695,15 @@ export function ProductsPage() {
           <Table className="min-w-[720px]">
             <TableHeader>
               <TableRow className="border-0 hover:bg-transparent">
-                <TableHead className="bg-[#f1f3f2] px-3.5 py-3 text-[13px] font-bold">Product</TableHead>
-                <TableHead className="bg-[#f1f3f2] px-3.5 py-3 text-[13px] font-bold">Issue</TableHead>
-                <TableHead className="bg-[#f1f3f2] px-3.5 py-3 text-[13px] font-bold">Action</TableHead>
+                <TableHead className="bg-[#f1f3f2] px-3.5 py-3 text-[13px] font-bold">
+                  Product
+                </TableHead>
+                <TableHead className="bg-[#f1f3f2] px-3.5 py-3 text-[13px] font-bold">
+                  Issue
+                </TableHead>
+                <TableHead className="bg-[#f1f3f2] px-3.5 py-3 text-[13px] font-bold">
+                  Action
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -720,7 +728,9 @@ export function ProductsPage() {
                       <TriangleAlert className="h-4 w-4" strokeWidth={1.7} />
                       {item.issueTitle}
                     </b>
-                    <span className="mt-1 block text-[12px] text-[#46514a]">{item.issueDetail}</span>
+                    <span className="mt-1 block text-[12px] text-[#46514a]">
+                      {item.issueDetail}
+                    </span>
                   </TableCell>
                   <TableCell className="px-3.5 py-3">
                     <Link

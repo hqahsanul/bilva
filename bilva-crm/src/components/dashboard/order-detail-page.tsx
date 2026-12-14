@@ -52,7 +52,14 @@ function GoldCoinMark({ className }: { className?: string }) {
           <stop offset="1" stopColor="#b4801c" />
         </radialGradient>
       </defs>
-      <circle cx="25" cy="25" r="24" fill="url(#order-coin-grad)" stroke="#cf9a2c" strokeWidth="1.5" />
+      <circle
+        cx="25"
+        cy="25"
+        r="24"
+        fill="url(#order-coin-grad)"
+        stroke="#cf9a2c"
+        strokeWidth="1.5"
+      />
       <circle
         cx="25"
         cy="25"
@@ -166,7 +173,7 @@ export function OrderDetailPage({
             onClick={() => window.print()}
           >
             <Printer className="h-[18px] w-[18px]" strokeWidth={1.7} />
-            Print invoice
+            Print order
           </Button>
           <Button
             type="button"
@@ -276,11 +283,14 @@ export function OrderDetailPage({
               <span>{order.payment.insurance}</span>
             </div>
             <div className="my-1.5 flex items-center justify-between rounded-md bg-[#e8f2e3] px-3.5 py-3 text-[18px] font-extrabold">
-              <span>Total paid</span>
+              <span>Order total</span>
               <span>{order.payment.totalPaid}</span>
             </div>
             <div className="flex items-center gap-3.5 rounded-lg bg-[#eff5eb] px-3.5 py-3.5">
-              <CheckCircle2 className="h-[30px] w-[30px] shrink-0 text-[#127a1f]" strokeWidth={1.7} />
+              <CheckCircle2
+                className="h-[30px] w-[30px] shrink-0 text-[#127a1f]"
+                strokeWidth={1.7}
+              />
               <div>
                 <b className="block text-[14.5px] font-bold">{order.payment.statusTitle}</b>
                 <span className="text-[12.5px] font-medium text-[#5b645c]">
@@ -376,7 +386,7 @@ export function OrderDetailPage({
           <div className="rounded-lg bg-gradient-to-b from-[#f3f7ef] to-[#ecf3e6] px-4 py-3">
             <h3 className="mb-2.5 flex items-center gap-3 text-[14.5px] font-extrabold">
               <IdCard className="h-[22px] w-[22px] text-[#127a1f]" strokeWidth={1.7} />
-              KYC review: required only where applicable
+              Identity review
             </h3>
             <div className="mb-3 flex items-center gap-3 rounded-lg bg-[#dfecd6] px-3.5 py-2 text-[14px] font-bold text-[#0b5a14]">
               <CheckCircle2 className="h-5 w-5 text-[#127a1f]" strokeWidth={1.7} />
@@ -449,8 +459,8 @@ export function OrderDetailPage({
         <div>
           <b className="block text-[15px] font-bold">Security note</b>
           <span className="text-[13px] font-medium text-[#2a312a]">
-            This order is protected by Bilva’s secure systems. Payment is verified, price is locked,
-            and data is handled as per our privacy policy.
+            Payment · {order.paymentLabel} ({order.paymentMode || "manual"}). Delivery ·{" "}
+            {order.deliveryMode || "manual"}.
           </span>
         </div>
       </div>

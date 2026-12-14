@@ -4,8 +4,10 @@ import { UserModel } from "../models/user.model.js";
 
 export type PubIdDoc = { _id: Types.ObjectId; pub_id: string };
 
-export async function resolveAuthUserId(pubId: string): Promise<Types.ObjectId> {
-  const user = await UserModel.findOne({ pub_id: pubId }).select("_id").lean();
+export async function resolveAuthUserId(pubId: string, role?: string): Promise<Types.ObjectId> {
+  const user = await UserModel.findOne({ pub_id: pubId, ...(role ? { role } : {}) })
+    .select("_id")
+    .lean();
   if (!user) throw ApiError.unauthorized("Session user not found");
   return user._id as Types.ObjectId;
 }

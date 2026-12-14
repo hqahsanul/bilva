@@ -34,8 +34,7 @@ async function upsertRates(rates: ProviderMetalRate[], updatedBy: string) {
       { upsert: true, new: true },
     ).lean();
 
-    const moved =
-      !existing || Math.abs((existing.ratePerGram ?? 0) - rate.ratePerGram) >= 0.01;
+    const moved = !existing || Math.abs((existing.ratePerGram ?? 0) - rate.ratePerGram) >= 0.01;
     if (!moved || !next) continue;
     changed += 1;
     await enqueueOutbox({
@@ -60,13 +59,18 @@ async function upsertRates(rates: ProviderMetalRate[], updatedBy: string) {
   return changed;
 }
 
-async function loadStoredRates(): Promise<StoredMetalRate[]> {
-  const rows = await BilvaMetalRateModel.find({}).lean();
+export async function loadStoredRates(): Promise<StoredMetalRate[]> {
+  const rows = await BilvaMetalRateModel.find({
+    updatedAt: { $gte: new Date(Date.now() - Math.max(env.METAL_RATE_CRON_MS * 2, 3600000)) },
+  }).lean();
+  if (!env.METAL_RATE_PROVIDER_URL && (env.METAL_RATE_FETCH_ON_ORDER || !rows.length))
+    return (await fetchProviderMetalRates()).rates;
   return rows.map((row) => ({
     metal: row.metal,
     purity: row.purity,
     ratePerGram: row.ratePerGram,
     currency: row.currency,
+    updatedAt: row.updatedAt,
   }));
 }
 
@@ -74,9 +78,7 @@ async function loadStoredRates(): Promise<StoredMetalRate[]> {
  * Pull rates from the third-party (or dummy) provider, write them to Mongo,
  * and return the stored rows used for pricing.
  */
-export async function syncMetalRates(input: {
-  reason: "cron" | "order";
-}): Promise<StoredMetalRate[]> {
+export async function syncMetalRates(input: { reason: "cron" | "order" }): Promise<StoredMetalRate[]> {
   if (syncing) return syncing;
 
   syncing = (async () => {
@@ -89,7 +91,7 @@ export async function syncMetalRates(input: {
         count: rates.length,
         changed,
       });
-      return loadStoredRates();
+      return rates;
     } catch (err) {
       logger.warn("metal rate sync failed; using stored rates", {
         reason: input.reason,

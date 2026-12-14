@@ -10,6 +10,9 @@ const BilvaEnquirySchema = new Schema(
     contactName: { type: String, required: true, trim: true },
     email: { type: String, required: true, trim: true, lowercase: true },
     phone: { type: String, trim: true },
+    attachmentName: String,
+    attachment: { type: Buffer, select: false },
+    consentAt: Date,
     message: { type: String, required: true, trim: true },
     status: {
       type: String,

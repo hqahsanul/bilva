@@ -15,7 +15,7 @@ import {
   isAccountSku,
   saveAccountWishlist,
 } from "@/lib/bilva-account-commerce";
-import { CUSTOMER_SESSION_EVENT } from "@/lib/bilva-customer-session";
+import { useAccountItems } from "./use-account-items";
 
 export type BilvaWishlistEntry = {
   id: string;
@@ -26,8 +26,6 @@ export type BilvaWishlistEntry = {
   alt: string;
   price?: string;
 };
-
-const STORAGE_KEY = "bilva-wishlist-v1";
 
 /** Fallback static piece used when a heart is toggled with only an id. */
 export const STATIC_WISHLIST_PRODUCT: BilvaWishlistEntry = {
@@ -51,30 +49,7 @@ type WishlistContextValue = {
 
 const WishlistContext = createContext<WishlistContextValue | null>(null);
 
-function readStorage(): BilvaWishlistEntry[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as BilvaWishlistEntry[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeStorage(items: BilvaWishlistEntry[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    // ignore quota / private mode
-  }
-}
-
-function normalizeEntry(
-  entry?: Partial<BilvaWishlistEntry> & { id?: string },
-): BilvaWishlistEntry {
+function normalizeEntry(entry?: Partial<BilvaWishlistEntry> & { id?: string }): BilvaWishlistEntry {
   if (!entry?.id && !entry?.title) {
     return { ...STATIC_WISHLIST_PRODUCT };
   }
@@ -90,71 +65,48 @@ function normalizeEntry(
 }
 
 export function BilvaWishlistProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<BilvaWishlistEntry[]>([]);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const mergeRemote = () => {
-      const local = readStorage();
-      void fetchAccountWishlist().then((remote) => {
-        if (cancelled) return;
-        if (remote === null) setItems(local);
-        else if (remote.length) {
-          const samples = local.filter((item) => !isAccountSku(item.id));
-          const remoteIds = new Set(remote.map((item) => item.id));
-          const localExtras = local.filter(
-            (item) => isAccountSku(item.id) && !remoteIds.has(item.id),
-          );
-          setItems([...remote, ...localExtras, ...samples]);
-        } else setItems(local);
-        setReady(true);
-      });
-    };
-    mergeRemote();
-    const onSession = () => mergeRemote();
-    window.addEventListener(CUSTOMER_SESSION_EVENT, onSession);
-    return () => {
-      cancelled = true;
-      window.removeEventListener(CUSTOMER_SESSION_EVENT, onSession);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    writeStorage(items);
-    if (!items.some((item) => isAccountSku(item.id)) && items.length) return;
-    void saveAccountWishlist(items).catch(() => undefined);
-  }, [items, ready]);
-
+  const { items, setItems, ready } = useAccountItems(
+    "wishlist",
+    fetchAccountWishlist,
+    saveAccountWishlist,
+  );
   const has = useCallback((id: string) => items.some((item) => item.id === id), [items]);
 
-  const add = useCallback((entry?: Partial<BilvaWishlistEntry> & { id?: string }) => {
-    const next = normalizeEntry(entry);
-    setItems((current) => {
-      if (current.some((item) => item.id === next.id)) return current;
-      return [next, ...current];
-    });
-  }, []);
+  const add = useCallback(
+    (entry?: Partial<BilvaWishlistEntry> & { id?: string }) => {
+      const next = normalizeEntry(entry);
+      setItems((current) => {
+        if (current.some((item) => item.id === next.id)) return current;
+        return [next, ...current];
+      });
+    },
+    [setItems],
+  );
 
-  const remove = useCallback((id: string) => {
-    setItems((current) => current.filter((item) => item.id !== id));
-  }, []);
+  const remove = useCallback(
+    (id: string) => {
+      setItems((current) => current.filter((item) => item.id !== id));
+    },
+    [setItems],
+  );
 
-  const toggle = useCallback((entry?: Partial<BilvaWishlistEntry> & { id?: string }) => {
-    const next = normalizeEntry(entry);
-    let added = false;
-    setItems((current) => {
-      const exists = current.some((item) => item.id === next.id);
-      if (exists) {
-        added = false;
-        return current.filter((item) => item.id !== next.id);
-      }
-      added = true;
-      return [next, ...current];
-    });
-    return added;
-  }, []);
+  const toggle = useCallback(
+    (entry?: Partial<BilvaWishlistEntry> & { id?: string }) => {
+      const next = normalizeEntry(entry);
+      let added = false;
+      setItems((current) => {
+        const exists = current.some((item) => item.id === next.id);
+        if (exists) {
+          added = false;
+          return current.filter((item) => item.id !== next.id);
+        }
+        added = true;
+        return [next, ...current];
+      });
+      return added;
+    },
+    [setItems],
+  );
 
   const value = useMemo(
     () => ({ items, ready, has, add, remove, toggle }),

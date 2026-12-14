@@ -1,4 +1,5 @@
 "use client";
+import { downloadEnquiry } from "@/lib/crm-api";
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -72,7 +73,24 @@ export function EnquiriesPage() {
               <TableRow key={e.id}>
                 <TableCell>{e.companyName}</TableCell>
                 <TableCell>{e.contactName}</TableCell>
-                <TableCell>{e.email}</TableCell>
+                <TableCell>
+                  {e.email}
+                  <p>{e.phone}</p>
+                  <p className="max-w-sm whitespace-pre-wrap">{e.message}</p>
+                  <small>{e.id}</small>
+                  {e.attachmentName && (
+                    <button
+                      className="block underline"
+                      onClick={() =>
+                        void downloadEnquiry(e.id, e.attachmentName!).catch(() =>
+                          toast.error("Download failed"),
+                        )
+                      }
+                    >
+                      Download {e.attachmentName}
+                    </button>
+                  )}
+                </TableCell>
                 <TableCell>{e.status}</TableCell>
                 <TableCell>{e.createdAt || "—"}</TableCell>
                 <TableCell>

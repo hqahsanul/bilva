@@ -2,15 +2,7 @@ import { Schema, model, type InferSchemaType, type Types } from "mongoose";
 import { pubIdField } from "../db/schema.js";
 import { BILVA_METALS } from "./bilva-metal-rate.model.js";
 
-export const BILVA_PRODUCT_THUMBS = [
-  "gcoin",
-  "scoin",
-  "sbar",
-  "gbar",
-  "rud",
-  "gem",
-  "gift",
-] as const;
+export const BILVA_PRODUCT_THUMBS = ["gcoin", "scoin", "sbar", "gbar", "rud", "gem", "gift"] as const;
 
 export const BILVA_PRICE_TYPES = ["Live-rate", "Fixed"] as const;
 export const BILVA_DOCUMENTATION = ["Ready", "Needs certificate"] as const;
@@ -45,8 +37,10 @@ const ProductDocumentSchema = new Schema(
 const BilvaProductSchema = new Schema(
   {
     pub_id: pubIdField("prd"),
-    sku: { type: String, required: true, unique: true, trim: true, index: true },
+    sku: { type: String, required: true, unique: true, trim: true, maxlength: 40, index: true },
     name: { type: String, required: true, trim: true },
+    categoryId: String,
+    pendingRevision: Schema.Types.Mixed,
     category: { type: String, required: true, trim: true, index: true },
     detailLine: { type: String, required: true, trim: true, default: "" },
     metalLine: { type: String, required: true, trim: true, default: "" },

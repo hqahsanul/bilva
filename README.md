@@ -1,5 +1,7 @@
 # Bilva
 
+See [Commerce setup and verification](COMMERCE.md) for local sign-in codes, simulated payments, manual delivery and the MongoDB replica set.
+
 Full stack for Sri Bilva Jewels: marketing site, CRM, and API — plus MongoDB, Redis, RabbitMQ, and Kafka.
 
 | App | Default URL |
@@ -248,7 +250,7 @@ Set `NEXT_PUBLIC_API_URL=http://localhost:8410/api/v1` for the app.
 | What | URL / path |
 |------|------------|
 | API health / docs | http://localhost:8400/api/docs |
-| Auth login | `POST /api/v1/auth/login` |
+| Staff sign-in | `POST /api/v1/auth/admin/start`, then verify OTP and MFA |
 | Public catalog filters | `GET /api/v1/catalog/filters?surface=gifting` |
 | CRM filters admin | http://localhost:8001/filters |
 | Seed catalog filters (auth) | `POST /api/v1/crm/catalog-filters/seed` |
