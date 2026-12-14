@@ -303,6 +303,6 @@ Brand photography for the landing site lives under
 
 ### Demo storefront catalog
 
-Start the local MongoDB service, then run `bilva seed catalog` from the repository root. This development-only command uses `bilva-backend/.env.development` and inserts missing categories and products (six categories and thirteen SKUs on an empty database). Repeating it preserves product edits and stock. It links legacy products by category name, fills missing visibility flags and populates empty Best Sellers and Signature shelves. The CRM demo seed also includes this catalog. Application startup and CMS seeding leave the product catalog alone.
+Run `bilva seed catalog` to insert missing demo categories and products (six categories and seventeen SKUs on an empty database). The command uses the running backend container's database when available. Otherwise it builds the local backend and loads `bilva-backend/.env.development`. Repeating it preserves product edits and stock. It links legacy products by category name, fills missing visibility flags and populates empty Best Sellers and Signature shelves.
 
 Open `/search` for all searchable products or `/search?category=coins` for a category and its subcategories. Publish products with a positive price and available stock in an enabled category. Choose home shelf SKUs in Landing content.

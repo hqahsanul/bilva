@@ -1,7 +1,11 @@
-export type SmallDenomWeight = "0.5 g" | "1 g" | "2 g" | "5 g";
+export type SmallDenomWeight = "0.5 g" | "1 g" | "2 g" | "5 g" | "10 g" | "50 g" | "100 g";
 export type SmallDenomMetal = "gold" | "silver";
 
-export const SMALL_DENOM_WEIGHTS: readonly SmallDenomWeight[] = ["0.5 g", "1 g", "2 g", "5 g"];
+// Left to right, matching the engraved weights in each photograph.
+export const SMALL_DENOM_WEIGHTS: Record<SmallDenomMetal, readonly SmallDenomWeight[]> = {
+  gold: ["0.5 g", "1 g", "2 g", "5 g"],
+  silver: ["5 g", "10 g", "50 g", "100 g"],
+};
 export const SMALL_DENOM_METALS: readonly SmallDenomMetal[] = ["gold", "silver"];
 
 export const SMALL_DENOM_DEFAULTS = {

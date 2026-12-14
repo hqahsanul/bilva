@@ -223,9 +223,9 @@ switch ($Action) {
     { $_ -in @("seed", "unseed") } {
         $what = if ($Targets.Count -gt 0) { $Targets[0].ToLowerInvariant() } else { "admin" }
         if ($Action -eq "seed" -and $what -eq "catalog") {
-            $running = (& docker inspect -f "{{.State.Running}}" bilva-backend 2>$null) -eq "true"
+            $running = (Get-Command docker -ErrorAction SilentlyContinue) -and ((& docker inspect -f "{{.State.Running}}" bilva-backend 2>$null) -eq "true")
             if ($running) {
-                & docker exec bilva-backend node dist/scripts/seed-catalog.js
+                & docker exec bilva-backend node dist/seed-catalog.js
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 break
             }

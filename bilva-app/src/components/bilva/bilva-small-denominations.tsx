@@ -7,9 +7,14 @@ import { ArrowRight } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { cn } from "@/lib/utils";
 import type { BilvaLandingPageProps } from "@/lib/bilva-landing-page-props";
-import {useCatalogSuggestions} from "@/lib/bilva-nav-context";
-type WeightOption = string;
-type MetalOption = "gold" | "silver";
+import { useCatalogSuggestions } from "@/lib/bilva-nav-context";
+import {
+  SMALL_DENOM_METALS,
+  SMALL_DENOM_WEIGHTS,
+  type SmallDenomWeight as WeightOption,
+  type SmallDenomMetal as MetalOption,
+} from "@/data/bilva/small-denominations";
+import { GOLD_COINS_AND_BARS_PATH, SILVER_COINS_AND_BARS_PATH } from "@/lib/bilva-collection-routes";
 
 /** Pixel boxes on the original photos. Corners are top-left, top-right, bottom-right, bottom-left. */
 type Corners = [number, number, number, number];
@@ -150,17 +155,13 @@ export function BilvaSmallDenominations({
   data?: BilvaLandingPageProps["smallDenominations"];
 } = {}) {
   const products = useCatalogSuggestions();
-  const weightsFor = (metal: MetalOption) => [...new Set(products.filter(p => p.metal?.toLowerCase() === metal && p.weightG)
-    .map(p => p.weightG!))].sort((a,b) => a-b).slice(0,4).map(g => g + " g");
-  const metals = (["gold","silver"] as const).filter(metal => weightsFor(metal).length);
-  const [metalChoice, setSelectedMetal] = useState<MetalOption>("gold");
-  const [weight, setSelectedWeight] = useState<string | null>(null);
-  if (!metals.length) return null;
-  const selectedMetal = metals.includes(metalChoice) ? metalChoice : metals[0];
-  const weightChoices = weightsFor(selectedMetal);
-  const selectedWeight = weight && weightChoices.includes(weight) ? weight : weightChoices[0];
-  const piece = products.find(p => p.metal?.toLowerCase() === selectedMetal && p.weightG + " g" === selectedWeight);
-  if (!piece) return null;
+  const [selectedMetal, setSelectedMetal] = useState<MetalOption>("gold");
+  const [selectedIndex, setSelectedIndex] = useState(1);
+  const weightChoices = SMALL_DENOM_WEIGHTS[selectedMetal];
+  const selectedWeight = weightChoices[selectedIndex];
+  const piece = products.find(
+    (p) => p.metal?.toLowerCase() === selectedMetal && p.weightG + " g" === selectedWeight,
+  );
 
   const eyebrow = data?.eyebrow?.trim() || "PRECIOUS STARTS HERE";
   const cmsTitle = data?.title?.trim();
@@ -188,15 +189,14 @@ export function BilvaSmallDenominations({
       ? "Bilva silver bars on green velvet steps"
       : "Bilva gold bars on travertine steps with emerald silk drapery";
 
-  const ctaHref = piece.href;
-  const ctaLabel = (data?.ctaLabel?.trim() || "Explore small coins").replace(/\s*→\s*$/, "");
-  const piecesHref = piece.href;
-  const purityText = piece.purity || piece.subtitle;
-  const coinName = piece.title;
-
-  const chooseWeight = (weight: WeightOption) => {
-    setSelectedWeight((current) => (current === weight ? null : weight));
-  };
+  const metalName = selectedMetal === "gold" ? "Gold" : "Silver";
+  const collection = selectedMetal === "gold" ? GOLD_COINS_AND_BARS_PATH : SILVER_COINS_AND_BARS_PATH;
+  const piecesHref = piece?.href ?? collection;
+  const ctaLabel = piece
+    ? (data?.ctaLabel?.trim() || "Explore small coins").replace(/\s*→\s*$/, "")
+    : "Explore other " + selectedMetal + " pieces";
+  const purityText = piece ? [selectedWeight, piece.purity].filter(Boolean).join(" · ") : "Currently unavailable";
+  const coinName = piece?.title ?? selectedWeight + " " + metalName;
 
   return (
     <section
@@ -292,13 +292,13 @@ export function BilvaSmallDenominations({
                 </h3>
 
                 <div className="mb-2.5 grid grid-cols-4 gap-2">
-                  {weightChoices.map((weight) => {
+                  {weightChoices.map((weight, index) => {
                     const isActive = selectedWeight === weight;
                     return (
                       <button
                         key={weight}
                         type="button"
-                        onClick={() => chooseWeight(weight)}
+                        onClick={() => setSelectedIndex(index)}
                         aria-pressed={isActive}
                         className={cn(
                           "cursor-pointer rounded-[6px] px-1 py-2 text-center font-sans text-[13px] font-medium transition-all duration-200",
@@ -314,19 +314,13 @@ export function BilvaSmallDenominations({
                 </div>
 
                 <div className="mb-3 grid grid-cols-2 gap-2.5">
-                  {metals.map((metal) => {
+                  {SMALL_DENOM_METALS.map((metal) => {
                     const isActive = selectedMetal === metal;
                     return (
                       <button
                         key={metal}
                         type="button"
-                        onClick={() => {
-                          if (metal === selectedMetal) return;
-                          const currentIndex = weightChoices.indexOf(selectedWeight ?? weightChoices[1]);
-                          const nextWeights = weightsFor(metal);
-                          setSelectedMetal(metal);
-                          setSelectedWeight(nextWeights[currentIndex] ?? nextWeights[0]);
-                        }}
+                        onClick={() => setSelectedMetal(metal)}
                         aria-pressed={isActive}
                         className={cn(
                           "flex cursor-pointer items-center justify-center gap-2 rounded-[6px] px-4 py-2 font-sans text-[13px] font-medium transition-all duration-200",
@@ -343,7 +337,7 @@ export function BilvaSmallDenominations({
                 </div>
 
                 <Link
-                  href={ctaHref}
+                  href={piecesHref}
                   className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-[#064E3B] px-4 py-3 font-sans text-[14px] font-medium tracking-[0.02em] text-white shadow-xs transition-all hover:bg-[#033629] active:scale-[0.99]"
                 >
                   <span>{ctaLabel}</span>

@@ -3,6 +3,39 @@
  * Image paths are local until importLandingMedia rewrites them to MinIO.
  */
 export const LANDING_STOREFRONT_PRODUCTS = [
+  ...([1, 5, 50, 100] as const).map((grams) => {
+    const gold = grams === 1;
+    const metal = gold ? "Gold" : "Silver";
+    const purity = gold ? "24K (999)" : "999";
+    const name = `Bilva ${metal} Bar`;
+    return {
+      sku: `BLW-SMALL-${gold ? "GB" : "SB"}-${grams}`,
+      name: `${name} ${grams}g`,
+      category: "Bars",
+      detailLine: `${metal} · ${purity}`,
+      metalLine: `Metal wt: ${grams}g`,
+      thumb: gold ? "gbar" as const : "sbar" as const,
+      stock: 12,
+      price: grams * (gold ? 12450 : 165),
+      priceType: "Live-rate" as const,
+      packWeight: grams + 40,
+      box: "12 × 10 × 3 cm",
+      hsn: gold ? "7108" : "7106",
+      documentation: "Ready" as const,
+      status: "Published" as const,
+      purity,
+      metalWeightG: grams,
+      metal: gold ? "Gold" as const : "Silver" as const,
+      productType: `${metal} bar`,
+      collectionName: "Small denominations",
+      photos: [{
+        url: gold ? "/images/bilva/bestseller-gold-bar-master.webp" : "/images/bilva/lakshmi-silver/related-bar.png",
+        caption: name,
+        isCover: true,
+        sortOrder: 0,
+      }],
+    };
+  }),
   {
     sku: "BLW-HOME-GC",
     name: "Heritage Gold Coin",
