@@ -9,7 +9,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { LAKSHMI_GOLD_COIN_PATH } from "@/lib/bilva-collection-routes";
 import { fetchAccountBag, isAccountSku, saveAccountBag } from "@/lib/bilva-account-commerce";
 import { useAccountItems } from "./use-account-items";
 
@@ -25,18 +24,6 @@ export type BilvaBagEntry = {
   quantity: number;
 };
 
-/** Fallback static piece used when Add to bag is triggered with minimal data. */
-export const STATIC_BAG_PRODUCT: Omit<BilvaBagEntry, "quantity"> = {
-  id: "static-heritage-gold-coin",
-  title: "Heritage Gold Coin",
-  subtitle: "24K (999) · 5 g",
-  href: LAKSHMI_GOLD_COIN_PATH,
-  image: "/images/bilva/bestseller-gold-coin-master.webp",
-  alt: "Heritage Gold Coin 24K 5 g",
-  price: "₹62,250",
-  unitPrice: 62250,
-};
-
 type BagContextValue = {
   items: BilvaBagEntry[];
   ready: boolean;
@@ -50,39 +37,16 @@ type BagContextValue = {
 
 const BagContext = createContext<BagContextValue | null>(null);
 
-function parsePrice(value?: string): number {
-  if (!value) return STATIC_BAG_PRODUCT.unitPrice;
-  const digits = value.replace(/[^\d.]/g, "");
-  const n = Number(digits);
-  return Number.isFinite(n) && n > 0 ? n : STATIC_BAG_PRODUCT.unitPrice;
-}
-
-function normalizeEntry(
-  entry?: Partial<BilvaBagEntry> & { id?: string },
-): Omit<BilvaBagEntry, "quantity"> {
-  if (!entry?.id && !entry?.title) {
-    return { ...STATIC_BAG_PRODUCT };
-  }
-  const price = entry.price ?? STATIC_BAG_PRODUCT.price;
-  return {
-    id: entry.id ?? STATIC_BAG_PRODUCT.id,
-    title: entry.title ?? STATIC_BAG_PRODUCT.title,
-    subtitle: entry.subtitle ?? STATIC_BAG_PRODUCT.subtitle,
-    href: entry.href ?? STATIC_BAG_PRODUCT.href,
-    image: entry.image ?? STATIC_BAG_PRODUCT.image,
-    alt: entry.alt ?? entry.title ?? STATIC_BAG_PRODUCT.alt,
-    price,
-    unitPrice: entry.unitPrice ?? parsePrice(price),
-  };
-}
-
 export function BilvaBagProvider({ children }: { children: ReactNode }) {
   const { items, setItems, ready } = useAccountItems("bag", fetchAccountBag, saveAccountBag);
   const has = useCallback((id: string) => items.some((item) => item.id === id), [items]);
 
   const add = useCallback(
     (entry?: Partial<BilvaBagEntry> & { id?: string }) => {
-      const next = normalizeEntry(entry);
+      if (!entry?.id || !isAccountSku(entry.id) || !entry.title || !entry.href || !entry.image) return;
+      const unitPrice = entry.unitPrice ?? Number(entry.price?.replace(/[^\d.]/g, ""));
+      if (!Number.isFinite(unitPrice) || unitPrice <= 0) return;
+      const next = { id:entry.id, title:entry.title, subtitle:entry.subtitle ?? "", href:entry.href, image:entry.image, alt:entry.alt ?? entry.title, price:entry.price, unitPrice };
       const qty = Math.min(20, Math.max(1, entry?.quantity ?? 1));
       setItems((current) => {
         const existing = current.find((item) => item.id === next.id);

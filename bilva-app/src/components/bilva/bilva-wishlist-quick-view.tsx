@@ -5,8 +5,6 @@ import Link from "next/link";
 import { Info, X } from "lucide-react";
 import {
   GOLD_COINS_AND_BARS_PATH,
-  LAKSHMI_GOLD_COIN_PATH,
-  LAKSHMI_SILVER_COIN_PATH,
   WISHLIST_PATH,
 } from "@/lib/bilva-collection-routes";
 
@@ -23,25 +21,6 @@ export type WishlistItem = {
   image: string;
   alt: string;
 };
-
-export const MOCK_WISHLIST_ITEMS: WishlistItem[] = [
-  {
-    id: "gold-coin-1g",
-    title: "Gold Coin · 1 g",
-    subtitle: "Illustrative item",
-    href: LAKSHMI_GOLD_COIN_PATH,
-    image: "/images/bilva/bestseller-gold-coin-clean.webp",
-    alt: "Gold coin 1 g",
-  },
-  {
-    id: "silver-coin-1g",
-    title: "Silver Coin · 1 g",
-    subtitle: "Illustrative item",
-    href: LAKSHMI_SILVER_COIN_PATH,
-    image: "/images/bilva/bestseller-silver-coin-clean.webp",
-    alt: "Silver coin 1 g",
-  },
-];
 
 type BilvaWishlistQuickViewProps = {
   items: WishlistItem[];

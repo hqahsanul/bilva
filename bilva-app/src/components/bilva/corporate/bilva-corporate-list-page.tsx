@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import {useBilvaBag} from "@/lib/bilva-bag-store";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronUp, Heart, Star, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronUp, Heart, X } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { useBilvaWishlist } from "@/lib/bilva-wishlist-store";
 import {
@@ -79,24 +80,6 @@ function FeatureIcon({ name }: { name: "award" | "gift" | "headset" }) {
   );
 }
 
-function LaurelMark() {
-  return (
-    <svg width="40" height="60" viewBox="0 0 44 76" fill="currentColor" aria-hidden>
-      <path d="M24 74C16 56 14 34 24 4" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      {[0, 1, 2, 3, 4, 5, 6].map((i) => {
-        const y = 8 + i * 10;
-        const x = 22 + Math.sin((i / 6) * 1.4) * -8;
-        return (
-          <g key={i}>
-            <ellipse cx={x - 6} cy={y} rx="5" ry="2.6" transform={`rotate(-35 ${x - 6} ${y})`} />
-            <ellipse cx={x + 6} cy={y - 4} rx="5" ry="2.6" transform={`rotate(35 ${x + 6} ${y - 4})`} />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 export function BilvaCorporateListPage({
   chrome,
   shelf,
@@ -111,10 +94,7 @@ export function BilvaCorporateListPage({
     strip: staticStrip,
     milestone,
     discover,
-    products: staticProducts,
-    scrollCue,
     features,
-    reviews,
     cta,
     actions,
   } = CORPORATE_LIST_DATA;
@@ -139,7 +119,7 @@ export function BilvaCorporateListPage({
           availability: [],
         },
       }))
-    : staticProducts;
+    : [];
 
   const hero = mergeHeroChrome(staticHero, chrome);
   const strip =
@@ -147,6 +127,7 @@ export function BilvaCorporateListPage({
       ? { ...staticStrip, title: shelf.title }
       : staticStrip;
 
+  const bag = useBilvaBag();
   const { has: isWishlisted, toggle: toggleWishlistItem } = useBilvaWishlist();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [selectedFilters, setSelectedFilters] = useState<SelectedFilters>({});
@@ -567,9 +548,10 @@ export function BilvaCorporateListPage({
                     <p className={styles["cardSub"]}>{product.subtitle}</p>
                     <p className={styles["cardPrice"]}>{product.price}</p>
                     <div className={styles["cardActions"]}>
-                      <Link href={actions.addToBagHref} className={styles["addBtn"]}>
-                        {actions.addToBagLabel}
-                      </Link>
+                      <button type="button" className={styles["addBtn"]} disabled={bag.has(product.id)}
+                        onClick={() => bag.add({id:product.id, title:product.title, subtitle:product.subtitle, href:product.href, image:product.imageSrc, alt:product.imageAlt, price:product.price, unitPrice:product.priceValue})}>
+                        {bag.has(product.id) ? "In bag" : actions.addToBagLabel}
+                      </button>
                       <Link href={product.href} className={styles["detailsLink"]}>
                         {actions.viewDetailsLabel}
                         <ArrowRight size={15} strokeWidth={1.8} aria-hidden />
@@ -581,18 +563,8 @@ export function BilvaCorporateListPage({
             })}
           </div>
 
-          <p className={styles["caption"]}>{discover.productsCaption}</p>
         </section>
       </div>
-
-      <section className={styles["scrollCue"]} aria-label={scrollCue.title}>
-        <h3 className={styles["scrollTitle"]}>{scrollCue.title}</h3>
-        <div className={styles["progress"]} aria-hidden>
-          <span className={styles["progressFill"]} />
-        </div>
-        <p className={styles["scrollMeta"]}>{scrollCue.progressLabel}</p>
-        <div className={styles["spinner"]} aria-hidden />
-      </section>
 
       <div className={`${BILVA_SITE_SHELL_CLASS} ${styles["lowerWrap"]}`}>
         <div className={styles["features"]}>
@@ -609,27 +581,6 @@ export function BilvaCorporateListPage({
           ))}
         </div>
 
-        <h3 className={styles["reviewsHead"]}>{reviews.title}</h3>
-        <div className={styles["reviews"]}>
-          {reviews.cards.map((card) => (
-            <blockquote key={card.id} className={styles["review"]}>
-              <span className={`${styles["laurel"]} ${styles["laurelLeft"]}`}>
-                <LaurelMark />
-              </span>
-              <span className={`${styles["laurel"]} ${styles["laurelRight"]}`}>
-                <LaurelMark />
-              </span>
-              <div className={styles["stars"]} aria-label="5 stars">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Star key={i} size={28} className="fill-current" strokeWidth={0} />
-                ))}
-              </div>
-              <q className={styles["quote"]}>{card.quote}</q>
-              <small className={styles["reviewMeta"]}>{card.meta}</small>
-            </blockquote>
-          ))}
-        </div>
-        <p className={styles["sampleNote"]}>{reviews.sampleNote}</p>
       </div>
 
       <section className={styles["cta"]} aria-labelledby="corporate-cta-heading">

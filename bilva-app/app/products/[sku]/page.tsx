@@ -6,10 +6,10 @@ import { ProductPurchase } from "@/components/bilva/product-purchase";
 
 export default async function Product({ params }: { params: Promise<{ sku: string }> }) {
   const { sku } = await params;
-  const rows = await fetchCatalogProducts([decodeURIComponent(sku)]);
+  const rows = await fetchCatalogProducts([sku]);
   if (!rows) throw Error("Catalog temporarily unavailable");
   const product = rows[0];
-  if (!product) notFound();
+  if (!product || product.sku !== sku) notFound();
   return (
     <main className="bilva-page">
       <BilvaNavbar />

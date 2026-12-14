@@ -9,7 +9,6 @@ import {
 import { buildApp } from "./app.js";
 import {
   ensureContentDefaults,
-  ensureLandingStorefrontProducts,
   importLandingMedia,
   syncPublicMediaUrls,
 } from "./lib/crm/content-bootstrap.js";
@@ -39,9 +38,6 @@ const start = async () => {
   await ensureBucket().catch(() => undefined);
   await ensureContentDefaults().catch((err) =>
     logger.warn("content bootstrap failed", { err: (err as Error).message }),
-  );
-  await ensureLandingStorefrontProducts().catch((err) =>
-    logger.warn("storefront product seed failed", { err: (err as Error).message }),
   );
   await importLandingMedia().catch((err) =>
     logger.warn("landing media import failed", { err: (err as Error).message }),

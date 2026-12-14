@@ -81,7 +81,6 @@ export function BilvaSearchDiscoverPage({
     suggestions,
     filters: staticFilters,
     sortOptions,
-    products: staticProducts,
     scrollLabel,
     noMatchPrompt,
     clearFiltersLabel,
@@ -113,7 +112,7 @@ export function BilvaSearchDiscoverPage({
           purity: card.purity,
         };
       })
-    : staticProducts;
+    : [];
 
   const headingId = useId();
   const fbarRef = useRef<HTMLDivElement>(null);

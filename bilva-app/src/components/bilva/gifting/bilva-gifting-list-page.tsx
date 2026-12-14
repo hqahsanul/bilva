@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronUp, Heart, Star, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronUp, Heart, X } from "lucide-react";
 import { BILVA_SITE_FRAME_CLASS, BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { useBilvaWishlist } from "@/lib/bilva-wishlist-store";
 import {
@@ -52,38 +52,6 @@ function occasionLabelFromParam(raw: string | null): string | null {
   return (
     occasionOptions.find((option) => option.id === value || option.label.toLowerCase() === value)?.label ??
     null
-  );
-}
-
-function SegmentSpinner({ size = 56 }: { size?: number }) {
-  const cx = 28;
-  const cy = 28;
-  return (
-    <svg
-      className={styles["segmentSpinner"]}
-      width={size}
-      height={size}
-      viewBox="0 0 56 56"
-      aria-hidden
-    >
-      {Array.from({ length: 12 }).map((_, i) => {
-        const angle = (i * 30 * Math.PI) / 180;
-        const opacity = 0.15 + (0.85 * i) / 11;
-        return (
-          <line
-            key={i}
-            x1={cx + Math.sin(angle) * 15}
-            y1={cy - Math.cos(angle) * 15}
-            x2={cx + Math.sin(angle) * 24}
-            y2={cy - Math.cos(angle) * 24}
-            stroke="#0a7a70"
-            strokeWidth="3"
-            strokeLinecap="round"
-            opacity={opacity}
-          />
-        );
-      })}
-    </svg>
   );
 }
 
@@ -208,10 +176,7 @@ export function BilvaGiftingListPage({
     strip: staticStrip,
     milestone,
     discover,
-    products: staticProducts,
-    scrollCue,
     features,
-    reviews,
     cta,
     actions,
   } = GIFTING_LIST_DATA;
@@ -236,7 +201,7 @@ export function BilvaGiftingListPage({
           availability: [],
         },
       }))
-    : staticProducts;
+    : [];
 
   const hero = mergeHeroChrome(staticHero, chrome);
   const strip =
@@ -706,24 +671,8 @@ export function BilvaGiftingListPage({
             <span>{discover.bulkNote}</span>
           </p>
 
-          <p className={styles["caption"]}>{discover.productsCaption}</p>
         </section>
       </div>
-
-      <section className={styles["scrollCue"]} aria-label={scrollCue.title}>
-        <div className={styles["scrollMark"]}>
-          <span className={styles["scrollMarkLabel"]}>
-            <BilvaLogoMark size={34} />
-            BILVA
-          </span>
-        </div>
-        <h3 className={styles["scrollTitle"]}>{scrollCue.title}</h3>
-        <div className={styles["progress"]} aria-hidden>
-          <span className={styles["progressFill"]} />
-        </div>
-        <p className={styles["scrollMeta"]}>{scrollCue.progressLabel}</p>
-        <SegmentSpinner />
-      </section>
 
       <section className={styles["trustBand"]} aria-label="Why choose Bilva gifting">
         <div className={`${BILVA_SITE_SHELL_CLASS} ${styles["trustBandPanel"]}`}>
@@ -744,39 +693,6 @@ export function BilvaGiftingListPage({
               </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      <section className={styles["reviewsBand"]} aria-labelledby="gifting-reviews-heading">
-        <div className={`${BILVA_SITE_SHELL_CLASS} ${styles["reviewsPanel"]}`}>
-          <div className={styles["reviewsLogoDivider"]}>
-            <BilvaLogoMark size={30} />
-          </div>
-          <h3 id="gifting-reviews-heading" className={styles["reviewsHead"]}>
-            {reviews.title}
-          </h3>
-          <div className={styles["reviews"]}>
-            {reviews.cards.map((card) => (
-              <blockquote key={card.id} className={styles["review"]}>
-                <span className={`${styles["quoteMark"]} ${styles["quoteMarkOpen"]}`} aria-hidden>
-                  “
-                </span>
-                <span className={`${styles["quoteMark"]} ${styles["quoteMarkClose"]}`} aria-hidden>
-                  ”
-                </span>
-                <div className={styles["stars"]} aria-label="5 stars">
-                  <span className={styles["starsInner"]}>
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star key={i} size={28} className="fill-current" strokeWidth={0} />
-                    ))}
-                  </span>
-                </div>
-                <q className={styles["quote"]}>{card.quote}</q>
-                <small className={styles["reviewMeta"]}>{card.meta}</small>
-              </blockquote>
-            ))}
-          </div>
-          <p className={styles["sampleNote"]}>{reviews.sampleNote}</p>
         </div>
       </section>
 

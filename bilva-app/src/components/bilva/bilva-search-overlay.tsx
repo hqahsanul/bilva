@@ -1,16 +1,12 @@
 "use client";
 
+import {useBilvaGlobalCms} from "@/lib/bilva-nav-context";
 import Image from "next/image";
 import Link from "next/link";
 import { Search, X } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 import { SEARCH_PATH } from "@/lib/bilva-collection-routes";
-import {
-  SEARCH_CATEGORIES,
-  SEARCH_PREVIEW_PRODUCTS,
-  SEARCH_SUGGESTIONS,
-} from "@/data/bilva/search";
 import type { BilvaSearchOverlayCms } from "@/lib/bilva-search-overlay-types";
 
 const TEAL = "#387C71";
@@ -39,31 +35,11 @@ export function BilvaSearchOverlay({
   const trimmed = query.trim();
   const displayQuery = trimmed;
 
-  const suggestionsBase = useMemo(
-    () =>
-      data?.suggestions?.length ? data.suggestions.map(String) : [...SEARCH_SUGGESTIONS],
-    [data?.suggestions],
-  );
-  const categoriesBase = useMemo(
-    () =>
-      data?.categories?.length
-        ? data.categories.map((c) => ({ label: String(c.label), href: String(c.href) }))
-        : [...SEARCH_CATEGORIES],
-    [data?.categories],
-  );
-  const previewProducts = useMemo(
-    () =>
-      data?.previewProducts?.length
-        ? data.previewProducts.map((p) => ({
-            id: String(p.id),
-            label: String(p.label),
-            href: String(p.href),
-            image: String(p.image),
-            alt: String(p.alt),
-          }))
-        : [...SEARCH_PREVIEW_PRODUCTS],
-    [data?.previewProducts],
-  );
+  const {products, categories} = useBilvaGlobalCms();
+  const previewProducts = products.filter(p => matchQuery(query, [p.title,p.sku,p.category,p.metal,p.subtitle,...(p.tags ?? [])].join(" "))).slice(0,4)
+    .map(p => ({ id:p.sku,label:p.title,href:p.href,image:p.imageSrc,alt:p.imageAlt }));
+  const suggestionList = [...new Set(previewProducts.map(p => p.label))];
+  const categoryList = categories.filter(c => matchQuery(query, c.label));
 
   const placeholder =
     data?.placeholder ?? "Search gold coins, silver bars, rudraksh…";
@@ -72,22 +48,6 @@ export function BilvaSearchOverlay({
   const previewTitle = data?.previewTitle ?? "Product preview";
   const viewProductLabel = data?.viewProductLabel ?? "View product details";
   const viewAllLabel = data?.viewAllLabel ?? "View all results";
-
-  const suggestions = useMemo(
-    () => suggestionsBase.filter((item) => matchQuery(query, item)),
-    [query, suggestionsBase],
-  );
-
-  const categories = useMemo(
-    () => categoriesBase.filter((item) => matchQuery(query, item.label)),
-    [query, categoriesBase],
-  );
-
-  const showEmptyHints = trimmed.length === 0;
-  const suggestionList =
-    showEmptyHints ? suggestionsBase : suggestions.length ? suggestions : suggestionsBase;
-  const categoryList =
-    showEmptyHints ? categoriesBase : categories.length ? categories : categoriesBase;
 
   return (
     <div

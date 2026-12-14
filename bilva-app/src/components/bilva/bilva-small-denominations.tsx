@@ -7,22 +7,9 @@ import { ArrowRight } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { cn } from "@/lib/utils";
 import type { BilvaLandingPageProps } from "@/lib/bilva-landing-page-props";
-import {
-  GOLD_COINS_AND_BARS_PATH,
-  SILVER_COINS_AND_BARS_PATH,
-} from "@/lib/bilva-collection-routes";
-
-type GoldWeight = "0.5 g" | "1 g" | "2 g" | "5 g";
-type SilverWeight = "5 g" | "10 g" | "50 g" | "100 g";
-type WeightOption = GoldWeight | SilverWeight;
+import {useCatalogSuggestions} from "@/lib/bilva-nav-context";
+type WeightOption = string;
 type MetalOption = "gold" | "silver";
-
-const GOLD_WEIGHTS: readonly GoldWeight[] = ["0.5 g", "1 g", "2 g", "5 g"];
-const SILVER_WEIGHTS: readonly SilverWeight[] = ["5 g", "10 g", "50 g", "100 g"];
-
-function weightsFor(metal: MetalOption): readonly WeightOption[] {
-  return metal === "gold" ? GOLD_WEIGHTS : SILVER_WEIGHTS;
-}
 
 /** Pixel boxes on the original photos. Corners are top-left, top-right, bottom-right, bottom-left. */
 type Corners = [number, number, number, number];
@@ -162,8 +149,18 @@ export function BilvaSmallDenominations({
 }: {
   data?: BilvaLandingPageProps["smallDenominations"];
 } = {}) {
-  const [selectedWeight, setSelectedWeight] = useState<WeightOption | null>("1 g");
-  const [selectedMetal, setSelectedMetal] = useState<MetalOption>("gold");
+  const products = useCatalogSuggestions();
+  const weightsFor = (metal: MetalOption) => [...new Set(products.filter(p => p.metal?.toLowerCase() === metal && p.weightG)
+    .map(p => p.weightG!))].sort((a,b) => a-b).slice(0,4).map(g => g + " g");
+  const metals = (["gold","silver"] as const).filter(metal => weightsFor(metal).length);
+  const [metalChoice, setSelectedMetal] = useState<MetalOption>("gold");
+  const [weight, setSelectedWeight] = useState<string | null>(null);
+  if (!metals.length) return null;
+  const selectedMetal = metals.includes(metalChoice) ? metalChoice : metals[0];
+  const weightChoices = weightsFor(selectedMetal);
+  const selectedWeight = weight && weightChoices.includes(weight) ? weight : weightChoices[0];
+  const piece = products.find(p => p.metal?.toLowerCase() === selectedMetal && p.weightG + " g" === selectedWeight);
+  if (!piece) return null;
 
   const eyebrow = data?.eyebrow?.trim() || "PRECIOUS STARTS HERE";
   const cmsTitle = data?.title?.trim();
@@ -191,21 +188,11 @@ export function BilvaSmallDenominations({
       ? "Bilva silver bars on green velvet steps"
       : "Bilva gold bars on travertine steps with emerald silk drapery";
 
-  const collectionPath =
-    selectedMetal === "silver" ? SILVER_COINS_AND_BARS_PATH : GOLD_COINS_AND_BARS_PATH;
-  const ctaHref = data?.ctaHref?.trim() || `${collectionPath}?weight=1–10 g`;
+  const ctaHref = piece.href;
   const ctaLabel = (data?.ctaLabel?.trim() || "Explore small coins").replace(/\s*→\s*$/, "");
-  const weightChoices = weightsFor(selectedMetal);
-  const piecesHref = `${collectionPath}?weight=${encodeURIComponent(selectedWeight ?? weightChoices[1])}`;
-
-  const purityText = selectedWeight
-    ? selectedMetal === "gold"
-      ? "24K (999)"
-      : "Silver 999"
-    : "Choose a weight";
-  const coinName = selectedWeight
-    ? `${selectedWeight} ${selectedMetal === "gold" ? "Gold coin" : "Silver bar"}`
-    : "Select a size";
+  const piecesHref = piece.href;
+  const purityText = piece.purity || piece.subtitle;
+  const coinName = piece.title;
 
   const chooseWeight = (weight: WeightOption) => {
     setSelectedWeight((current) => (current === weight ? null : weight));
@@ -327,7 +314,7 @@ export function BilvaSmallDenominations({
                 </div>
 
                 <div className="mb-3 grid grid-cols-2 gap-2.5">
-                  {(["gold", "silver"] as MetalOption[]).map((metal) => {
+                  {metals.map((metal) => {
                     const isActive = selectedMetal === metal;
                     return (
                       <button
@@ -338,7 +325,7 @@ export function BilvaSmallDenominations({
                           const currentIndex = weightChoices.indexOf(selectedWeight ?? weightChoices[1]);
                           const nextWeights = weightsFor(metal);
                           setSelectedMetal(metal);
-                          setSelectedWeight(nextWeights[currentIndex] ?? nextWeights[1]);
+                          setSelectedWeight(nextWeights[currentIndex] ?? nextWeights[0]);
                         }}
                         aria-pressed={isActive}
                         className={cn(

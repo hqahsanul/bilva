@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useBilvaBag } from "@/lib/bilva-bag-store";
 import { useBilvaWishlist } from "@/lib/bilva-wishlist-store";
@@ -9,6 +9,12 @@ import { formatInr } from "@/lib/bilva-account-commerce";
 import type { CatalogProductCard } from "@/lib/bilva-landing-content";
 
 export function ProductPurchase({ product: p }: { product: CatalogProductCard }) {
+  useEffect(() => {
+    try {
+      const seen: string[] = JSON.parse(sessionStorage.getItem("bilva:recent") ?? "[]");
+      sessionStorage.setItem("bilva:recent", JSON.stringify([p.sku,...seen.filter(id => id !== p.sku)].slice(0,8)));
+    } catch { /* Browsing works without session storage. */ }
+  }, [p.sku]);
   const [image, setImage] = useState(p.imageSrc);
   const [qty, setQty] = useState(1);
   const bag = useBilvaBag(),

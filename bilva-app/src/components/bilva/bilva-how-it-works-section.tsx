@@ -1,5 +1,6 @@
 "use client";
 
+import {useCatalogSuggestions} from "@/lib/bilva-nav-context";
 import Image from "next/image";
 
 import { HOW_IT_WORKS_STEPS, HOW_IT_WORKS_TRUST_POINTS } from "@/data/bilva/how-it-works";
@@ -118,6 +119,9 @@ function ProductShowcaseCard({
   className?: string;
   layout?: "desktop" | "mobile";
 }) {
+  const products = useCatalogSuggestions();
+  const product = products.find(p => p.purity && p.weightG) ?? products[0];
+  if (!product) return null;
   const isDesktop = layout === "desktop";
 
   return (
@@ -144,8 +148,8 @@ function ProductShowcaseCard({
         }}
       >
         <Image
-          src="/images/bilva/how-it-works-product.png"
-          alt="Bilva Artisan Gold Bar 2 g"
+          src={product.imageSrc}
+          alt={product.imageAlt}
           fill
           className="object-cover object-center"
           sizes={isDesktop ? "335px" : "100vw"}
@@ -188,7 +192,7 @@ function ProductShowcaseCard({
               : { fontSize: "1.45rem", margin: "0.2em 0 0.85em" }
           }
         >
-          Artisan Gold Bar
+          {product.title}
         </h4>
 
         <div
@@ -211,7 +215,7 @@ function ProductShowcaseCard({
                   : { fontSize: "1rem", marginTop: "0.25rem" }
               }
             >
-              24K (999)
+              {product.purity || "—"}
             </b>
           </div>
           <div
@@ -238,7 +242,7 @@ function ProductShowcaseCard({
                   : { fontSize: "1rem", marginTop: "0.25rem" }
               }
             >
-              2g
+              {product.weightG ? product.weightG + " g" : "—"}
             </b>
           </div>
         </div>
@@ -254,7 +258,7 @@ function ProductShowcaseCard({
               : { fontSize: "0.8rem", marginTop: "12px" }
           }
         >
-          Price (sample)
+          Price
         </p>
         <p
           className="font-medium text-[#0f3d33]"
@@ -269,28 +273,9 @@ function ProductShowcaseCard({
               : { fontSize: "1rem", marginTop: "0.15em" }
           }
         >
-          ₹24,900
+          {product.price}
         </p>
-        <p
-          className="text-[#555555]"
-          style={
-            isDesktop
-              ? {
-                  fontSize: "calc(var(--u) * 1.1)",
-                  marginTop: "calc(var(--u) * 0.5)",
-                }
-              : { fontSize: "0.7rem", marginTop: "0.35em" }
-          }
-        >
-          (Illustrative sample price for clarity)
-        </p>
-
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          tabIndex={-1}
-          className="mt-auto w-full shrink-0 cursor-default border-0 font-medium text-white pointer-events-none"
+        <Link href={product.href} className="mt-auto text-center font-medium text-white"
           style={
             isDesktop
               ? {
@@ -308,8 +293,8 @@ function ProductShowcaseCard({
                 }
           }
         >
-          Add to cart
-        </button>
+          View details
+        </Link>
       </div>
     </article>
   );

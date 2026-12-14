@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useBilvaGlobalCms } from "@/lib/bilva-nav-context";
+import { useBilvaWishlist } from "@/lib/bilva-wishlist-store";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -56,14 +59,8 @@ export function BilvaSearchResultsPage({
   const {
     heading,
     lead,
-    defaultQuery,
-    didYouMeanLabel,
-    didYouMeanQuery,
     relatedLabel,
-    categories,
-    products: staticProducts,
     priceBands,
-    defaultChips,
     sortOptions,
     helpCta,
     assurances,
@@ -74,14 +71,18 @@ export function BilvaSearchResultsPage({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const sortWrapRef = useRef<HTMLDivElement>(null);
 
-  const [query, setQuery] = useState(defaultQuery);
+  const params = useSearchParams();
+  const {categories} = useBilvaGlobalCms();
+  const slug = params.get("category");
+  const selected = categories.find(c => c.slug === slug);
+  const categoryIds = new Set(categories.filter(c => selected && (c.pub_id === selected.pub_id || c.parentId === selected.pub_id)).map(c => c.pub_id));
+  const [query, setQuery] = useState(params.get("q") ?? "");
+  useEffect(() => setQuery(params.get("q") ?? ""), [params]);
   const [selectedWeights, setSelectedWeights] = useState<number[]>([]);
   const [selectedBandIds, setSelectedBandIds] = useState<string[]>([]);
-  const [chips, setChips] = useState(defaultChips);
   const [sortBy, setSortBy] = useState<"rel" | "lo" | "hi">("rel");
   const [isSortOpen, setIsSortOpen] = useState(false);
-  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
-  const [showAllNotice, setShowAllNotice] = useState(false);
+  const wishlist = useBilvaWishlist();
 
   useEffect(() => {
     if (!isSortOpen) return;
@@ -97,9 +98,13 @@ export function BilvaSearchResultsPage({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, [isSortOpen]);
 
-  const activeQuery = query.trim() || defaultQuery;
-  const products = catalog
-    ? catalog.map((card) => ({
+  const activeQuery = query.trim();
+  const products = (catalog ?? []).filter(card => !slug || categoryIds.has(
+    card.categoryId ?? categories.find(c => c.name === card.category)?.pub_id ?? ""
+  )).map(card => ({
+        keywords: [card.sku, card.title, card.subtitle, card.metal, card.category, card.productType, card.purity, card.collectionName, ...(card.tags ?? [])].join(" ").toLowerCase(),
+        subtitle: card.subtitle,
+        formattedPrice: card.price,
         id: card.sku,
         grams: card.weightG ?? 0,
         price: card.numericPrice,
@@ -108,12 +113,11 @@ export function BilvaSearchResultsPage({
         href: card.href,
         imageSrc: card.imageSrc,
         imageAlt: card.imageAlt,
-      }))
-    : staticProducts;
+      }));
 
   const filteredProducts = products
     .filter((item) => {
-      const haystack = `${item.title} ${item.purity}`.toLowerCase();
+      const haystack = item.keywords;
       const tokens = activeQuery.toLowerCase().split(/\s+/).filter(Boolean);
       return tokens.every((token) => haystack.includes(token));
     })
@@ -151,12 +155,6 @@ export function BilvaSearchResultsPage({
     );
   };
 
-  const toggleWishlist = (id: string) => {
-    setWishlistIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
   const clearAllFilters = () => {
     setSelectedWeights([]);
     setSelectedBandIds([]);
@@ -168,7 +166,7 @@ export function BilvaSearchResultsPage({
         {/* Hero search banner */}
         <section className={styles["hero"]} aria-label="Search">
           <h1 id={headingId} className={styles["heading"]}>
-            {heading}
+            {selected?.name ?? heading}
           </h1>
           <p className={styles["lead"]}>{lead}</p>
 
@@ -212,26 +210,16 @@ export function BilvaSearchResultsPage({
                 {filteredProducts.length}{" "}
                 {filteredProducts.length === 1 ? "result" : "results"}
               </strong>{" "}
-              for “<strong>{activeQuery}</strong>”
-            </span>
-            <span className={styles["infoSep"]} aria-hidden="true" />
-            <span>
-              {didYouMeanLabel}{" "}
-              <button
-                type="button"
-                onClick={() => setQuery(didYouMeanQuery)}
-                className={styles["didYouMeanBtn"]}
-              >
-                {didYouMeanQuery}?
-              </button>
+              {activeQuery && <>for <strong>{activeQuery}</strong></>}
             </span>
           </div>
 
           <div className={styles["catsRow"]}>
             <span className={styles["catsLabel"]}>{relatedLabel}</span>
+            <Link href="/search" className={styles["catPill"]}>All products</Link>
             {categories.map((cat) => (
-              <Link key={cat.id} href={cat.href} className={styles["catPill"]}>
-                <CategoryIcon id={cat.id} />
+              <Link key={cat.slug} href={cat.href} className={styles["catPill"]}>
+                <CategoryIcon id={cat.slug} />
                 <span>{cat.label}</span>
               </Link>
             ))}
@@ -254,132 +242,17 @@ export function BilvaSearchResultsPage({
 
             <details className={styles["filterGroup"]} open>
               <summary className={styles["filterSummary"]}>
-                <span>Category</span>
-                <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
-              </summary>
-              <div className={styles["filterOpts"]}>
-                <label className={styles["cbLabel"]}>
-                  <input
-                    type="checkbox"
-                    defaultChecked
-                    className={styles["checkbox"]}
-                  />
-                  <span>Coins (6)</span>
-                </label>
-                <label
-                  className={`${styles["cbLabel"]} ${styles["cbLabelDisabled"]}`}
-                >
-                  <input
-                    type="checkbox"
-                    disabled
-                    className={styles["checkbox"]}
-                  />
-                  <span>Bars (0)</span>
-                </label>
-                <label
-                  className={`${styles["cbLabel"]} ${styles["cbLabelDisabled"]}`}
-                >
-                  <input
-                    type="checkbox"
-                    disabled
-                    className={styles["checkbox"]}
-                  />
-                  <span>Medallions (0)</span>
-                </label>
-              </div>
-            </details>
-
-            <details className={styles["filterGroup"]} open>
-              <summary className={styles["filterSummary"]}>
-                <span>Metal</span>
-                <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
-              </summary>
-              <div className={styles["filterOpts"]}>
-                <label className={styles["cbLabel"]}>
-                  <input
-                    type="checkbox"
-                    defaultChecked
-                    className={styles["checkbox"]}
-                  />
-                  <span>Gold (6)</span>
-                </label>
-                <label
-                  className={`${styles["cbLabel"]} ${styles["cbLabelDisabled"]}`}
-                >
-                  <input
-                    type="checkbox"
-                    disabled
-                    className={styles["checkbox"]}
-                  />
-                  <span>Silver (0)</span>
-                </label>
-              </div>
-            </details>
-
-            <details className={styles["filterGroup"]} open>
-              <summary className={styles["filterSummary"]}>
                 <span>Weight</span>
-                <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
               </summary>
               <div className={styles["filterOpts"]}>
-                {products.map((item) => (
-                  <label key={item.id} className={styles["cbLabel"]}>
-                    <input
-                      type="checkbox"
-                      checked={selectedWeights.includes(item.grams)}
-                      onChange={() => toggleWeight(item.grams)}
-                      className={styles["checkbox"]}
-                    />
-                    <span>{item.grams} gram (1)</span>
+                {[...new Set(products.map(p => p.grams).filter(Boolean))].sort((a,b) => a-b).map(g => (
+                  <label key={g} className={styles["cbLabel"]}>
+                    <input type="checkbox" checked={selectedWeights.includes(g)} onChange={() => toggleWeight(g)} className={styles["checkbox"]} />
+                    <span>{g} g ({products.filter(p => p.grams === g).length})</span>
                   </label>
                 ))}
               </div>
             </details>
-
-            <details className={styles["filterGroup"]} open>
-              <summary className={styles["filterSummary"]}>
-                <span>Purity</span>
-                <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
-              </summary>
-              <div className={styles["filterOpts"]}>
-                <label className={styles["cbLabel"]}>
-                  <input
-                    type="checkbox"
-                    defaultChecked
-                    className={styles["checkbox"]}
-                  />
-                  <span>24K (999) (6)</span>
-                </label>
-                <label
-                  className={`${styles["cbLabel"]} ${styles["cbLabelDisabled"]}`}
-                >
-                  <input
-                    type="checkbox"
-                    disabled
-                    className={styles["checkbox"]}
-                  />
-                  <span>22K (0)</span>
-                </label>
-              </div>
-            </details>
-
-            <details className={styles["filterGroup"]} open>
-              <summary className={styles["filterSummary"]}>
-                <span>Availability</span>
-                <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
-              </summary>
-              <div className={styles["filterOpts"]}>
-                <label className={styles["cbLabel"]}>
-                  <input
-                    type="checkbox"
-                    defaultChecked
-                    className={styles["checkbox"]}
-                  />
-                  <span>In stock (6)</span>
-                </label>
-              </div>
-            </details>
-
             <details className={styles["filterGroup"]} open>
               <summary className={styles["filterSummary"]}>
                 <span>Price</span>
@@ -412,8 +285,7 @@ export function BilvaSearchResultsPage({
             <div className={styles["resHeader"]}>
               <h2 className={styles["resTitle"]}>
                 {filteredProducts.length}{" "}
-                {filteredProducts.length === 1 ? "result" : "results"} for “
-                {activeQuery}”
+                {filteredProducts.length === 1 ? "result" : "results"} {activeQuery && "for " + activeQuery}
               </h2>
 
               <div className={styles["sortWrap"]}>
@@ -465,39 +337,10 @@ export function BilvaSearchResultsPage({
               </div>
             </div>
 
-            {chips.length > 0 ? (
-              <div className={styles["chips"]}>
-                {chips.map((chip) => (
-                  <span key={chip.id} className={styles["chip"]}>
-                    <span>{chip.label}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setChips((prev) => prev.filter((c) => c.id !== chip.id))
-                      }
-                      aria-label={`Remove ${chip.label}`}
-                      className={styles["chipRemove"]}
-                    >
-                      <X size={13} strokeWidth={1.8} aria-hidden="true" />
-                    </button>
-                  </span>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setChips([])}
-                  className={styles["linkBtn"]}
-                >
-                  Clear filters
-                </button>
-              </div>
-            ) : (
-              <div className={styles["chips"]} />
-            )}
-
             <div className={styles["grid"]}>
               {filteredProducts.length > 0 ? (
                 filteredProducts.map((item) => {
-                  const isSaved = wishlistIds.includes(item.id);
+                  const isSaved = wishlist.has(item.id);
                   return (
                     <article key={item.id} className={styles["card"]}>
                       <div className={styles["media"]}>
@@ -510,7 +353,7 @@ export function BilvaSearchResultsPage({
                         />
                         <button
                           type="button"
-                          onClick={() => toggleWishlist(item.id)}
+                          onClick={() => wishlist.toggle({id:item.id, title:item.title, subtitle:item.subtitle, image:item.imageSrc, alt:item.imageAlt, href:item.href, price:item.formattedPrice})}
                           aria-pressed={isSaved}
                           aria-label={`Save ${item.title} to wishlist`}
                           className={`${styles["heartBtn"]} ${
@@ -529,16 +372,10 @@ export function BilvaSearchResultsPage({
                       <div className={styles["cardBody"]}>
                         <h3 className={styles["cardTitle"]}>{item.title}</h3>
                         <div className={styles["cardMeta"]}>
-                          <span>{item.grams} gram</span>
-                          <span
-                            className={styles["cardMetaSep"]}
-                            aria-hidden="true"
-                          />
-                          <span>{item.purity}</span>
+                          <span>{item.subtitle}</span>
                         </div>
                         <div className={styles["cardPrice"]}>
-                          Price (SAMPLE):{" "}
-                          <strong>₹{item.price.toLocaleString("en-IN")}</strong>
+                          <strong>{item.formattedPrice}</strong>
                         </div>
                         <Link href={item.href} className={styles["viewLink"]}>
                           View details
@@ -549,26 +386,11 @@ export function BilvaSearchResultsPage({
                 })
               ) : (
                 <p className={styles["empty"]}>
-                  No products match these filters.
+                  {catalog ? "No products match these filters." : "Catalog temporarily unavailable."}
                 </p>
               )}
             </div>
 
-            <div className={styles["moreWrap"]}>
-              <button
-                type="button"
-                onClick={() => setShowAllNotice(true)}
-                className={styles["moreBtn"]}
-              >
-                <span>Load more products</span>
-                <ChevronDown size={15} strokeWidth={1.8} aria-hidden="true" />
-              </button>
-              {showAllNotice ? (
-                <p className={styles["moreNote"]} role="status">
-                  All matching sample products are currently shown.
-                </p>
-              ) : null}
-            </div>
           </section>
         </div>
 

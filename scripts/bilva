@@ -83,6 +83,7 @@ Bilva CLI
 
   Seed:
     bilva seed admin           Create missing CRM admins from root .env
+    bilva seed catalog         Add missing local demo catalog products
     bilva unseed admin         Remove the admins listed in root .env
 
   MinIO photos:
@@ -185,6 +186,9 @@ case "$ACTION" in
     ;;
   seed|unseed)
     what="$(printf '%s' "${TARGETS[0]:-admin}" | tr '[:upper:]' '[:lower:]')"
+    if [ "$ACTION" = "seed" ] && [ "$what" = "catalog" ]; then
+      exec npm --prefix "$ROOT/bilva-backend" run seed:catalog
+    fi
     if [ "$what" != "admin" ]; then
       echo "Unknown ${ACTION} target '$what'. Use: bilva ${ACTION} admin" >&2
       exit 1

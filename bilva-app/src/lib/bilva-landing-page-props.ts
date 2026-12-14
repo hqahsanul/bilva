@@ -68,7 +68,6 @@ export type BilvaLandingPageProps = {
     subtitle?: string;
     viewAllLabel?: string;
     viewAllHref?: string;
-    /** null = CMS shelf resolved with no products; undefined = use static fallback */
     signatureProducts?: {
       featured: SignatureFeaturedPiece;
       stack: SignatureStackPiece[];

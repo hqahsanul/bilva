@@ -93,11 +93,6 @@ export type WizardProduct = {
   readiness?: ProductReadiness | null;
 };
 
-export const PRODUCT_TYPES: Record<WizardMetal, string[]> = {
-  Gold: ["Gold coin", "Gold bar", "Gold jewellery"],
-  Silver: ["Silver coin", "Silver bar", "Silver articles"],
-};
-
 /** Category codes used in auto SKUs: BLW-{CODE}-{NNN} */
 export const PRODUCT_TYPE_SKU_CODES: Record<string, string> = {
   "Gold coin": "GC",
@@ -120,14 +115,6 @@ export function skuPrefixForProductType(productType: string) {
     "PR";
   return `BLW-${code}-`;
 }
-
-export const COLLECTIONS = [
-  "Heritage edition",
-  "Classic collection",
-  "Festive edition",
-  "Wedding collection",
-  "No collection",
-];
 
 export const PURITIES: Record<WizardMetal, string[]> = {
   Gold: ["24K (999)", "22K (916)", "18K (750)"],

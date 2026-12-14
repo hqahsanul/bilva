@@ -4,6 +4,7 @@ import { env } from "../config/env.js";
 import { logger } from "../logger/index.js";
 import { BilvaCatalogFilterModel } from "../models/bilva-catalog-filter.model.js";
 import { BilvaLandingSectionModel } from "../models/bilva-landing-section.model.js";
+import { BilvaCategoryModel } from "../models/bilva-category.model.js";
 import { BilvaProductModel } from "../models/bilva-product.model.js";
 import { FileModel } from "../models/file.model.js";
 import { buildPublicUrl, putObject } from "../storage/s3.js";
@@ -99,7 +100,6 @@ export async function ensureContentDefaults() {
     }
   }
 
-  await fillEmptyHomeShelfSkus();
 
   let filters = 0;
   for (const def of CATALOG_FILTER_DEFAULTS) {
@@ -166,14 +166,34 @@ async function fillEmptyHomeShelfSkus() {
 /** Upsert marketing products so home shelves resolve from /catalog/products. */
 export async function ensureLandingStorefrontProducts() {
   let created = 0;
+  const ids = new Map<string, string>();
+  for (const name of new Set(LANDING_STOREFRONT_PRODUCTS.map((p) => p.category))) {
+    const slug = name.toLowerCase();
+    const category = await BilvaCategoryModel.findOneAndUpdate(
+      { $or: [{ name }, { slug }] },
+      { $setOnInsert: { name, slug, sortOrder: ids.size + 1 } },
+      { upsert: true, new: true, timestamps: false },
+    );
+    // Older demo databases predate category visibility and stable product references.
+    await BilvaCategoryModel.updateOne(
+      { pub_id: category.pub_id, enabled: { $exists: false } },
+      { $set: { enabled: true } },
+    );
+    await BilvaProductModel.updateMany(
+      { category: category.name, categoryId: null },
+      { $set: { categoryId: category.pub_id } },
+    );
+    ids.set(name, category.pub_id);
+  }
   for (const product of LANDING_STOREFRONT_PRODUCTS) {
     const result = await BilvaProductModel.updateOne(
       { sku: product.sku },
-      { $setOnInsert: { ...product } },
-      { upsert: true },
+      { $setOnInsert: { ...product, categoryId: ids.get(product.category) } },
+      { upsert: true, timestamps: false },
     );
     created += result.upsertedCount;
   }
+  await fillEmptyHomeShelfSkus();
   if (created) {
     logger.info("content bootstrap: storefront products inserted", { created });
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {useCatalogSuggestions} from "@/lib/bilva-nav-context";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -20,7 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
-import { BAG_ALSO, BAG_EXTRAS, BAG_OFFERS, BAG_PAGE, type BagLine } from "@/data/bilva/bag";
+import { BAG_PAGE, type BagLine } from "@/data/bilva/bag";
 import { useBilvaBag, type BilvaBagEntry } from "@/lib/bilva-bag-store";
 import { isAccountSku } from "@/lib/bilva-account-commerce";
 import {
@@ -76,6 +77,10 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
     setLines(bagItems.map(toBagLine));
   }, [ready, bagItems]);
 
+  const suggestions = useCatalogSuggestions().filter(p => !bagItems.some(row => row.id === p.sku));
+  const extras = suggestions.filter(p => /gift|packaging|case/i.test([p.category,p.title,...(p.tags ?? [])].join(" "))).slice(0,2)
+    .map(p => ({...p, id:p.sku, body:p.subtitle}));
+  const related = suggestions.filter(p => !extras.some(e => e.id === p.sku)).slice(0,2).map(p => ({...p, id:p.sku, meta:p.subtitle}));
   const showAttention = !attentionDismissed && attentionFromUrl && lines.length > 0;
 
   const pieceCount = lines.reduce((sum, line) => sum + line.quantity, 0);
@@ -217,7 +222,7 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
                   <span className="text-[#3E4E46]">{copy.pricingNote}</span>
                 </div>
 
-                <div className="mt-10">
+                <div hidden={!extras.length} className="mt-10">
                   <div className="flex flex-wrap items-center gap-3">
                     <h2 className="font-serif text-[1.85rem] font-semibold text-[#143028]">
                       {copy.extrasTitle}
@@ -230,7 +235,7 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
                     {copy.extrasIntro}
                   </p>
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    {BAG_EXTRAS.map((extra) => (
+                    {extras.map((extra) => (
                       <article
                         key={extra.id}
                         className="overflow-hidden rounded-[16px] border border-[#E7E1D6] bg-white"
@@ -349,7 +354,7 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
         </div>
 
         {lines.length > 0 ? (
-          <div className="mt-12">
+          <div hidden={!related.length} className="mt-12">
             <h2 className="font-serif text-[1.85rem] font-semibold text-[#143028]">
               {copy.alsoTitle}
             </h2>
@@ -357,7 +362,7 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
               {copy.alsoIntro}
             </p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:max-w-[46rem]">
-              {BAG_ALSO.map((item) => (
+              {related.map((item) => (
                 <article
                   key={item.id}
                   className="grid grid-cols-[108px_minmax(0,1fr)] overflow-hidden rounded-[16px] border border-[#E7E1D6] bg-white"

@@ -138,7 +138,7 @@ function cardFromProduct(
     lineTotal: product.price * qty,
     price: formatInr(product.price),
     lineTotalLabel: formatInr(product.price * qty),
-    imageSrc: cover?.url || "/images/bilva/bestseller-gold-coin-master.webp",
+    imageSrc: cover?.url || "/icon-192.png",
     imageAlt: product.name,
     href,
     purity: product.purity || "",

@@ -735,43 +735,9 @@ function sortTriggerParts(sortLabel: string) {
 }
 
 // Spinner component for infinite scroll preview
-const LOAD_SPINNER_DASHES = Array.from({ length: 12 }, (_, i) => ({
-  opacity: 0.15 + 0.85 * (i / 11),
-  rotate: i * 30,
-}));
-
-function GoldCollectionLoadSpinner() {
-  return (
-    <svg
-      className="mx-auto h-10 w-10 animate-spin motion-reduce:animate-none sm:h-[3.25rem] sm:w-[3.25rem] [animation-duration:1.3s]"
-      viewBox="0 0 40 40"
-      aria-hidden
-    >
-      {LOAD_SPINNER_DASHES.map((dash, i) => (
-        <line
-          key={i}
-          x1="20"
-          y1="3"
-          x2="20"
-          y2="9"
-          stroke="#5D8F80"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          opacity={dash.opacity}
-          transform={`rotate(${dash.rotate} 20 20)`}
-        />
-      ))}
-    </svg>
-  );
-}
-
-// =============================================================================
-// MAIN COMPONENT
-// =============================================================================
-
 export function BilvaMetalDiscoverSection({
   presetKey = "coins-bars",
-  products = GOLD_COLLECTION_PRODUCTS,
+  products = [],
 }: {
   presetKey?: CollectionCategoryKey;
   products?: typeof GOLD_COLLECTION_PRODUCTS;
@@ -792,11 +758,11 @@ export function BilvaMetalDiscoverSection({
   const [selectedFilters, setSelectedFilters] = useState<Record<string, string[]>>({});
 
   // Active filter chips (pill tags below the bar)
-  const [activeChips, setActiveChips] = useState<string[]>(currentPreset.initialChips);
+  const [activeChips, setActiveChips] = useState<string[]>([]);
 
   useEffect(() => {
     setFilterGroups(currentPreset.filters);
-    setActiveChips(currentPreset.initialChips);
+    setActiveChips([]);
     setSelectedFilters({});
   }, [currentPreset]);
 
@@ -1317,35 +1283,6 @@ export function BilvaMetalDiscoverSection({
           })}
         </div>
 
-        {/* Catalog Disclaimers and Infinite Scroll Section */}
-        <p className="mt-6 flex w-full items-center justify-center gap-3 font-serif text-[13px] italic text-[#4A4F86] sm:text-[14.5px]">
-          <span className="hidden h-px max-w-[18rem] flex-1 bg-[#DCC79C] sm:block" aria-hidden />
-          Illustrative products and prices — final catalogue pending.
-          <span className="hidden h-px max-w-[18rem] flex-1 bg-[#DCC79C] sm:block" aria-hidden />
-        </p>
-
-        <div className="mt-10 flex w-full flex-col items-center gap-2 text-center sm:mt-12">
-          <h2 className="px-2 font-['Newsreader',Georgia,serif] text-[clamp(1.35rem,2vw,1.7rem)] font-semibold leading-tight text-[#0A2D23]">
-            Scroll to discover more pieces
-          </h2>
-          <div
-            className="mx-auto h-[1.45rem] w-full max-w-[min(90%,64.4rem)] overflow-hidden rounded-2xl border border-[#E6D4BB] bg-[#F1E3D3]"
-            role="progressbar"
-            aria-valuenow={12}
-            aria-valuemin={0}
-            aria-valuemax={48}
-            aria-label="Pieces loaded"
-          >
-            <div className="h-full w-1/4 rounded-2xl bg-gradient-to-r from-[#0B6B5C] to-[#085648]" />
-          </div>
-          <p className="px-2 font-sans text-[13px] font-normal leading-snug text-[#4A4F86] sm:text-[13.5px]">
-            12 of 48 pieces loaded • More items appear as you scroll
-          </p>
-          <GoldCollectionLoadSpinner />
-          <p className="px-2 font-serif text-[13px] italic leading-snug text-[#4A4F86] sm:text-[13.5px]">
-            Keep scrolling — we&apos;re loading more Bilva pieces for you.
-          </p>
-        </div>
       </div>
     </section>
   );

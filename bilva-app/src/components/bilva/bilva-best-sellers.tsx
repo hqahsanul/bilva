@@ -5,11 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Heart } from "lucide-react";
 
-import {
-  BEST_SELLER_PRODUCTS,
-  BEST_SELLERS_CATALOGUE_PRODUCTS,
-  type BestSellerProduct,
-} from "@/data/bilva/best-sellers";
 import { BEST_SELLERS_PATH } from "@/lib/bilva-collection-routes";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { useBilvaBag } from "@/lib/bilva-bag-store";
@@ -18,37 +13,12 @@ import { useBilvaWishlist } from "@/lib/bilva-wishlist-store";
 
 import type { BilvaLandingPageProps } from "@/lib/bilva-landing-page-props";
 
-/** Homepage strip: featured four first, then more catalogue items so arrows can scroll. */
-function buildDefaultBestSellerProducts(): BestSellerProduct[] {
-  const featured = [...BEST_SELLER_PRODUCTS];
-  const featuredIds = new Set(featured.map((p) => p.id));
-  const extras = BEST_SELLERS_CATALOGUE_PRODUCTS.filter((p) => !featuredIds.has(p.id))
-    .slice(0, 4)
-    .map(
-      (p): BestSellerProduct => ({
-        id: p.id,
-        title: p.title,
-        subtitle: p.subtitle,
-        price: p.price,
-        numericPrice: Number(p.price.replace(/[₹,]/g, "")) || 0,
-        imageSrc: p.image,
-        imageAlt: p.alt,
-        href: p.href,
-      }),
-    );
-  return [...featured, ...extras];
-}
-
 export function BilvaBestSellers({
   data,
 }: {
   data?: BilvaLandingPageProps["bestSellers"];
 } = {}) {
-  // `products` present (even []) means CMS shelf — do not swap in mock catalogue.
-  const products =
-    data?.products !== undefined
-      ? data.products
-      : buildDefaultBestSellerProducts();
+  const products = data?.products ?? [];
   const eyebrow = data?.eyebrow ?? "CUSTOMER FAVOURITES";
   const title = data?.title ?? "Best Sellers";
   const subtitle = data?.subtitle ?? "Treasured choices from our retail collections.";

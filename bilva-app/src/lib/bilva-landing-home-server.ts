@@ -3,6 +3,7 @@ import type { BestSellerProduct } from "@/data/bilva/best-sellers";
 import type { SignatureFeaturedPiece, SignatureStackPiece } from "@/data/bilva/signature";
 import {
   type CatalogProductCard,
+  fetchCatalogListing,
   fetchCatalogProducts,
   fetchLandingContent,
   fetchMetalRates,
@@ -64,19 +65,6 @@ type ProductShelfPayload = {
   featuredSku?: string | null;
 } & Record<string, unknown>;
 
-/**
- * @returns `[]` when CMS has no SKUs / empty catalog;
- *          `null` when the catalog API failed (caller may fall back to static);
- *          product cards when resolved.
- */
-async function resolveShelfProducts(
-  payload: ProductShelfPayload,
-): Promise<CatalogProductCard[] | null> {
-  const skus = (payload.productSkus ?? []).map((s) => s.trim()).filter(Boolean);
-  if (!skus.length) return [];
-  return fetchCatalogProducts(skus);
-}
-
 export async function loadBilvaLandingPageProps(): Promise<BilvaLandingPageProps> {
   const [homeSections, globalSections, rates] = await Promise.all([
     fetchLandingContent("home"),
@@ -102,31 +90,16 @@ export async function loadBilvaLandingPageProps(): Promise<BilvaLandingPageProps
   );
   if (collections) props.collections = collections;
 
-  const bestPayload = sectionPayload<ProductShelfPayload>(homeSections, "best-sellers");
-  if (bestPayload) {
-    const catalog = await resolveShelfProducts(bestPayload);
-    props.bestSellers = {
-      ...bestPayload,
-      // undefined products → component static fallback (API down).
-      // [] → CMS-driven empty shelf.
-      products:
-        catalog === null ? undefined : catalog.map(catalogToBestSeller),
-    };
-  }
-
-  const signaturePayload = sectionPayload<ProductShelfPayload>(homeSections, "signature");
-  if (signaturePayload) {
-    const catalog = await resolveShelfProducts(signaturePayload);
-    props.signature = {
-      ...signaturePayload,
-      signatureProducts:
-        catalog === null
-          ? undefined
-          : catalog.length
-            ? catalogToSignaturePieces(catalog, signaturePayload.featuredSku ?? null)
-            : null,
-    };
-  }
+  const best = sectionPayload<ProductShelfPayload>(homeSections, "best-sellers");
+  const signature = sectionPayload<ProductShelfPayload>(homeSections, "signature");
+  const shelf = (payload: ProductShelfPayload | null, collection: string) => {
+    const skus = payload?.productSkus?.map(s => s.trim()).filter(Boolean);
+    if (skus) return skus.length ? fetchCatalogProducts(skus) : [];
+    return homeSections?.length ? [] : fetchCatalogListing({collection});
+  };
+  const [bestCards, signatureCards] = await Promise.all([shelf(best, "best-sellers"), shelf(signature, "signature")]);
+  props.bestSellers = {...best, products: (bestCards ?? []).slice(0,8).map(catalogToBestSeller)};
+  props.signature = {...signature, signatureProducts: catalogToSignaturePieces((signatureCards ?? []).slice(0,4), signature?.featuredSku)};
 
   const legacy = sectionPayload<NonNullable<BilvaLandingPageProps["legacy"]>>(homeSections, "legacy");
   if (legacy) props.legacy = legacy;

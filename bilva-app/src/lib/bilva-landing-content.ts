@@ -29,6 +29,7 @@ export type CatalogProductCard = {
   weightG?: number | null;
   productType?: string;
   category?: string;
+  categoryId?: string;
   collectionName?: string;
   tags?: string[];
 };
@@ -61,10 +62,7 @@ export async function fetchCatalogListing(input: {
   if (!params.toString()) return [];
   try {
     const res = await fetch(`${apiBase()}/catalog/products?${params.toString()}`, {
-      next: {
-        revalidate: 30,
-        tags: ["catalog-products"],
-      },
+      cache: "no-store",
     });
     if (!res.ok) return null;
     const body = (await res.json()) as { items?: CatalogProductCard[] };
@@ -84,10 +82,7 @@ export async function fetchCatalogProducts(skus: string[]): Promise<CatalogProdu
     const res = await fetch(
       `${apiBase()}/catalog/products?skus=${encodeURIComponent(clean.join(","))}`,
       {
-        next: {
-          revalidate: 30,
-          tags: ["catalog-products"],
-        },
+        cache: "no-store",
       },
     );
     if (!res.ok) return null;
@@ -157,4 +152,32 @@ export function sectionByType<T extends Record<string, unknown>>(
   const found = sections.find((s) => s.type === type && s.enabled);
   if (!found?.payload || typeof found.payload !== "object") return null;
   return found.payload as T;
+}
+
+export type CatalogCategory = { pub_id: string; parentId?: string | null; name: string; slug: string };
+export async function fetchSearchCatalog() {
+  try {
+    const response = await fetch(apiBase() + "/catalog/products?collection=search", { cache: "no-store" });
+    if (!response.ok) return null;
+    const body = await response.json() as { categories: CatalogCategory[]; items: CatalogProductCard[] };
+    return Array.isArray(body.categories) && Array.isArray(body.items) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
+export function categoryLinks(categories: CatalogCategory[], items: CatalogProductCard[]) {
+  const byId = new Map(categories.map(c => [c.pub_id, c]));
+  const byName = new Map(categories.map(c => [c.name, c]));
+  const images = new Map<string, string>();
+  for (const p of items) {
+    const category = p.categoryId ? byId.get(p.categoryId) : byName.get(p.category ?? "");
+    if (!category) continue;
+    for (const id of [category.pub_id, category.parentId]) {
+      if (id && !images.has(id)) images.set(id, p.imageSrc);
+    }
+  }
+  return categories.map(c => ({
+    ...c, label: c.name, href: "/search?category=" + encodeURIComponent(c.slug), image: images.get(c.pub_id),
+  }));
 }

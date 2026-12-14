@@ -19,7 +19,7 @@ export function useAccountItems<T extends { id: string }>(
     let active = "";
     const local = (key: string): T[] => {
       try {
-        return JSON.parse(localStorage.getItem(prefix + key) || "[]");
+        return (JSON.parse(localStorage.getItem(prefix + key) || "[]") as T[]).filter(item => isAccountSku(item.id));
       } catch {
         return [];
       }

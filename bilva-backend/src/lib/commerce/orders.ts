@@ -131,9 +131,9 @@ export async function pricedLines(input: z.infer<typeof linesSchema>, rates: Rat
         throw ApiError.conflict("Unavailable quantity for " + sku);
       const quote = quoteProduct(product, rates);
       if (!quote || !(quote.price > 0)) throw ApiError.businessRule("Price unavailable for " + sku);
-      const image = product.photos.find((p) => p.isCover)?.url || product.photos[0]?.url;
+      const image = product.photos?.find((p) => p.isCover)?.url || product.photos?.[0]?.url;
       const certificates = product.showCertificateOnPage
-        ? product.documents
+        ? (product.documents ?? [])
             .filter((d) => d.url && d.status !== "Pending")
             .map((d) => ({ name: d.name, url: d.url }))
         : [];

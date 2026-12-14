@@ -43,6 +43,7 @@ From the **repo root**, no install needed:
 ./bilva status
 ./bilva logs backend
 ./bilva seed admin
+./bilva seed catalog
 ```
 
 Same on Linux / macOS / Git Bash: `bash scripts/bilva start all`. If `./bilva` says "Permission denied", the script is not marked executable yet; `bash` still runs it.
@@ -299,3 +300,9 @@ bilva/
 
 Brand photography for the landing site lives under  
 `bilva-app/public/images/bilva/brand/` (sourced from `Sri Bilva - eComm/`).
+
+### Demo storefront catalog
+
+Start the local MongoDB service, then run `bilva seed catalog` from the repository root. This development-only command uses `bilva-backend/.env.development` and inserts missing categories and products (six categories and thirteen SKUs on an empty database). Repeating it preserves product edits and stock. It links legacy products by category name, fills missing visibility flags and populates empty Best Sellers and Signature shelves. The CRM demo seed also includes this catalog. Application startup and CMS seeding leave the product catalog alone.
+
+Open `/search` for all searchable products or `/search?category=coins` for a category and its subcategories. Publish products with a positive price and available stock in an enabled category. Choose home shelf SKUs in Landing content.

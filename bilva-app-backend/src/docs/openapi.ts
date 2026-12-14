@@ -1750,8 +1750,12 @@ export const bilvaOpenApiDocument: OpenAPIV3.Document = {
     "/api/v1/catalog/products": {
       get: {
         tags: ["Landing content"],
-        summary: "Resolve published product cards by SKU (public)",
+        summary: "List available products or resolve SKUs. The search collection includes enabled categories.",
         parameters: [
+          {
+            name: "collection", in: "query", schema: { type: "string" },
+          },
+          { name: "q", in: "query", schema: { type: "string" } },
           {
             name: "skus",
             in: "query",

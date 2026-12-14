@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, RefreshCw } from "lucide-react";
 import {
-  COLLECTIONS,
-  PRODUCT_TYPES,
   skuPrefixForProductType,
   type WizardMetal,
   type WizardProduct,
@@ -32,8 +30,8 @@ export function basicsFromProduct(p?: WizardProduct | null): BasicsForm {
     metal,
     name: p?.name ?? "",
     sku: p?.sku ?? "",
-    productType: p?.productType || PRODUCT_TYPES[metal][0]!,
-    collection: p?.collection || COLLECTIONS[0]!,
+    productType: p?.category || p?.productType || "",
+    collection: p?.collection ?? "",
     shortDescription: p?.shortDescription ?? "",
     tags: p?.tags?.length ? [...p.tags] : [],
     featuredOnStorefront: !!p?.featuredOnStorefront,
@@ -57,6 +55,7 @@ export function StepBasics({
   skuLocked?: boolean;
 }) {
   const [catalog, setCatalog] = useState<CrmCategory[]>([]);
+  const [catalogFailed, setCatalogFailed] = useState(false);
   const [catalogReady, setCatalogReady] = useState(false);
   const [skuManual, setSkuManual] = useState(false);
   const [skuBusy, setSkuBusy] = useState(false);
@@ -85,7 +84,7 @@ export function StepBasics({
   useEffect(() => {
     void listCategories()
       .then((res) => setCatalog(res.items.filter((item) => item.enabled)))
-      .catch(() => setCatalog([]))
+      .catch(() => setCatalogFailed(true))
       .finally(() => setCatalogReady(true));
   }, []);
 
@@ -96,13 +95,7 @@ export function StepBasics({
     (matchedChild ? parents.find((item) => item.id === matchedChild.parentId) : undefined) ||
     parents.find((item) => item.name === form.productType);
   const children = matchedParent ? catalog.filter((item) => item.parentId === matchedParent.id) : [];
-  const types = useCatalog
-    ? children.length
-      ? children.map((item) => item.name)
-      : matchedParent
-        ? [matchedParent.name]
-        : []
-    : PRODUCT_TYPES[form.metal];
+  const types = children.map(item => item.name);
 
   useEffect(() => {
     if (!useCatalog || skuLocked) return;
@@ -146,11 +139,7 @@ export function StepBasics({
               type="button"
               onClick={() => {
                 setSkuManual(false);
-                onChange(
-                  useCatalog
-                    ? { metal: m }
-                    : { metal: m, productType: PRODUCT_TYPES[m][0]! },
-                );
+                onChange({metal:m});
               }}
               className={cn(
                 "inline-flex h-[42px] min-w-[120px] items-center justify-center gap-2 rounded-[6px] border px-5 text-[15px] font-bold shadow-sm",
@@ -190,7 +179,7 @@ export function StepBasics({
                   variant="outline"
                   title="Generate next SKU for this category"
                   className="h-[46px] w-[46px] shrink-0 rounded-[6px] border-[#c8cfcb] p-0"
-                  disabled={skuBusy}
+                  disabled={skuBusy || !form.productType}
                   onClick={() => void fillSku(form.productType, true)}
                 >
                   <RefreshCw className={cn("h-4 w-4", skuBusy && "animate-spin")} />
@@ -213,9 +202,11 @@ export function StepBasics({
                 placeholder="Select category"
               />
             </Field>
-          ) : null}
-          {!useCatalog || children.length > 0 ? (
-            <Field label={useCatalog ? "Subcategory" : "Product type"} required>
+          ) : (
+            <p role="status">{!catalogReady ? "Loading categories…" : catalogFailed ? "Could not load categories. Reload to retry." : "Create or enable a category before adding a product."}</p>
+          )}
+          {children.length > 0 ? (
+            <Field label="Subcategory" required>
               <WizardSelect
                 value={types.includes(form.productType) ? form.productType : ""}
                 onValueChange={(productType) => {
@@ -223,17 +214,13 @@ export function StepBasics({
                   onChange({ productType });
                 }}
                 options={types}
-                placeholder={useCatalog ? "Select subcategory" : "Select product type"}
+                placeholder="Select subcategory"
               />
             </Field>
           ) : null}
           <Field label="Collection">
-            <WizardSelect
-              value={form.collection}
-              onValueChange={(collection) => onChange({ collection })}
-              options={COLLECTIONS}
-              placeholder="Select collection"
-            />
+            <Input value={form.collection} placeholder="Optional collection name"
+              onChange={(event) => onChange({ collection: event.target.value })} />
           </Field>
           <Field label="Product short description" required error={errors.shortDescription} className="sm:col-span-2">
             <textarea

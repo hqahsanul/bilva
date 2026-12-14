@@ -281,4 +281,22 @@ test("commerce API with an isolated database", { timeout: 180000 }, async (t) =>
   }
   assert.equal((await place(a, failedKey)).http, 201);
   assert.equal(await stock(), 1);
+
+  const { ensureLandingStorefrontProducts } = await import("../src/lib/crm/content-bootstrap.js");
+  const search = async () => call("/catalog/products?collection=search");
+  assert.equal((await search()).items.length, 1);
+  await ensureLandingStorefrontProducts();
+  const seeded = await search();
+  assert.equal(seeded.items.length, 14);
+  assert.equal(seeded.categories.length, 7);
+  const demo = seeded.items.find((p: {sku:string}) => p.sku === "BLW-HOME-GC");
+  assert.equal(demo.categoryId, seeded.categories.find((c: {name:string}) => c.name === "Coins").pub_id);
+  await lib.BilvaProductModel.updateOne({sku: demo.sku}, {$set:{name:"Edited demo", stock:0}});
+  await ensureLandingStorefrontProducts();
+  assert.equal((await search()).items.length, 13);
+  assert.equal((await lib.BilvaProductModel.findOne({sku:demo.sku}).orFail()).name, "Edited demo");
+  await call("/crm/categories/" + demo.categoryId, {enabled:false}, admin, "PATCH");
+  const disabled = await search();
+  assert.ok(!disabled.categories.some((c: {name:string}) => c.name === "Coins"));
+  assert.ok(!disabled.items.some((p: {category:string}) => p.category === "Coins"));
 });

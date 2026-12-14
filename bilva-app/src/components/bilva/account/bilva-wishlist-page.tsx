@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import {useCatalogSuggestions} from "@/lib/bilva-nav-context";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -30,7 +31,7 @@ import styles from "./bilva-wishlist-page.module.css";
 
 function parsePrice(value?: string) {
   if (!value) return 0;
-  const digits = value.replace(/[^\d]/g, "");
+  const digits = value.replace(/[^\d.]/g, "");
   const n = Number(digits);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
@@ -126,6 +127,17 @@ export function BilvaWishlistPage({ chrome }: { chrome?: CommerceChromePayload |
     setSelectedIds((prev) => prev.filter((id) => storeItems.some((item) => item.id === id)));
   }, [ready, storeItems]);
 
+  const [seen, setSeen] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const rows = JSON.parse(sessionStorage.getItem("bilva:recent") ?? "[]");
+      if (Array.isArray(rows)) setSeen(rows);
+    } catch { /* Browsing works without session storage. */ }
+  }, []);
+  const available: WishlistMiniItem[] = useCatalogSuggestions().filter(p => !storeItems.some(item => item.id === p.sku))
+    .map(p => ({id:p.sku,name:p.title,meta:[p.subtitle],priceFormatted:p.price,imageSrc:p.imageSrc,imageAlt:p.imageAlt}));
+  const recent = available.filter(item => seen.includes(item.id)).sort((a,b) => seen.indexOf(a.id)-seen.indexOf(b.id)).slice(0,4);
+  const suggested = available.filter(item => !seen.includes(item.id)).slice(0,4);
   const totalCount = items.length;
   const selectedCount = selectedIds.length;
   const allSelected = totalCount > 0 && selectedCount === totalCount;
@@ -194,7 +206,7 @@ export function BilvaWishlistPage({ chrome }: { chrome?: CommerceChromePayload |
       id: item.id,
       title: item.name,
       subtitle: item.meta.join(" · "),
-      href: page.continueHref,
+      href: "/products/" + encodeURIComponent(item.id),
       image: item.imageSrc,
       alt: item.imageAlt,
       price: item.priceFormatted,
@@ -368,7 +380,7 @@ export function BilvaWishlistPage({ chrome }: { chrome?: CommerceChromePayload |
         </div>
 
         {/* Recently viewed */}
-        <section className={styles["sec"]} aria-label={recentlyViewed.title}>
+        <section className={styles["sec"]} hidden={!recent.length} aria-label={recentlyViewed.title}>
           <div className={styles["secHeader"]}>
             <h2 className={styles["secTitle"]}>{recentlyViewed.title}</h2>
             <p className={styles["secSub"]}>{recentlyViewed.subtitle}</p>
@@ -379,7 +391,7 @@ export function BilvaWishlistPage({ chrome }: { chrome?: CommerceChromePayload |
           </div>
 
           <div className={styles["miniGrid"]}>
-            {recentlyViewed.items.map((item) => (
+            {recent.map((item) => (
               <div
                 key={item.id}
                 className={`${styles["mini"]} ${styles["miniPlain"]}`}
@@ -419,7 +431,7 @@ export function BilvaWishlistPage({ chrome }: { chrome?: CommerceChromePayload |
         </section>
 
         {/* You may also like */}
-        <section className={styles["sec"]} aria-label={recommendations.title}>
+        <section className={styles["sec"]} hidden={!suggested.length} aria-label={recommendations.title}>
           <div className={styles["secHeader"]}>
             <h2 className={styles["secTitle"]}>{recommendations.title}</h2>
             <p className={styles["secSub"]}>{recommendations.subtitle}</p>
@@ -433,7 +445,7 @@ export function BilvaWishlistPage({ chrome }: { chrome?: CommerceChromePayload |
           </div>
 
           <div className={styles["miniGrid"]}>
-            {recommendations.items.map((item) => (
+            {suggested.map((item) => (
               <div key={item.id} className={styles["mini"]}>
                 <div className={styles["miniThumb"]}>
                   <Image
@@ -469,7 +481,7 @@ export function BilvaWishlistPage({ chrome }: { chrome?: CommerceChromePayload |
                       id: item.id,
                       title: item.name,
                       subtitle: item.meta.join(" · "),
-                      href: continueHref || "/",
+                      href: "/products/" + encodeURIComponent(item.id),
                       image: item.imageSrc,
                       alt: item.imageAlt,
                       price: item.priceFormatted,

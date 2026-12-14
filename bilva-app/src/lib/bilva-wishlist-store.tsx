@@ -9,7 +9,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { LAKSHMI_GOLD_COIN_PATH } from "@/lib/bilva-collection-routes";
 import {
   fetchAccountWishlist,
   isAccountSku,
@@ -27,17 +26,6 @@ export type BilvaWishlistEntry = {
   price?: string;
 };
 
-/** Fallback static piece used when a heart is toggled with only an id. */
-export const STATIC_WISHLIST_PRODUCT: BilvaWishlistEntry = {
-  id: "static-heritage-gold-coin",
-  title: "Heritage Gold Coin",
-  subtitle: "24K (999) · 5 g",
-  href: LAKSHMI_GOLD_COIN_PATH,
-  image: "/images/bilva/bestseller-gold-coin-master.webp",
-  alt: "Heritage Gold Coin 24K 5 g",
-  price: "₹62,250",
-};
-
 type WishlistContextValue = {
   items: BilvaWishlistEntry[];
   ready: boolean;
@@ -49,21 +37,6 @@ type WishlistContextValue = {
 
 const WishlistContext = createContext<WishlistContextValue | null>(null);
 
-function normalizeEntry(entry?: Partial<BilvaWishlistEntry> & { id?: string }): BilvaWishlistEntry {
-  if (!entry?.id && !entry?.title) {
-    return { ...STATIC_WISHLIST_PRODUCT };
-  }
-  return {
-    id: entry.id ?? STATIC_WISHLIST_PRODUCT.id,
-    title: entry.title ?? STATIC_WISHLIST_PRODUCT.title,
-    subtitle: entry.subtitle ?? STATIC_WISHLIST_PRODUCT.subtitle,
-    href: entry.href ?? STATIC_WISHLIST_PRODUCT.href,
-    image: entry.image ?? STATIC_WISHLIST_PRODUCT.image,
-    alt: entry.alt ?? entry.title ?? STATIC_WISHLIST_PRODUCT.alt,
-    price: entry.price ?? STATIC_WISHLIST_PRODUCT.price,
-  };
-}
-
 export function BilvaWishlistProvider({ children }: { children: ReactNode }) {
   const { items, setItems, ready } = useAccountItems(
     "wishlist",
@@ -74,7 +47,9 @@ export function BilvaWishlistProvider({ children }: { children: ReactNode }) {
 
   const add = useCallback(
     (entry?: Partial<BilvaWishlistEntry> & { id?: string }) => {
-      const next = normalizeEntry(entry);
+      if (!entry?.id || !isAccountSku(entry.id) || !entry.title || !entry.href || !entry.image) return;
+
+      const next = { id:entry.id, title:entry.title, subtitle:entry.subtitle ?? "", href:entry.href, image:entry.image, alt:entry.alt ?? entry.title, price:entry.price };
       setItems((current) => {
         if (current.some((item) => item.id === next.id)) return current;
         return [next, ...current];
@@ -92,7 +67,9 @@ export function BilvaWishlistProvider({ children }: { children: ReactNode }) {
 
   const toggle = useCallback(
     (entry?: Partial<BilvaWishlistEntry> & { id?: string }) => {
-      const next = normalizeEntry(entry);
+      if (!entry?.id || !isAccountSku(entry.id) || !entry.title || !entry.href || !entry.image) return false;
+
+      const next = { id:entry.id, title:entry.title, subtitle:entry.subtitle ?? "", href:entry.href, image:entry.image, alt:entry.alt ?? entry.title, price:entry.price };
       let added = false;
       setItems((current) => {
         const exists = current.some((item) => item.id === next.id);

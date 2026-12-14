@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import SearchDiscoverRoute from "@/routes/search-discover";
+import SearchRoute from "@/routes/search";
 import { loadPageChrome } from "@/lib/bilva-landing-chrome-server";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default async function Page() {
   const { chrome, shelf, catalog, global } = await loadPageChrome("search-discover");
   return (
-    <SearchDiscoverRoute
+    <SearchRoute
       chrome={chrome}
       shelf={shelf}
       catalog={catalog}

@@ -5,8 +5,6 @@ import Link from "next/link";
 import { Info, Pencil, Trash2, X } from "lucide-react";
 import {
   BAG_PATH,
-  LAKSHMI_GOLD_COIN_PATH,
-  LAKSHMI_SILVER_COIN_PATH,
 } from "@/lib/bilva-collection-routes";
 
 const LINK_TEAL = "#0B6B5C";
@@ -23,25 +21,6 @@ export type BagItem = {
   image: string;
   alt: string;
 };
-
-export const MOCK_BAG_ITEMS: BagItem[] = [
-  {
-    id: "bag-gold-coin-1g",
-    title: "Gold Coin · 1 g",
-    quantity: 1,
-    href: LAKSHMI_GOLD_COIN_PATH,
-    image: "/images/bilva/bestseller-gold-coin-clean.webp",
-    alt: "Gold coin 1 g",
-  },
-  {
-    id: "bag-silver-coin-10g",
-    title: "Silver Coin · 10 g",
-    quantity: 1,
-    href: LAKSHMI_SILVER_COIN_PATH,
-    image: "/images/bilva/bestseller-silver-coin-clean.webp",
-    alt: "Silver coin 10 g",
-  },
-];
 
 type BilvaBagQuickViewProps = {
   items: BagItem[];

@@ -12,7 +12,6 @@ import { BilvaMetalAssuranceBand } from "@/components/bilva/gold-collection/bilv
 import { MetalCollectionPageShell } from "@/components/bilva/gold-collection/metal-collection-page-shell";
 import {
   SIGNATURE_BROWSE,
-  SIGNATURE_CATALOGUE_PRODUCTS,
   SIGNATURE_HERO,
 } from "@/data/bilva/signature";
 import type { BilvaCatalogPageProps } from "@/lib/bilva-catalog-page-props";
@@ -26,7 +25,7 @@ export function BilvaSignatureCollectionPage({
   footer,
 }: BilvaCatalogPageProps = {}) {
   const hero = mergeHeroChrome(SIGNATURE_HERO, chrome);
-  const catalogueProducts = resolveListingProducts(catalog, shelf, SIGNATURE_CATALOGUE_PRODUCTS);
+  const catalogueProducts = resolveListingProducts(catalog);
 
   return (
     <main className="bilva-page">

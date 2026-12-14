@@ -12,7 +12,6 @@ import { BilvaMetalAssuranceBand } from "@/components/bilva/gold-collection/bilv
 import { MetalCollectionPageShell } from "@/components/bilva/gold-collection/metal-collection-page-shell";
 import {
   BEST_SELLERS_BROWSE,
-  BEST_SELLERS_CATALOGUE_PRODUCTS,
   BEST_SELLERS_HERO,
 } from "@/data/bilva/best-sellers";
 import type { BilvaCatalogPageProps } from "@/lib/bilva-catalog-page-props";
@@ -26,7 +25,7 @@ export function BilvaBestSellersPage({
   footer,
 }: BilvaCatalogPageProps = {}) {
   const hero = mergeHeroChrome(BEST_SELLERS_HERO, chrome);
-  const catalogueProducts = resolveListingProducts(catalog, shelf, BEST_SELLERS_CATALOGUE_PRODUCTS);
+  const catalogueProducts = resolveListingProducts(catalog);
 
   return (
     <main className="bilva-page">

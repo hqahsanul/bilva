@@ -1,3 +1,4 @@
+import { ensureLandingStorefrontProducts } from "../lib/crm/content-bootstrap.js";
 import mongoose from "mongoose";
 import {
   actionSchema,
@@ -146,8 +147,7 @@ function thumbFromWizard(metal: string, productType: string): (typeof BILVA_PROD
 async function resolveCategory(name: string) {
   const category = await BilvaCategoryModel.findOne({ name }).lean();
   if (!category) {
-    if (await BilvaCategoryModel.exists({ enabled: true })) throw ApiError.badRequest("Select a current category");
-    return undefined;
+    throw ApiError.badRequest("Select a current category");
   }
   if (
     !category.enabled ||
@@ -206,7 +206,7 @@ function pricingFromProduct(p: LeanProduct): ProductPricingBreakdown | null {
 }
 
 function resolvedCategory(p: LeanProduct): string {
-  return p.productType?.trim() || p.collectionName?.trim() || p.category;
+  return p.category || p.productType?.trim() || p.collectionName?.trim() || "";
 }
 
 function resolvedDetailLine(p: LeanProduct): string {
@@ -2454,6 +2454,7 @@ crmRouter.post(
     const products = [
       {
         sku: "BLW-GC-005",
+        metal: "Gold" as const,
         name: "Lakshmi Gold Coin 5g",
         category: "Coins",
         detailLine: "Gold · 24K 999",
@@ -2472,6 +2473,7 @@ crmRouter.post(
       },
       {
         sku: "BLW-SB-100",
+        metal: "Silver" as const,
         name: "Silver Bar 100g",
         category: "Bars",
         detailLine: "Silver · 999",
@@ -2522,6 +2524,7 @@ crmRouter.post(
       },
       {
         sku: "BLW-GB-010",
+        metal: "Gold" as const,
         name: "Gold Bar 10g",
         category: "Bars",
         detailLine: "Gold · 24K 999",
@@ -2556,6 +2559,7 @@ crmRouter.post(
       },
       {
         sku: "BLW-SC-020",
+        metal: "Silver" as const,
         name: "Silver Blessing Coin 20g",
         category: "Coins",
         detailLine: "Silver · 999",
@@ -2578,6 +2582,7 @@ crmRouter.post(
       await BilvaProductModel.updateOne({ sku: product.sku }, { $setOnInsert: product }, { upsert: true });
     }
 
+    await ensureLandingStorefrontProducts();
     const metalRates = [
       { metal: "Gold" as const, purity: "24K (999)", ratePerGram: 12234 },
       { metal: "Gold" as const, purity: "22K (916)", ratePerGram: 11215 },

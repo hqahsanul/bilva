@@ -9,11 +9,12 @@ import {
   validate,
   BilvaLandingSectionModel,
   BilvaProductModel,
+  BilvaCategoryModel,
   BILVA_LANDING_PAGE_KEYS,
   BILVA_LANDING_SECTION_TYPES,
 } from "../lib/index.js";
 import { LANDING_CONTENT_DEFAULTS } from "../lib/crm/landing-content-defaults.js";
-import { ensureLandingStorefrontProducts, importLandingMedia } from "../lib/crm/content-bootstrap.js";
+import { importLandingMedia } from "../lib/crm/content-bootstrap.js";
 import { notifyLandingRevalidate } from "../lib/crm/notify-landing-revalidate.js";
 import { availableFilter } from "../lib/commerce/orders.js";
 import { quoteProduct } from "../lib/crm/product-pricing.js";
@@ -164,7 +165,7 @@ function serializeProductCard(p: {
     subtitle: subtitleParts.join(" · ") || p.detailLine || "",
     price: formatInr(p.price),
     numericPrice: p.price,
-    imageSrc: cover?.url || "/images/bilva/bestseller-gold-coin-master.webp",
+    imageSrc: cover?.url || "/icon-192.png",
     imageAlt: p.name,
     href: productHref({
       sku: p.sku,
@@ -234,18 +235,9 @@ catalogProductsPublicRouter.get(
       .slice(0, 50);
     const collection = (query.collection ?? "").toLowerCase();
     const q = (query.q ?? "").trim().toLowerCase();
-    const cacheKey = "catalog:v2:" + JSON.stringify([skus, collection, q]);
-    const cached = await readPublicCache<{ items: unknown[] }>(cacheKey);
-    if (cached) {
-      setPublicCacheHeaders(res);
-      res.setHeader("X-Cache", "HIT");
-      res.json(cached);
-      return;
-    }
-
-    const rates = await loadStoredRates();
+    const [rates, availability] = await Promise.all([loadStoredRates(), availableFilter()]);
     const filter = {
-      ...(await availableFilter()),
+      ...availability,
       stock: { $gt: 0 },
       inStock: { $ne: false },
       ...(skus.length ? { sku: { $in: skus } } : {}),
@@ -267,19 +259,21 @@ catalogProductsPublicRouter.get(
       return [
         {
           ...serializeProductCard({ ...p, price }),
+          categoryId: p.categoryId,
           stock: p.stock,
           description: p.shortDescription || p.detailLine,
-          photos: p.photos.map((photo) => photo.url),
+          photos: (p.photos ?? []).map((photo) => photo.url),
           certificates: p.showCertificateOnPage
-            ? p.documents.filter((d) => d.status !== "Pending" && d.url).map((d) => ({ name: d.name, url: d.url }))
+            ? (p.documents ?? []).filter((d) => d.status !== "Pending" && d.url).map((d) => ({ name: d.name, url: d.url }))
             : [],
         },
       ];
     });
-    const body = { items };
-    await writePublicCache(cacheKey, body);
-    setPublicCacheHeaders(res);
-    res.setHeader("X-Cache", "MISS");
+    const categories = collection === "search" ? await BilvaCategoryModel.find({
+      enabled: true, pub_id: availability.categoryId,
+    }).select("pub_id name slug parentId -_id").sort({ sortOrder: 1, name: 1 }).lean() : undefined;
+    const body = { items, categories };
+    res.setHeader("Cache-Control", "no-store");
     res.json(body);
   }),
 );
@@ -329,7 +323,6 @@ landingContentCrmRouter.post(
       });
       created += 1;
     }
-    await ensureLandingStorefrontProducts();
     notifyLandingRevalidate();
     const items = await BilvaLandingSectionModel.find().sort({ pageKey: 1, sortOrder: 1 }).lean();
     res.status(201).json({

@@ -1,5 +1,7 @@
 "use client";
 
+import {useEffect, useState} from "react";
+import {listCategories} from "@/lib/crm-api";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,14 +19,6 @@ export type OrdersMoreFiltersValue = {
   channels: string[];
 };
 
-const CATEGORY_OPTIONS = [
-  "Gold Coin",
-  "Silver Bar",
-  "Rudraksha",
-  "Gemstone",
-  "Gifting Box",
-] as const;
-
 const CHANNEL_OPTIONS = ["Website", "WhatsApp", "Store", "Corporate"] as const;
 
 type OrdersMoreFiltersProps = {
@@ -34,6 +28,10 @@ type OrdersMoreFiltersProps = {
 };
 
 export function OrdersMoreFilters({ value, onChange, className }: OrdersMoreFiltersProps) {
+  const [categories, setCategories] = useState<string[]>([]);
+  useEffect(() => {
+    void listCategories().then(({items}) => setCategories(items.map(item => item.name))).catch(() => setCategories([]));
+  }, []);
   const activeCount = value.categories.length + value.channels.length;
 
   function toggleCategory(category: string, checked: boolean) {
@@ -71,7 +69,7 @@ export function OrdersMoreFilters({ value, onChange, className }: OrdersMoreFilt
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
         <DropdownMenuLabel>Category</DropdownMenuLabel>
-        {CATEGORY_OPTIONS.map((category) => (
+        {categories.map((category) => (
           <DropdownMenuCheckboxItem
             key={category}
             checked={value.categories.includes(category)}

@@ -114,15 +114,8 @@ export function catalogToGoldCollectionProduct(
   };
 }
 
-/** Live catalog wins, including an empty list. Shelf products are next. Static is only for an API failure. */
-export function resolveListingProducts(
-  catalog: CatalogProductCard[] | null | undefined,
-  shelf: ProductShelfCms | null | undefined,
-  staticProducts: GoldCollectionProduct[],
-): GoldCollectionProduct[] {
-  if (catalog) return catalog.map(catalogToGoldCollectionProduct);
-  const fromShelf = shelfProductsToGoldCollection(shelf?.products);
-  return fromShelf ?? staticProducts;
+export function resolveListingProducts(catalog?: CatalogProductCard[] | null): GoldCollectionProduct[] {
+  return (catalog ?? []).map(catalogToGoldCollectionProduct);
 }
 
 export function shelfProductsToGoldCollection(
@@ -142,6 +135,6 @@ export function mergeMetalCollectionConfig(
   return {
     ...config,
     hero,
-    products: resolveListingProducts(catalog, shelf, config.products),
+    products: resolveListingProducts(catalog),
   };
 }

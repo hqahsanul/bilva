@@ -141,8 +141,7 @@ export async function loadPageChrome(pageKey: string): Promise<{
       const products = await fetchCatalogProducts(skus);
       shelf = {
         ...shelfRaw,
-        // undefined = catalog fetch failed → list pages keep static products
-        products: products === null ? undefined : products,
+        products: products ?? [],
       };
     }
   }

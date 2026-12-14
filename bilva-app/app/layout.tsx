@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { BilvaProviders } from "@/components/bilva/bilva-providers";
-import { fetchLandingContent, sectionPayload } from "@/lib/bilva-landing-content";
+import { categoryLinks, fetchSearchCatalog, fetchLandingContent, sectionPayload } from "@/lib/bilva-landing-content";
 import type { BilvaFooterCmsPayload, BilvaNavCmsPayload } from "@/lib/bilva-landing-page-props";
 import { BilvaNavCmsProvider } from "@/lib/bilva-nav-context";
 import type { BilvaSearchOverlayCms } from "@/lib/bilva-search-overlay-types";
@@ -33,16 +33,19 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const globalSections = await fetchLandingContent("global");
+  const [globalSections, catalog] = await Promise.all([fetchLandingContent("global"), fetchSearchCatalog()]);
+  const categories = categoryLinks(catalog?.categories ?? [], catalog?.items ?? []);
   const nav = sectionPayload<BilvaNavCmsPayload>(globalSections, "nav");
   const footer = sectionPayload<BilvaFooterCmsPayload>(globalSections, "footer");
-  const searchOverlay =
-    sectionPayload<BilvaSearchOverlayCms>(globalSections, "search-overlay") ??
+  const overlay = sectionPayload<BilvaSearchOverlayCms>(globalSections, "search-overlay") ??
     sectionPayload<BilvaSearchOverlayCms>(globalSections, "search_overlay");
+  const products = (catalog?.items ?? []).map(({sku,title,href,price,subtitle,imageSrc,imageAlt,purity,metal,weightG,category,tags}) =>
+    ({sku,title,href,price,subtitle,imageSrc,imageAlt,purity,metal,weightG,category,tags}));
+  const searchOverlay = overlay && { ...overlay, suggestions: undefined, categories: undefined, previewProducts: undefined };
   return (
     <html lang="en">
       <body>
-        <BilvaNavCmsProvider value={{ nav, footer, searchOverlay }}>
+        <BilvaNavCmsProvider value={{nav, footer, products, categories, searchOverlay}}>
           <BilvaProviders>{children}</BilvaProviders>
         </BilvaNavCmsProvider>
       </body>
