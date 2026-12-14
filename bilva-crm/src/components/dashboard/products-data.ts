@@ -17,6 +17,7 @@ export type ProductRow = {
   hsn: string;
   documentation: "Ready" | "Needs certificate";
   status: "Published" | "Draft";
+  coverUrl?: string | null;
 };
 
 export const PRODUCT_STATS = [

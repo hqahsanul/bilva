@@ -257,6 +257,7 @@ function serializeProduct(p: LeanProduct) {
     detailLine,
     metalLine,
     thumb: p.thumb,
+    coverUrl: (p.photos ?? []).find((photo) => photo.isCover)?.url ?? p.photos?.[0]?.url ?? null,
     stock: p.stock,
     price,
     priceType,

@@ -59,7 +59,16 @@ const STAT_ICONS = {
 
 type ProductStat = { label: string; value: string; icon: string; warn?: boolean };
 
-function ProductThumbMark({ thumb }: { thumb: ProductThumb }) {
+function ProductThumbMark({ thumb, coverUrl }: { thumb: ProductThumb; coverUrl?: string | null }) {
+  if (coverUrl) {
+    return (
+      <img
+        src={coverUrl}
+        alt=""
+        className="h-14 w-14 rounded-md border border-[#e4e8e5] object-cover"
+      />
+    );
+  }
   if (thumb === "gbar" || thumb === "sbar") {
     const gold = thumb === "gbar";
     return (
@@ -195,6 +204,7 @@ export function ProductsPage() {
           sku: p.sku,
           name: p.name,
           thumb: p.thumb,
+          coverUrl: p.coverUrl,
           issueTitle:
             p.documentation === "Needs certificate" ? "Missing certificate" : "Incomplete data",
           issueDetail:
@@ -711,7 +721,7 @@ export function ProductsPage() {
                 <TableRow key={item.sku} className="border-[#e4e8e5] hover:bg-transparent">
                   <TableCell className="px-3.5 py-3">
                     <div className="flex items-center gap-3.5">
-                      <ProductThumbMark thumb={item.thumb} />
+                      <ProductThumbMark thumb={item.thumb} coverUrl={item.coverUrl} />
                       <div>
                         <b className="block text-[13px] font-bold text-[#0d1a12]">{item.name}</b>
                         <small className="text-[11.5px] text-[#46514a]">SKU: {item.sku}</small>
@@ -800,7 +810,7 @@ function ProductTableRow({
       </TableCell>
       <TableCell className="h-[78px] px-2.5 py-2.5">
         <div className="flex items-center gap-3.5">
-          <ProductThumbMark thumb={product.thumb} />
+          <ProductThumbMark thumb={product.thumb} coverUrl={product.coverUrl} />
           <div>
             <b className="block text-[14px] font-bold text-[#1b2320]">{product.name}</b>
             <small className="text-[12px] text-[#46514a]">SKU: {product.sku}</small>

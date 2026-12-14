@@ -163,6 +163,54 @@ async function fillEmptyHomeShelfSkus() {
   }
 }
 
+function boxCentimetres(box: string) {
+  const match = box.match(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/i);
+  if (!match) return {};
+  return {
+    packLengthCm: Number(match[1]),
+    packWidthCm: Number(match[2]),
+    packHeightCm: Number(match[3]),
+  };
+}
+
+/** Fill CRM fields the marketing seed does not spell out, without touching stock. */
+function crmCatalogFields(product: (typeof LANDING_STOREFRONT_PRODUCTS)[number], categoryId?: string) {
+  const gstPercent = 3;
+  const metal = "metal" in product ? product.metal : undefined;
+  const weight = "metalWeightG" in product ? product.metalWeightG : undefined;
+  const live =
+    product.priceType === "Live-rate" &&
+    (metal === "Gold" || metal === "Silver") &&
+    typeof weight === "number" &&
+    weight > 0 &&
+    product.price > 0;
+  const metalRatePerGram = live
+    ? Math.round((product.price / (weight * (1 + gstPercent / 100))) * 100) / 100
+    : undefined;
+  return {
+    ...product,
+    categoryId,
+    gstPercent,
+    wizardStep: 4,
+    visibleInSearch: true,
+    inStock: true,
+    showCertificateOnPage: true,
+    lowStockAt: 5,
+    insuranceCoveredByBilva: true,
+    shortDescription: "shortDescription" in product && product.shortDescription
+      ? product.shortDescription
+      : product.detailLine,
+    ...boxCentimetres(product.box),
+    ...(metalRatePerGram != null ? { metalRatePerGram } : {}),
+    documents: [
+      {
+        name: metal ? "Purity certificate" : "Product certificate",
+        status: "Ready" as const,
+      },
+    ],
+  };
+}
+
 /** Upsert marketing products so home shelves resolve from /catalog/products. */
 export async function ensureLandingStorefrontProducts() {
   let created = 0;
@@ -186,10 +234,11 @@ export async function ensureLandingStorefrontProducts() {
     ids.set(name, category.pub_id);
   }
   for (const product of LANDING_STOREFRONT_PRODUCTS) {
+    const { stock, ...fields } = crmCatalogFields(product, ids.get(product.category));
     const result = await BilvaProductModel.updateOne(
       { sku: product.sku },
-      { $setOnInsert: { ...product, categoryId: ids.get(product.category) } },
-      { upsert: true, timestamps: false },
+      { $setOnInsert: { stock }, $set: fields },
+      { upsert: true },
     );
     created += result.upsertedCount;
   }

@@ -2,7 +2,9 @@
  * Demo storefront products used by home shelves until CRM replaces SKUs.
  * Image paths are local until importLandingMedia rewrites them to MinIO.
  */
-export const LANDING_STOREFRONT_PRODUCTS = [
+import { STOREFRONT_CATALOG_EXTRAS } from "./storefront-catalog-extras.js";
+
+const STOREFRONT_SEEDED_PRODUCTS = [
   ...([1, 5, 50, 100] as const).map((grams) => {
     const gold = grams === 1;
     const metal = gold ? "Gold" : "Silver";
@@ -411,6 +413,8 @@ export const LANDING_STOREFRONT_PRODUCTS = [
     ],
   },
 ] as const;
+
+export const LANDING_STOREFRONT_PRODUCTS = [...STOREFRONT_SEEDED_PRODUCTS, ...STOREFRONT_CATALOG_EXTRAS];
 
 export const HOME_BEST_SELLER_SKUS = [
   "BLW-HOME-GC",
