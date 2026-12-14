@@ -223,9 +223,17 @@ switch ($Action) {
     { $_ -in @("seed", "unseed") } {
         $what = if ($Targets.Count -gt 0) { $Targets[0].ToLowerInvariant() } else { "admin" }
         if ($Action -eq "seed" -and $what -eq "catalog") {
-            if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
-                Write-Error "npm is required to seed the demo catalog."
+            $running = (& docker inspect -f "{{.State.Running}}" bilva-backend 2>$null) -eq "true"
+            if ($running) {
+                & docker exec bilva-backend node dist/scripts/seed-catalog.js
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                break
             }
+            if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+                Write-Error "Start the API first (bilva start backend), or install Node.js."
+            }
+            & npm --prefix (Join-Path $Root "bilva-backend") run build
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & npm --prefix (Join-Path $Root "bilva-backend") run seed:catalog
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             break

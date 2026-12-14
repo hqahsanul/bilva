@@ -187,6 +187,15 @@ case "$ACTION" in
   seed|unseed)
     what="$(printf '%s' "${TARGETS[0]:-admin}" | tr '[:upper:]' '[:lower:]')"
     if [ "$ACTION" = "seed" ] && [ "$what" = "catalog" ]; then
+      running="$(docker inspect -f '{{.State.Running}}' bilva-backend 2>/dev/null || true)"
+      if [ "$running" = "true" ]; then
+        exec docker exec bilva-backend node dist/scripts/seed-catalog.js
+      fi
+      command -v npm >/dev/null 2>&1 || {
+        echo "Start the API first (bilva start backend), or install Node.js." >&2
+        exit 1
+      }
+      npm --prefix "$ROOT/bilva-backend" run build || exit $?
       exec npm --prefix "$ROOT/bilva-backend" run seed:catalog
     fi
     if [ "$what" != "admin" ]; then
