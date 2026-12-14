@@ -11,11 +11,6 @@ if [ ! -f "$SRC" ]; then
   exit 1
 fi
 
-chmod +x "$SRC"
-if [ -f "$SCRIPT_DIR/../bilva" ]; then
-  chmod +x "$SCRIPT_DIR/../bilva"
-fi
-
 # Root's ~/bin is not on the default PATH. Install there only for a normal user.
 if [ "$(id -u)" -eq 0 ]; then
   DEST_DIR="/usr/local/bin"
@@ -33,8 +28,13 @@ if [ -L "$DEST" ] || [ -f "$DEST" ]; then
   rm -f "$DEST"
 fi
 
-ln -s "$SRC" "$DEST"
-echo "Installed: $DEST -> $SRC"
+# Launcher lives outside the repo so the checkout files stay unchanged.
+cat > "$DEST" <<EOF
+#!/usr/bin/env bash
+exec bash "$SRC" "\$@"
+EOF
+chmod +x "$DEST"
+echo "Installed: $DEST (runs $SRC)"
 
 case ":$PATH:" in
   *":$DEST_DIR:"*) ;;
