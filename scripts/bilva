@@ -189,7 +189,7 @@ case "$ACTION" in
     if [ "$ACTION" = "seed" ] && [ "$what" = "catalog" ]; then
       running="$(docker inspect -f '{{.State.Running}}' bilva-backend 2>/dev/null || true)"
       if [ "$running" = "true" ]; then
-        exec docker exec bilva-backend node dist/scripts/seed-catalog.js
+        exec docker exec bilva-backend node dist/seed-catalog.js
       fi
       command -v npm >/dev/null 2>&1 || {
         echo "Start the API first (bilva start backend), or install Node.js." >&2
