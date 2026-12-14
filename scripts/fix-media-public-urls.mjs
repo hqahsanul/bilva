@@ -4,7 +4,7 @@
  *
  * On the server (API container running):
  *   docker cp scripts/fix-media-public-urls.mjs bilva-backend:/tmp/fix-media-public-urls.mjs
- *   docker exec -e SEED_IN_CONTAINER=1 -e S3_PUBLIC_URL=http://37.27.0.200:8900/bilva \
+ *   docker exec -e SEED_IN_CONTAINER=1 -e S3_PUBLIC_URL=http://72.60.200.42:8900/bilva \
  *     bilva-backend node /tmp/fix-media-public-urls.mjs
  *
  * From repo root with Node:
@@ -63,7 +63,7 @@ const env = inContainer
       ...process.env,
     };
 
-const publicBase = String(env.S3_PUBLIC_URL || "http://37.27.0.200:8900/bilva").replace(/\/$/, "");
+const publicBase = String(env.S3_PUBLIC_URL || "http://72.60.200.42:8900/bilva").replace(/\/$/, "");
 const bucket = env.S3_BUCKET || "bilva";
 const mongoUri = buildMongoUri(env);
 

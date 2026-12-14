@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const minioHost = process.env["NEXT_PUBLIC_MINIO_HOST"]?.trim() || "37.27.0.200";
+const minioHost = process.env["NEXT_PUBLIC_MINIO_HOST"]?.trim() || "72.60.200.42";
 const minioPort = process.env["NEXT_PUBLIC_MINIO_PORT"]?.trim() || "8900";
 
 /** Standalone is for Docker only; Vercel builds its own output and 404s if misrouted to `.next/standalone`. */

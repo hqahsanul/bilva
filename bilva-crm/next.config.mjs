@@ -7,7 +7,7 @@ const nextConfig = {
   },
   images: {
     remotePatterns: [
-      { protocol: "http", hostname: "37.27.0.200", port: "8900", pathname: "/**" },
+      { protocol: "http", hostname: "72.60.200.42", port: "8900", pathname: "/**" },
       { protocol: "https", hostname: "media.bilva.me", pathname: "/**" },
     ],
   },

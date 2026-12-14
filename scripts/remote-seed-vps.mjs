@@ -17,12 +17,12 @@ const { S3Client, PutObjectCommand, HeadObjectCommand } = require("@aws-sdk/clie
 const API =
   process.env.LANDING_SEED_API_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  "http://37.27.0.200:8410/api/v1";
+  "http://72.60.200.42:8410/api/v1";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ASSETS = path.join(ROOT, "bilva-app", "public");
 const PUBLIC_BASE =
-  process.env.S3_PUBLIC_URL?.replace(/\/$/, "") || "http://37.27.0.200:8900/bilva";
-const S3_ENDPOINT = process.env.S3_PRESIGN_ENDPOINT || "http://37.27.0.200:8900";
+  process.env.S3_PUBLIC_URL?.replace(/\/$/, "") || "http://72.60.200.42:8900/bilva";
+const S3_ENDPOINT = process.env.S3_PRESIGN_ENDPOINT || "http://72.60.200.42:8900";
 const ACCESS_KEY =
   process.env.S3_ACCESS_KEY_ID || process.env.MINIO_ROOT_USER || "bilva";
 const SECRET_KEY =

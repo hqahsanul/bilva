@@ -13,7 +13,7 @@ const {
   ListObjectsV2Command,
 } = requireFromBackend("@aws-sdk/client-s3");
 
-const endpoint = process.env.S3_ENDPOINT || "http://37.27.0.200:8900";
+const endpoint = process.env.S3_ENDPOINT || "http://72.60.200.42:8900";
 const bucket = process.env.S3_BUCKET || "bilva";
 const accessKeyId = process.env.S3_ACCESS_KEY_ID || "bilva";
 const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY || "bilwa_minio_change_me";
