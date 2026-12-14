@@ -27,11 +27,10 @@ import {
   NAV_ACCOUNT_MENU,
   type NavMenuChipGroup,
   type NavMenuFeature,
-  NAV_MENU_DEFAULT,
 } from "@/data/bilva/navigation";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { cn } from "@/lib/utils";
-import { navItemHasDropdown, resolveNavAnnouncement } from "@/lib/bilva-cms-nav";
+import { navItemHasDropdown, resolveNavAnnouncement, resolveNavMenu } from "@/lib/bilva-cms-nav";
 import type { BilvaNavCmsPayload } from "@/lib/bilva-landing-page-props";
 import { useBilvaGlobalCms } from "@/lib/bilva-nav-context";
 
@@ -322,7 +321,7 @@ export function BilvaNavbar({
 
   const { nav: siteNav, searchOverlay } = useBilvaGlobalCms();
   const navData = data ?? siteNav;
-  const menuList = NAV_MENU_DEFAULT;
+  const menuList = resolveNavMenu(navData);
   const announcement = resolveNavAnnouncement(navData);
   const openItem = menuList.find((item) => item.label === openMenu) ?? null;
   const brandHref = navData?.brandHref ?? "/";

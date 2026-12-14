@@ -14,6 +14,13 @@ function rateText(value: number | null | undefined) {
   return formatInrRate(value);
 }
 
+function rateDisplay(live: string | null, cms?: string) {
+  if (live) return { amount: live, unit: "/ gram" };
+  const saved = cms?.trim();
+  if (saved) return { amount: saved, unit: "" };
+  return { amount: "Unavailable", unit: "" };
+}
+
 export function BilvaMetalRates({
   data,
   spot,
@@ -28,8 +35,10 @@ export function BilvaMetalRates({
     "Market intelligence to help you make an informed buying decision.";
   const ctaHref = data?.["ctaHref"] ?? SMALL_DENOMINATIONS_GOLD_HREF;
   const ctaLabel = data?.["ctaLabel"] ?? "Begin with a smaller piece";
-  const goldText = rateText(spot?.gold24k);
-  const silverText = rateText(spot?.silver999);
+  const goldLabel = data?.["goldLabel"]?.trim() || "GOLD 24K (999)";
+  const silverLabel = data?.["silverLabel"]?.trim() || "SILVER 999";
+  const gold = rateDisplay(rateText(spot?.gold24k), data?.["goldRate"]);
+  const silver = rateDisplay(rateText(spot?.silver999), data?.["silverRate"]);
 
   return (
     <section className="relative w-full bg-[#FAF7F2] py-6 sm:py-8 lg:py-10 select-none border-t border-[#EAE3D6]">
@@ -115,16 +124,18 @@ export function BilvaMetalRates({
               {/* Price Details */}
               <div className="flex-1 min-w-0 text-center sm:text-left">
                 <div className="font-sans text-[15px] sm:text-[18px] font-bold tracking-[0.03em] text-[#0A2D23] uppercase">
-                  GOLD 24K (999)
+                  {goldLabel}
                 </div>
 
                 <div className="flex items-baseline justify-center sm:justify-start gap-2 mt-0.5">
                   <span className="font-sans text-[15px] sm:text-[18px] font-bold tracking-[0.03em] text-[#0A2D23] leading-none">
-                    {goldText ?? "Unavailable"}
+                    {gold.amount}
                   </span>
-                  <span className="font-sans text-[15px] sm:text-[18px] text-[#3E594E] font-medium">
-                    / gram
-                  </span>
+                  {gold.unit ? (
+                    <span className="font-sans text-[15px] sm:text-[18px] text-[#3E594E] font-medium">
+                      {gold.unit}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -227,7 +238,7 @@ export function BilvaMetalRates({
                   Today
                 </span>
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#D5E6DD] text-[15px] sm:text-[17px] font-serif font-bold text-[#0A2D23] leading-tight mt-0.5">
-                  {goldText ?? "—"}
+                  {gold.amount === "Unavailable" ? "—" : gold.amount}
                 </span>
               </div>
             </div>
@@ -261,16 +272,18 @@ export function BilvaMetalRates({
               {/* Price Details */}
               <div className="flex-1 min-w-0 text-center sm:text-left">
                 <div className="font-sans text-[15px] sm:text-[18px] font-bold tracking-[0.03em] text-[#0A2D23] uppercase">
-                  SILVER 999
+                  {silverLabel}
                 </div>
 
                 <div className="flex items-baseline justify-center sm:justify-start gap-2 mt-0.5">
                   <span className="font-sans text-[15px] sm:text-[18px] font-bold tracking-[0.03em] text-[#0A2D23] leading-none">
-                    {silverText ?? "Unavailable"}
+                    {silver.amount}
                   </span>
-                  <span className="font-sans text-[15px] sm:text-[18px] text-[#3E594E] font-medium">
-                    / gram
-                  </span>
+                  {silver.unit ? (
+                    <span className="font-sans text-[15px] sm:text-[18px] text-[#3E594E] font-medium">
+                      {silver.unit}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -373,7 +386,7 @@ export function BilvaMetalRates({
                   Today
                 </span>
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#D5E6DD] text-[15px] sm:text-[17px] font-serif font-bold text-[#0A2D23] leading-tight mt-0.5">
-                  {silverText ?? "—"}
+                  {silver.amount === "Unavailable" ? "—" : silver.amount}
                 </span>
               </div>
             </div>

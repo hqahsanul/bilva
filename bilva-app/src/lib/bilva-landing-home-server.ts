@@ -92,10 +92,15 @@ export async function loadBilvaLandingPageProps(): Promise<BilvaLandingPageProps
 
   const best = sectionPayload<ProductShelfPayload>(homeSections, "best-sellers");
   const signature = sectionPayload<ProductShelfPayload>(homeSections, "signature");
-  const shelf = (payload: ProductShelfPayload | null, collection: string) => {
-    const skus = payload?.productSkus?.map(s => s.trim()).filter(Boolean);
-    if (skus) return skus.length ? fetchCatalogProducts(skus) : [];
-    return homeSections?.length ? [] : fetchCatalogListing({collection});
+  const shelf = async (payload: ProductShelfPayload | null, collection: string) => {
+    const skus = payload?.productSkus?.map((s) => s.trim()).filter(Boolean);
+    if (skus?.length) {
+      const picked = await fetchCatalogProducts(skus);
+      if (picked?.length) return picked;
+      return (await fetchCatalogListing({ collection })) ?? [];
+    }
+    if (homeSections?.length) return [];
+    return (await fetchCatalogListing({ collection })) ?? [];
   };
   const [bestCards, signatureCards] = await Promise.all([shelf(best, "best-sellers"), shelf(signature, "signature")]);
   props.bestSellers = {...best, products: (bestCards ?? []).slice(0,8).map(catalogToBestSeller)};

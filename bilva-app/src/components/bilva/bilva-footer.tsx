@@ -31,7 +31,7 @@ export function BilvaFooter({
   const siteFooter = useBilvaGlobalCms().footer;
   const cms = data ?? siteFooter;
   const preCta = { ...FOOTER_PRE_CTA, ...cms?.preCta };
-  const shopLinks = FOOTER_SHOP_LINKS;
+  const shopLinks = cms?.shopLinks?.length ? cms.shopLinks : FOOTER_SHOP_LINKS;
   const careLinks = cms?.careLinks?.length ? cms.careLinks : FOOTER_CARE_LINKS;
   const accountLinks = cms?.accountLinks?.length ? cms.accountLinks : FOOTER_ACCOUNT_LINKS;
   const aboutLinks = cms?.aboutLinks?.length ? cms.aboutLinks : FOOTER_ABOUT_LINKS;

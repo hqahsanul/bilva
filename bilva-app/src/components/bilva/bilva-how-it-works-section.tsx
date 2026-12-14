@@ -115,9 +115,11 @@ function StepBlock({
 function ProductShowcaseCard({
   className = "",
   layout = "desktop",
+  imageSrc,
 }: {
   className?: string;
   layout?: "desktop" | "mobile";
+  imageSrc?: string;
 }) {
   const products = useCatalogSuggestions();
   const product = products.find(p => p.purity && p.weightG) ?? products[0];
@@ -148,7 +150,7 @@ function ProductShowcaseCard({
         }}
       >
         <Image
-          src={product.imageSrc}
+          src={imageSrc || product.imageSrc}
           alt={product.imageAlt}
           fill
           className="object-cover object-center"
@@ -320,7 +322,13 @@ function resolveTrustPoints(
   return cms;
 }
 
-function DiagramDesktop({ steps }: { steps: (typeof HOW_IT_WORKS_STEPS)[number][] }) {
+function DiagramDesktop({
+  steps,
+  imageSrc,
+}: {
+  steps: (typeof HOW_IT_WORKS_STEPS)[number][];
+  imageSrc?: string;
+}) {
   return (
     <div
       className="relative mx-auto hidden w-full md:block"
@@ -379,7 +387,7 @@ function DiagramDesktop({ steps }: { steps: (typeof HOW_IT_WORKS_STEPS)[number][
           height: "90.2%",
         }}
       >
-        <ProductShowcaseCard layout="desktop" className="h-full w-full" />
+        <ProductShowcaseCard layout="desktop" className="h-full w-full" imageSrc={imageSrc} />
       </div>
     </div>
   );
@@ -395,9 +403,11 @@ export function BilvaHowItWorksSection({
   const eyebrow = data?.eyebrow ?? "Confidence at every step";
   const title = data?.title ?? "A considered way to buy precious.";
   const lede =
+    data?.lede?.trim() ||
     "Understand the piece, know the price, and stay informed after purchase.";
   const exploreHref = data?.ctaHref ?? GOLD_COINS_AND_BARS_PATH;
   const exploreLabel = data?.ctaLabel ?? "Explore products";
+  const showcaseImage = data?.imageSrc?.trim() || undefined;
 
   return (
     <section
@@ -432,19 +442,19 @@ export function BilvaHowItWorksSection({
             </p>
           </div>
           <Link
-            href="#how-it-works"
+            href={exploreHref}
             className="group inline-flex shrink-0 items-center gap-1 border-b border-[#b8893a] pb-1 font-medium text-[#0f3d33] transition-colors hover:text-[#1b5e48]"
             style={{ fontSize: "clamp(0.95rem, 2cqw, 1.15rem)", borderBottomWidth: "2px" }}
           >
-            <span>How it works</span>
+            <span>{exploreLabel}</span>
             <span className="leading-none transition-transform group-hover:translate-x-0.5">→</span>
           </Link>
         </div>
 
-        <DiagramDesktop steps={steps} />
+        <DiagramDesktop steps={steps} imageSrc={showcaseImage} />
 
         <div className="mb-8 md:hidden">
-          <ProductShowcaseCard layout="mobile" />
+          <ProductShowcaseCard layout="mobile" imageSrc={showcaseImage} />
           <ol className="mt-8 list-none space-y-8">
             {steps.map((step) => (
               <li key={step.id}>

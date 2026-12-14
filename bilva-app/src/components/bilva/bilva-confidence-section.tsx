@@ -55,14 +55,44 @@ function useVisibleStoryCount() {
   return visible;
 }
 
+function splitWho(who: string) {
+  const [name, role] = who.split("·").map((part) => part.trim());
+  return { name: name || who, role: role || "" };
+}
+
+function resolveConfidenceReviews(
+  cms?: NonNullable<BilvaLandingPageProps["confidence"]>["reviews"],
+) {
+  if (!cms?.length) return [...CONFIDENCE_REVIEWS];
+  const resolved = cms
+    .filter((review) => review.quote?.trim())
+    .map((review, index) => {
+      const fallback = CONFIDENCE_REVIEWS[index % CONFIDENCE_REVIEWS.length];
+      const fromWho = review.who?.trim() ? splitWho(review.who.trim()) : null;
+      return {
+        quote: review.quote.trim(),
+        name: review.name?.trim() || fromWho?.name || fallback.name,
+        role: review.role?.trim() || fromWho?.role || fallback.role,
+        imageSrc: review.imageSrc?.trim() || fallback.imageSrc,
+        imageAlt: review.imageAlt?.trim() || fallback.imageAlt,
+      };
+    });
+  return resolved.length ? resolved : [...CONFIDENCE_REVIEWS];
+}
+
 /** Customer stories carousel — fixed viewport; center card slightly taller. */
 export function BilvaConfidenceSection({
-  data: _data,
+  data,
 }: {
   data?: BilvaLandingPageProps["confidence"];
 } = {}) {
+  const stories = resolveConfidenceReviews(data?.reviews);
+  const eyebrow = data?.eyebrow?.trim() || CONFIDENCE_STORIES.eyebrow;
+  const headline = data?.title?.trim() || CONFIDENCE_STORIES.headline;
+  const lede = data?.lede?.trim() || CONFIDENCE_STORIES.lede;
+  const details = (data?.details ?? []).filter((detail) => detail.title?.trim() && detail.body?.trim());
   const visibleCount = useVisibleStoryCount();
-  const maxSlide = Math.max(0, CONFIDENCE_REVIEWS.length - visibleCount);
+  const maxSlide = Math.max(0, stories.length - visibleCount);
   const [slide, setSlide] = useState(0);
   const focusOffset = Math.floor((visibleCount - 1) / 2);
   const focusedIndex = slide + focusOffset;
@@ -96,15 +126,27 @@ export function BilvaConfidenceSection({
 
           <div className={styles["storiesGrid"]}>
             <div className={styles["storiesCopy"]}>
-              <p className={styles["storiesEyebrow"]}>{CONFIDENCE_STORIES.eyebrow}</p>
+              <p className={styles["storiesEyebrow"]}>{eyebrow}</p>
               <h2
                 id="customer-experiences-heading"
                 className={styles["storiesHeadline"]}
               >
-                {CONFIDENCE_STORIES.headline}
+                {headline}
               </h2>
               <span className={styles["storiesHeadlineRule"]} aria-hidden />
-              <p className={styles["storiesLede"]}>{CONFIDENCE_STORIES.lede}</p>
+              <p className={styles["storiesLede"]}>{lede}</p>
+              {details.length ? (
+                <ul className="mb-5 space-y-3">
+                  {details.map((detail) => (
+                    <li key={detail.id || detail.num}>
+                      <p className="font-serif text-[15px] font-semibold text-[#0A2D23]">
+                        {detail.num} {detail.title}
+                      </p>
+                      <p className="font-sans text-[14px] leading-snug text-[#425E53]">{detail.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <Link href={CONFIDENCE_STORIES.ctaHref} className={styles["storiesCta"]}>
                 {CONFIDENCE_STORIES.ctaLabel}
                 <span aria-hidden>→</span>
@@ -114,7 +156,7 @@ export function BilvaConfidenceSection({
             <div className={styles["storiesCarousel"]}>
               <div className={styles["storyViewport"]}>
                 <div className={styles["storyTrack"]} style={trackStyle}>
-                  {CONFIDENCE_REVIEWS.map((card, index) => {
+                  {stories.map((card, index) => {
                     const isFocus = index === focusedIndex;
                     return (
                       <figure

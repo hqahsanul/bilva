@@ -19,8 +19,10 @@ export function BilvaCollectionsSection({
   const title = data?.title ?? "Explore our collections";
   const subtitle =
     data?.subtitle ?? "Precious metals, meaningful treasures, exceptional gifts.";
-  const viewAllHref = "/search";
+  const viewAllHref = data?.viewAllHref ?? "/search";
   const viewAllLabel = data?.viewAllLabel ?? "View all collections";
+  const cmsTiles = (data?.tiles ?? []).filter((tile) => tile.image && tile.href && tile.title);
+  const tiles = cmsTiles.length ? cmsTiles : HOME_COLLECTIONS;
 
   return (
     <section
@@ -61,7 +63,7 @@ export function BilvaCollectionsSection({
         </div>
 
         <div className={styles["mosaic"]}>
-          {HOME_COLLECTIONS.map((item, index) => (
+          {tiles.map((item, index) => (
             <Link
               key={item.id}
               href={item.href}

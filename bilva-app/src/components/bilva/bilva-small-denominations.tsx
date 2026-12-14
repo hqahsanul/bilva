@@ -191,7 +191,7 @@ export function BilvaSmallDenominations({
 
   const metalName = selectedMetal === "gold" ? "Gold" : "Silver";
   const collection = selectedMetal === "gold" ? GOLD_COINS_AND_BARS_PATH : SILVER_COINS_AND_BARS_PATH;
-  const piecesHref = piece?.href ?? collection;
+  const piecesHref = piece?.href ?? data?.ctaHref ?? collection;
   const ctaLabel = piece
     ? (data?.ctaLabel?.trim() || "Explore small coins").replace(/\s*→\s*$/, "")
     : "Explore other " + selectedMetal + " pieces";

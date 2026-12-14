@@ -115,6 +115,7 @@ export type BilvaLandingPageProps = {
   howItWorks?: {
     eyebrow?: string;
     title?: string;
+    lede?: string;
     imageSrc?: string;
     ctaLabel?: string;
     ctaHref?: string;
@@ -129,6 +130,14 @@ export type BilvaLandingPageProps = {
     imageAlt?: string;
     imageTag?: string;
     details?: { id: string; num: string; title: string; body: string }[];
+    reviews?: {
+      quote: string;
+      who?: string;
+      name?: string;
+      role?: string;
+      imageSrc?: string;
+      imageAlt?: string;
+    }[];
   } | null;
   nav?: BilvaNavCmsPayload | null;
   footer?: BilvaFooterCmsPayload | null;
