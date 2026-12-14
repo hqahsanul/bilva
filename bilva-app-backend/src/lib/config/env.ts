@@ -181,6 +181,17 @@ const Schema = z.object({
     .union([z.literal("true"), z.literal("false")])
     .default("true")
     .transform((v) => v === "true"),
+  /**
+   * Fixed sign-in code used only while email/OTP delivery is off.
+   * Ignored once SEND_OTP_EMAIL is true or OTP_DELIVERY_URL is set.
+   */
+  CUSTOMER_STATIC_OTP: z
+    .string()
+    .optional()
+    .transform((value) => {
+      const trimmed = value?.trim() ?? "";
+      return /^\d{6}$/.test(trimmed) ? trimmed : undefined;
+    }),
 
   /** Optional — enables AI-enhanced brand sentiment in analytics. */
   OPENAI_API_KEY: z.string().optional(),

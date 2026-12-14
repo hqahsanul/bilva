@@ -249,6 +249,7 @@ services:
       RATE_LIMIT_DISABLED: ${RATE_LIMIT_DISABLED:-false}
       ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-false}
       SEND_OTP_EMAIL: ${SEND_OTP_EMAIL:-false}
+      CUSTOMER_STATIC_OTP: ${CUSTOMER_STATIC_OTP:-000000}
 
       # Object storage — MinIO by default. Override all S3_* in .env to use AWS S3 instead.
       S3_REGION: ${S3_REGION:-us-east-1}
@@ -335,6 +336,7 @@ services:
       RATE_LIMIT_DISABLED: ${RATE_LIMIT_DISABLED:-false}
       ENABLE_SCHEDULER: ${ENABLE_SCHEDULER:-false}
       SEND_OTP_EMAIL: ${SEND_OTP_EMAIL:-false}
+      CUSTOMER_STATIC_OTP: ${CUSTOMER_STATIC_OTP:-000000}
 
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-bilwa}
