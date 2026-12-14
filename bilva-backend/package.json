@@ -9,7 +9,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "seed:catalog": "node dist/scripts/seed-catalog.js",
+    "seed:catalog": "tsx scripts/seed-catalog.ts",
     "test": "tsx --test test/parity.test.ts test/commerce.test.ts",
     "build": "tsc -p tsconfig.json",
     "dev": "tsx watch --env-file=.env.development src/server.ts",
