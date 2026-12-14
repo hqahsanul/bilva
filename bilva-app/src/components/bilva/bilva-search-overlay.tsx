@@ -1,6 +1,7 @@
 "use client";
 
 import {useBilvaGlobalCms} from "@/lib/bilva-nav-context";
+import { SEARCH_CATEGORIES } from "@/data/bilva/search";
 import Image from "next/image";
 import Link from "next/link";
 import { Search, X } from "lucide-react";
@@ -35,11 +36,11 @@ export function BilvaSearchOverlay({
   const trimmed = query.trim();
   const displayQuery = trimmed;
 
-  const {products, categories} = useBilvaGlobalCms();
+  const { products } = useBilvaGlobalCms();
   const previewProducts = products.filter(p => matchQuery(query, [p.title,p.sku,p.category,p.metal,p.subtitle,...(p.tags ?? [])].join(" "))).slice(0,4)
     .map(p => ({ id:p.sku,label:p.title,href:p.href,image:p.imageSrc,alt:p.imageAlt }));
   const suggestionList = [...new Set(previewProducts.map(p => p.label))];
-  const categoryList = categories.filter(c => matchQuery(query, c.label));
+  const categoryList = SEARCH_CATEGORIES.filter(c => matchQuery(query, c.label));
 
   const placeholder =
     data?.placeholder ?? "Search gold coins, silver bars, rudraksh…";

@@ -27,7 +27,7 @@ import {
   NAV_ACCOUNT_MENU,
   type NavMenuChipGroup,
   type NavMenuFeature,
-  type NavMenuItem,
+  NAV_MENU_DEFAULT,
 } from "@/data/bilva/navigation";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { cn } from "@/lib/utils";
@@ -320,20 +320,9 @@ export function BilvaNavbar({
     router.push(q ? `${SEARCH_PATH}?q=${encodeURIComponent(q)}` : SEARCH_PATH);
   };
 
-  const { nav: siteNav, searchOverlay, categories } = useBilvaGlobalCms();
+  const { nav: siteNav, searchOverlay } = useBilvaGlobalCms();
   const navData = data ?? siteNav;
-  const roots = categories.filter(c => !c.parentId);
-  const menuList: NavMenuItem[] = [
-    { label: "Shop all", href: "/search", columns: [
-      { title: "Categories", links: roots },
-      { title: "Subcategories", links: categories.filter(c => c.parentId) },
-    ].filter(column => column.links.length) },
-    ...roots.slice(0, 5).map(c => ({
-      label: c.label, href: c.href,
-      columns: [{ title: c.label, links: categories.filter(child => child.parentId === c.pub_id) }]
-        .filter(column => column.links.length),
-    })),
-  ];
+  const menuList = NAV_MENU_DEFAULT;
   const announcement = resolveNavAnnouncement(navData);
   const openItem = menuList.find((item) => item.label === openMenu) ?? null;
   const brandHref = navData?.brandHref ?? "/";

@@ -13,6 +13,7 @@ import {
   FOOTER_CARE_LINKS,
   FOOTER_LEGAL_LINKS,
   FOOTER_PRE_CTA,
+  FOOTER_SHOP_LINKS,
 } from "@/data/bilva/footer";
 import { BilvaLogo } from "./bilva-logo";
 import type { BilvaFooterCmsPayload } from "@/lib/bilva-landing-page-props";
@@ -30,7 +31,7 @@ export function BilvaFooter({
   const siteFooter = useBilvaGlobalCms().footer;
   const cms = data ?? siteFooter;
   const preCta = { ...FOOTER_PRE_CTA, ...cms?.preCta };
-  const shopLinks = useBilvaGlobalCms().categories;
+  const shopLinks = FOOTER_SHOP_LINKS;
   const careLinks = cms?.careLinks?.length ? cms.careLinks : FOOTER_CARE_LINKS;
   const accountLinks = cms?.accountLinks?.length ? cms.accountLinks : FOOTER_ACCOUNT_LINKS;
   const aboutLinks = cms?.aboutLinks?.length ? cms.aboutLinks : FOOTER_ABOUT_LINKS;

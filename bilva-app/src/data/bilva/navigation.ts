@@ -58,7 +58,7 @@ const weightChips = (base: string, weights: string[], featuredWeights: string[] 
 
 const GOLD_FEATURED_WEIGHTS = ["50 mg", "100 mg", "200 mg", "300 mg"];
 
-/** Built-in menu — used when the API is unreachable or has no menu configured. */
+/** Shared desktop and mobile storefront menu. */
 export const NAV_MENU_DEFAULT: NavMenuItem[] = [
   {
     label: "Gold & Silver",
@@ -69,7 +69,7 @@ export const NAV_MENU_DEFAULT: NavMenuItem[] = [
         links: [
           link("Gold Coins", LAKSHMI_GOLD_COIN_PATH),
           link("Gold Bars", GOLD_COINS_AND_BARS_PATH),
-          link("Small Denominations", GOLD_COINS_AND_BARS_PATH),
+          link("Small Denominations", "/#small-denominations"),
           link("Artistic Coins", GOLD_COINS_AND_BARS_PATH),
           link("All Gold", GOLD_COINS_AND_BARS_PATH),
         ],
