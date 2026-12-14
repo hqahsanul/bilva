@@ -311,14 +311,23 @@ export type AdminStartResponse = {
 };
 
 export type AdminOtpResponse =
-  | { step: "mfa"; challenge_token: string }
-  | {
-      step: "mfa_setup";
-      challenge_token: string;
-      setup: { secret: string; otpauth_url: string };
-    };
+  | (AuthResponse & { step: "session" })
+  | { step: "mfa"; challenge_token: string };
 
 export type AdminMfaResponse = AuthResponse & { mfa_enrolled: boolean };
+
+export type StaffProfile = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  mfaEnabled: boolean;
+};
+
+export type MfaSetupPayload = {
+  secret: string;
+  otpauth_url: string;
+};
 
 const DEMO_MFA_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
 const DEMO_MFA_ENROLLED_KEY = "bilva_demo_mfa_enrolled";
@@ -348,24 +357,35 @@ export async function adminStart(email: string): Promise<AdminStartResponse> {
   });
 }
 
-/** Step 2 — verify the emailed code; returns either authenticator verification or mandatory enrolment. */
+function demoSession(): AuthResponse & { step: "session" } {
+  return {
+    step: "session",
+    access_token: "demo-static-token",
+    expires_in: 60 * 60 * 24 * 7,
+    refresh_token: "demo-refresh-token",
+  };
+}
+
+function storeSession(result: AuthResponse) {
+  setAccessToken(result.access_token, result.expires_in);
+  if (result.refresh_token) setRefreshToken(result.refresh_token);
+}
+
+/** Step 2 — verify the emailed code. Issues a session unless authenticator is enabled in Settings. */
 export async function adminVerifyOtp(email: string, code: string): Promise<AdminOtpResponse> {
   if (!SIX_DIGITS.test(code)) throw new Error("Enter the 6-digit code from your email.");
   if (await inDemoMode()) {
     if (demoMfaEnrolled()) return { step: "mfa", challenge_token: "demo-challenge" };
-    return {
-      step: "mfa_setup",
-      challenge_token: "demo-challenge",
-      setup: {
-        secret: DEMO_MFA_SECRET,
-        otpauth_url: `otpauth://totp/${encodeURIComponent(`Bilva Admin:${email.trim()}`)}?secret=${DEMO_MFA_SECRET}&issuer=${encodeURIComponent("Bilva Admin")}&algorithm=SHA1&digits=6&period=30`,
-      },
-    };
+    const result = demoSession();
+    storeSession(result);
+    return result;
   }
-  return request<AdminOtpResponse>("/auth/admin/verify-otp", {
+  const result = await request<AdminOtpResponse>("/auth/admin/verify-otp", {
     method: "POST",
     body: JSON.stringify({ email: email.trim(), code }),
   });
+  if (result.step === "session") storeSession(result);
+  return result;
 }
 
 /** Step 3 — verify the authenticator code; the session is only issued here. */
@@ -395,9 +415,64 @@ export async function adminVerifyMfa(
       body: JSON.stringify({ challenge_token: challengeToken, code }),
     });
   }
-  setAccessToken(result.access_token, result.expires_in);
-  if (result.refresh_token) setRefreshToken(result.refresh_token);
+  storeSession(result);
   return result;
+}
+
+export async function getStaffProfile(): Promise<StaffProfile> {
+  if (await inDemoMode()) {
+    return {
+      id: "demo-admin",
+      name: "Demo Admin",
+      email: "admin@bilva.example",
+      role: "admin",
+      mfaEnabled: demoMfaEnrolled(),
+    };
+  }
+  return request<StaffProfile>("/auth/me");
+}
+
+function demoOtpAuthUrl(email = "admin@bilva.example") {
+  return `otpauth://totp/${encodeURIComponent(`Bilva Admin:${email}`)}?secret=${DEMO_MFA_SECRET}&issuer=${encodeURIComponent("Bilva Admin")}&algorithm=SHA1&digits=6&period=30`;
+}
+
+export async function startStaffMfaSetup(): Promise<MfaSetupPayload> {
+  if (await inDemoMode()) {
+    return { secret: DEMO_MFA_SECRET, otpauth_url: demoOtpAuthUrl() };
+  }
+  return request<MfaSetupPayload>("/auth/mfa/setup", { method: "POST", body: "{}" });
+}
+
+export async function confirmStaffMfa(code: string): Promise<{ mfaEnabled: boolean }> {
+  if (!SIX_DIGITS.test(code)) throw new Error("Enter the 6-digit code from your authenticator app.");
+  if (await inDemoMode()) {
+    try {
+      window.localStorage.setItem(DEMO_MFA_ENROLLED_KEY, "1");
+    } catch {
+      // Ignore storage access failures.
+    }
+    return { mfaEnabled: true };
+  }
+  return request<{ mfaEnabled: boolean }>("/auth/mfa/confirm", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+}
+
+export async function disableStaffMfa(code: string): Promise<{ mfaEnabled: boolean }> {
+  if (!SIX_DIGITS.test(code)) throw new Error("Enter the 6-digit code from your authenticator app.");
+  if (await inDemoMode()) {
+    try {
+      window.localStorage.removeItem(DEMO_MFA_ENROLLED_KEY);
+    } catch {
+      // Ignore storage access failures.
+    }
+    return { mfaEnabled: false };
+  }
+  return request<{ mfaEnabled: boolean }>("/auth/mfa/disable", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
 }
 
 export async function refresh() {

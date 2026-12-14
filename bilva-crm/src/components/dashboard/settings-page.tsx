@@ -5,7 +5,160 @@ import { toast } from "sonner";
 import { CrmListPage } from "@/components/dashboard/crm-list-page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LoginMfaSetup } from "@/components/login/login-mfa-setup";
+import {
+  confirmStaffMfa,
+  disableStaffMfa,
+  getStaffProfile,
+  startStaffMfaSetup,
+  type MfaSetupPayload,
+} from "@/lib/auth";
 import { getSettings, updateSettings, type CrmSettings } from "@/lib/crm-api";
+import "@/components/login/login-styles.css";
+
+function AuthenticatorCard() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [setup, setSetup] = useState<MfaSetupPayload | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    getStaffProfile()
+      .then((profile) => setEnabled(profile.mfaEnabled))
+      .catch((err) =>
+        toast.error(err instanceof Error ? err.message : "Failed to load authenticator status"),
+      );
+  }, []);
+
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Authenticator update failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="rounded-[8px] border border-[#dce3d8] bg-[#f7f8f5] p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[15px] font-extrabold text-[#1b2320]">Authenticator</h2>
+          <p className="mt-1 max-w-xl text-[13px] font-medium text-[#3d4642]">
+            Sign-in uses the email code by default. Turn this on to also require an authenticator
+            app. You can turn it off here at any time.
+          </p>
+        </div>
+        <span className="rounded-full bg-white px-3 py-1 text-[12px] font-bold text-[#0f5a22]">
+          {enabled == null ? "Loading" : enabled ? "On" : "Off"}
+        </span>
+      </div>
+
+      {enabled === false && !setup ? (
+        <Button
+          type="button"
+          className="mt-4 h-11 rounded-[6px] bg-[#0f5a22] px-5 text-[15px] font-bold text-white hover:bg-[#0b4a1b]"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              setSetup(await startStaffMfaSetup());
+              setCode("");
+            })
+          }
+        >
+          Turn on authenticator
+        </Button>
+      ) : null}
+
+      {setup ? (
+        <div className="mt-4 space-y-3">
+          <LoginMfaSetup
+            secret={setup.secret}
+            otpauthUrl={setup.otpauth_url}
+            title="Add Bilva Admin to your authenticator"
+            text="Scan the code, then enter the 6-digit code to turn authenticator on for the next sign-in."
+          />
+          <Input
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            className="h-11 max-w-xs rounded-[6px] border-[#d5dbd4] bg-white text-[17px] font-extrabold tracking-[0.2em]"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            placeholder="6-digit code"
+          />
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              className="h-11 rounded-[6px] bg-[#0f5a22] px-5 text-[15px] font-bold text-white hover:bg-[#0b4a1b]"
+              disabled={busy || code.length !== 6}
+              onClick={() =>
+                void run(async () => {
+                  await confirmStaffMfa(code);
+                  setEnabled(true);
+                  setSetup(null);
+                  setCode("");
+                  toast.success("Authenticator is on. The next sign-in will ask for it.");
+                })
+              }
+            >
+              Confirm and turn on
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 rounded-[6px] px-5 text-[15px] font-bold"
+              disabled={busy}
+              onClick={() => {
+                setSetup(null);
+                setCode("");
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {enabled ? (
+        <div className="mt-4 space-y-3">
+          <p className="text-[13px] font-medium text-[#3d4642]">
+            Enter the current authenticator code to turn it off. Later sign-ins will use the email
+            code only.
+          </p>
+          <Input
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            className="h-11 max-w-xs rounded-[6px] border-[#d5dbd4] bg-white text-[17px] font-extrabold tracking-[0.2em]"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            placeholder="Current code"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 rounded-[6px] px-5 text-[15px] font-bold"
+            disabled={busy || code.length !== 6}
+            onClick={() =>
+              void run(async () => {
+                await disableStaffMfa(code);
+                setEnabled(false);
+                setCode("");
+                toast.success("Authenticator is off.");
+              })
+            }
+          >
+            Turn off authenticator
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 const EMPTY: CrmSettings = {
   name: "",
@@ -169,6 +322,8 @@ export function SettingsPage() {
               </div>
             </div>
           </div>
+
+          <AuthenticatorCard />
 
           <div className="flex justify-end">
             <Button

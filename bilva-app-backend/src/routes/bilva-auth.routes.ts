@@ -47,9 +47,9 @@ const tokenResponse = (tokens: { accessToken: string; refreshToken: string }) =>
   expires_in: env.JWT_ACCESS_TTL,
 });
 
-/* ─── Admin sign-in: email OTP → authenticator (TOTP) ─────────────────────
- * Session tokens are only issued after step 3. Admins without an authenticator
- * are sent through enrolment on every sign-in until it is completed.
+/* ─── Admin sign-in: email OTP, then authenticator only when enabled ──────
+ * MFA is off until the admin turns it on from Settings. Tokens are issued
+ * after the email code when MFA is off, and after the authenticator when it is on.
  */
 
 const MFA_CHALLENGE_TTL_SECONDS = 10 * 60;
@@ -107,16 +107,12 @@ bilvaAuthRouter.post(
       return;
     }
 
-    const secret = generateTotpSecret();
-    await UserModel.updateOne({ _id: user._id }, { $set: { mfaPendingSecretEnc: encryptMfaSecret(secret) } });
-    res.json({
-      step: "mfa_setup",
-      challenge_token: signMfaChallenge({ sub: user.pub_id, mode: "setup" }),
-      setup: {
-        secret,
-        otpauth_url: totpAuthUrl({ secret, account: user.email }),
-      },
-    });
+    const tokens = issueTokens(user.pub_id, user.role as AppRole);
+    await UserModel.updateOne(
+      { _id: user._id },
+      { $push: { refreshTokenIds: tokens.refreshTokenId }, $set: { lastLoginAt: new Date() } },
+    );
+    res.json({ step: "session", ...tokenResponse(tokens) });
   }),
 );
 
@@ -285,5 +281,94 @@ bilvaAuthRouter.get(
       mfaEnabled: Boolean(user.mfaEnabledAt),
       createdAt: user.createdAt,
     });
+  }),
+);
+
+const mfaCodeBody = z.object({ code: z.string().regex(/^\d{6}$/) });
+
+async function staffUser(sub: string) {
+  const user = await UserModel.findOne({ pub_id: sub }).select("+mfaSecretEnc +mfaPendingSecretEnc");
+  if (!user || !STAFF_ROLES.has(user.role as AppRole)) {
+    throw ApiError.forbidden("Staff access required");
+  }
+  return user;
+}
+
+/** Start authenticator enrolment from Settings. Does not change login until confirmed. */
+bilvaAuthRouter.post(
+  "/mfa/setup",
+  requireAuth,
+  rateLimit({ bucket: "bilva-mfa-setup", windowSeconds: 60, max: 10 }),
+  asyncHandler(async (req, res) => {
+    const user = await staffUser(req.user!.sub);
+    if (user.mfaEnabledAt && user.mfaSecretEnc) {
+      throw ApiError.conflict("Authenticator is already on. Turn it off before setting up a new one.");
+    }
+    const secret = generateTotpSecret();
+    await UserModel.updateOne({ _id: user._id }, { $set: { mfaPendingSecretEnc: encryptMfaSecret(secret) } });
+    res.json({
+      secret,
+      otpauth_url: totpAuthUrl({ secret, account: user.email }),
+    });
+  }),
+);
+
+/** Confirm the code from the authenticator app and require it on the next sign-in. */
+bilvaAuthRouter.post(
+  "/mfa/confirm",
+  requireAuth,
+  rateLimit({ bucket: "bilva-mfa-confirm", windowSeconds: 60, max: 10 }),
+  validate({ body: mfaCodeBody }),
+  asyncHandler(async (req, res) => {
+    const { code } = req.body as z.infer<typeof mfaCodeBody>;
+    const user = await staffUser(req.user!.sub);
+    if (!user.mfaPendingSecretEnc) {
+      throw ApiError.businessRule("Start authenticator setup before confirming a code.");
+    }
+    const step = verifyTotp(decryptMfaSecret(user.mfaPendingSecretEnc), code);
+    if (step === null || (user.mfaLastStep != null && step <= user.mfaLastStep)) {
+      throw ApiError.unauthorized("Invalid authenticator code.");
+    }
+    const changed = await UserModel.updateOne(
+      { _id: user._id, mfaPendingSecretEnc: user.mfaPendingSecretEnc },
+      {
+        $set: {
+          mfaSecretEnc: user.mfaPendingSecretEnc,
+          mfaEnabledAt: new Date(),
+          mfaLastStep: step,
+        },
+        $unset: { mfaPendingSecretEnc: "" },
+      },
+    );
+    if (!changed.modifiedCount) throw ApiError.conflict("Authenticator setup was already finished.");
+    res.json({ mfaEnabled: true });
+  }),
+);
+
+/** Turn authenticator off. The current code is required so a stolen session cannot skip it. */
+bilvaAuthRouter.post(
+  "/mfa/disable",
+  requireAuth,
+  rateLimit({ bucket: "bilva-mfa-disable", windowSeconds: 60, max: 10 }),
+  validate({ body: mfaCodeBody }),
+  asyncHandler(async (req, res) => {
+    const { code } = req.body as z.infer<typeof mfaCodeBody>;
+    const user = await staffUser(req.user!.sub);
+    if (!user.mfaEnabledAt || !user.mfaSecretEnc) {
+      res.json({ mfaEnabled: false });
+      return;
+    }
+    const step = verifyTotp(decryptMfaSecret(user.mfaSecretEnc), code);
+    if (step === null || (user.mfaLastStep != null && step <= user.mfaLastStep)) {
+      throw ApiError.unauthorized("Invalid authenticator code.");
+    }
+    await UserModel.updateOne(
+      { _id: user._id },
+      {
+        $set: { mfaLastStep: step },
+        $unset: { mfaSecretEnc: "", mfaPendingSecretEnc: "", mfaEnabledAt: "" },
+      },
+    );
+    res.json({ mfaEnabled: false });
   }),
 );

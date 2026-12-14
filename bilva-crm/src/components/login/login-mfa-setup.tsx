@@ -6,9 +6,16 @@ import { useEffect, useState } from "react";
 type LoginMfaSetupProps = {
   secret: string;
   otpauthUrl: string;
+  title?: string;
+  text?: string;
 };
 
-export function LoginMfaSetup({ secret, otpauthUrl }: LoginMfaSetupProps) {
+export function LoginMfaSetup({
+  secret,
+  otpauthUrl,
+  title = "Set up your authenticator app",
+  text = "Scan this QR code with Google Authenticator, Microsoft Authenticator or a similar app.",
+}: LoginMfaSetupProps) {
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [copied, setCopied] = useState(false);
 
@@ -38,11 +45,8 @@ export function LoginMfaSetup({ secret, otpauthUrl }: LoginMfaSetupProps) {
 
   return (
     <div className="bilva-login-mfa">
-      <p className="bilva-login-mfa-title">Set up your authenticator app</p>
-      <p className="bilva-login-mfa-text">
-        Scan this QR code with Google Authenticator, Microsoft Authenticator or a similar app. This is required
-        before you can continue.
-      </p>
+      <p className="bilva-login-mfa-title">{title}</p>
+      <p className="bilva-login-mfa-text">{text}</p>
       <div className="bilva-login-mfa-body">
         <div className="bilva-login-mfa-qr">
           {qrDataUrl ? (

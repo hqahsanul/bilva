@@ -4,8 +4,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { LoginCodeInput } from "@/components/login/login-code-input";
 import { LoginField } from "@/components/login/login-field";
 import { ArrowRightIcon, ShieldCheckIcon } from "@/components/login/login-icons";
-import { LoginMfaSetup } from "@/components/login/login-mfa-setup";
 import { adminStart, adminVerifyMfa, adminVerifyOtp, type AdminOtpResponse } from "@/lib/auth";
+
+type MfaChallenge = Extract<AdminOtpResponse, { step: "mfa" }>;
 
 type LoginFormProps = {
   onComplete: () => void;
@@ -24,7 +25,7 @@ export function LoginForm({ onComplete }: LoginFormProps) {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [mfaCode, setMfaCode] = useState("");
-  const [challenge, setChallenge] = useState<AdminOtpResponse | null>(null);
+  const [challenge, setChallenge] = useState<MfaChallenge | null>(null);
   const [devCode, setDevCode] = useState("");
   const [staticOtp, setStaticOtp] = useState(false);
   const [resendIn, setResendIn] = useState(0);
@@ -67,6 +68,10 @@ export function LoginForm({ onComplete }: LoginFormProps) {
 
   async function submitOtp(code = otp) {
     const result = await adminVerifyOtp(email, code);
+    if (result.step === "session") {
+      onComplete();
+      return;
+    }
     setChallenge(result);
     setMfaCode("");
     setStep(3);
@@ -120,8 +125,8 @@ export function LoginForm({ onComplete }: LoginFormProps) {
     }, "Unable to resend the code.");
   }
 
-  const setup = challenge?.step === "mfa_setup" ? challenge.setup : null;
   const buttonLabel = step === 1 ? "Continue" : step === 2 ? "Verify OTP" : "Verify code";
+  const stepLabel = step === 3 ? "Authenticator" : `Step ${step} of 2`;
 
   return (
     <div className="bilva-login-card">
@@ -136,7 +141,7 @@ export function LoginForm({ onComplete }: LoginFormProps) {
       </div>
       <h1>Sign in to Bilva Admin</h1>
       <p className="bilva-login-step" aria-live="polite">
-        Step {step} of 3
+        {stepLabel}
       </p>
 
       <form onSubmit={handleSubmit} noValidate>
@@ -191,15 +196,10 @@ export function LoginForm({ onComplete }: LoginFormProps) {
 
         {step === 3 ? (
           <>
-            {setup ? <LoginMfaSetup secret={setup.secret} otpauthUrl={setup.otpauth_url} /> : null}
             <LoginCodeInput
               id="mfa"
-              label="Enter code"
-              hint={
-                setup
-                  ? "Enter the 6-digit code shown in your authenticator app to finish setup."
-                  : "Enter the verification code to continue."
-              }
+              label="Authenticator code"
+              hint="Enter the 6-digit code from your authenticator app."
               value={mfaCode}
               onChange={setMfaCode}
               onComplete={(code) => void run(() => submitMfa(code), "Unable to verify the code.")}
