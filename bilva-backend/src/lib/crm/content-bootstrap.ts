@@ -404,7 +404,10 @@ export async function importLandingMedia() {
   };
 
   let images = 0;
-  const rewrite = async (value: unknown): Promise<{ next: unknown; changed: boolean }> => {
+  const rewrite = async (
+    value: unknown,
+    seen = new WeakSet<object>(),
+  ): Promise<{ next: unknown; changed: boolean }> => {
     if (typeof value === "string") {
       if (value.includes("/media/landing/")) return { next: value, changed: false };
       const sourcePath = toPublicImagePath(value);
@@ -416,27 +419,30 @@ export async function importLandingMedia() {
       }
       return { next: value, changed: false };
     }
+    if (!value || typeof value !== "object") return { next: value, changed: false };
+    if (seen.has(value)) return { next: value, changed: false };
+    seen.add(value);
     if (Array.isArray(value)) {
       let changed = false;
       const next = [];
       for (const item of value) {
-        const result = await rewrite(item);
+        const result = await rewrite(item, seen);
         changed = changed || result.changed;
         next.push(result.next);
       }
       return { next, changed };
     }
-    if (value && typeof value === "object") {
-      let changed = false;
-      const next: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-        const result = await rewrite(v);
-        changed = changed || result.changed;
-        next[k] = result.next;
-      }
-      return { next, changed };
+    const raw = value as { toObject?: () => Record<string, unknown> };
+    const source = typeof raw.toObject === "function" ? raw.toObject() : (value as Record<string, unknown>);
+    let changed = false;
+    const next: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(source)) {
+      if (k.startsWith("$") || k.startsWith("_")) continue;
+      const result = await rewrite(v, seen);
+      changed = changed || result.changed;
+      next[k] = result.next;
     }
-    return { next: value, changed: false };
+    return { next, changed };
   };
 
   let sections = 0;
@@ -508,31 +514,37 @@ export async function syncPublicMediaUrls() {
     return value;
   };
 
-  const rewriteValue = (value: unknown): { next: unknown; changed: boolean } => {
+  const rewriteValue = (
+    value: unknown,
+    seen = new WeakSet<object>(),
+  ): { next: unknown; changed: boolean } => {
     if (typeof value === "string") {
       const next = rewriteString(value);
       return { next, changed: next !== value };
     }
+    if (!value || typeof value !== "object") return { next: value, changed: false };
+    if (seen.has(value)) return { next: value, changed: false };
+    seen.add(value);
     if (Array.isArray(value)) {
       let changed = false;
       const next = value.map((item) => {
-        const result = rewriteValue(item);
+        const result = rewriteValue(item, seen);
         changed = changed || result.changed;
         return result.next;
       });
       return { next, changed };
     }
-    if (value && typeof value === "object") {
-      let changed = false;
-      const next: Record<string, unknown> = {};
-      for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-        const result = rewriteValue(item);
-        changed = changed || result.changed;
-        next[key] = result.next;
-      }
-      return { next, changed };
+    const raw = value as { toObject?: () => Record<string, unknown> };
+    const source = typeof raw.toObject === "function" ? raw.toObject() : (value as Record<string, unknown>);
+    let changed = false;
+    const next: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(source)) {
+      if (key.startsWith("$") || key.startsWith("_")) continue;
+      const result = rewriteValue(item, seen);
+      changed = changed || result.changed;
+      next[key] = result.next;
     }
-    return { next: value, changed: false };
+    return { next, changed };
   };
 
   let sections = 0;
