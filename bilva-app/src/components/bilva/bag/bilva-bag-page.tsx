@@ -166,16 +166,18 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
                         <p className="mt-1 font-sans text-[13.5px] font-medium text-[#6A736C]">
                           {line.meta}
                         </p>
-                        <p className="mt-2 inline-flex items-center gap-1.5 font-sans text-[13.5px] font-medium text-[#3E4E46]">
-                          {line.packagingKind === "gift" ? <Gift size={14} /> : <Box size={14} />}
-                          {line.packaging}
-                        </p>
-                        <Link
-                          href={line.href}
-                          className="mt-2 inline-flex font-sans text-[13.5px] font-semibold text-[#1F6B45] underline underline-offset-4"
-                        >
-                          Edit details
-                        </Link>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                          <p className="inline-flex items-center gap-1.5 font-sans text-[13.5px] font-medium text-[#3E4E46]">
+                            {line.packagingKind === "gift" ? <Gift size={14} /> : <Box size={14} />}
+                            <span>{line.packaging}</span>
+                          </p>
+                          <Link
+                            href={line.href}
+                            className="inline-flex h-8 items-center rounded-full border border-[#C9D7CC] bg-[#F3F7F3] px-3 font-sans text-[12.5px] font-semibold text-[#1F6B45] transition-colors hover:border-[#1F6B45] hover:bg-[#E7F0E8]"
+                          >
+                            Edit details
+                          </Link>
+                        </div>
                       </div>
                       <div className="col-span-2 flex items-center justify-between gap-3 sm:col-span-1 sm:justify-end">
                         <div className="inline-flex items-center rounded-[8px] border border-[#E4DDD2] bg-white">
