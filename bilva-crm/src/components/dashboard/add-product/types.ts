@@ -1,3 +1,20 @@
+export function documentSlotsForProduct(product: {
+  metal?: string | null;
+  productType?: string | null;
+  category?: string | null;
+}) {
+  const blob = `${product.metal ?? ""} ${product.productType ?? ""} ${product.category ?? ""}`.toLowerCase();
+  if (/rudrak|mukhi/.test(blob)) return ["Microscopy details", "Bead-specific report", "Care guide"];
+  if (/corporate/.test(blob)) return ["Product certificate", "Presentation specification", "Fulfilment terms"];
+  if (/gift/.test(blob)) return ["Product certificate", "Presentation details", "Delivery terms"];
+  if (/gem|sapphire|ruby|emerald|stone/.test(blob) && !/gold|silver/.test(blob)) {
+    return ["Gem identification", "Treatment disclosure", "Stone specifications"];
+  }
+  if (/silver/.test(blob)) return ["Assay report", "Authenticity note", "Product certificate"];
+  if (/gold/.test(blob)) return ["Purity assay report", "Hallmark / authentication", "Product certificate"];
+  return ["Product details", "Care guide", "Delivery terms"];
+}
+
 export type WizardMetal = "Gold" | "Silver";
 export type SaleMode = "schedule" | "immediate";
 export type DocStatus = "Pending" | "Verified" | "Ready";

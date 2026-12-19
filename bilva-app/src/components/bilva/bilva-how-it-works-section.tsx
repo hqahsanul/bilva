@@ -2,6 +2,7 @@
 
 import {useCatalogSuggestions} from "@/lib/bilva-nav-context";
 import Image from "next/image";
+import { browserLoadsMedia } from "@/lib/bilva-media-src";
 
 import { HOW_IT_WORKS_STEPS, HOW_IT_WORKS_TRUST_POINTS } from "@/data/bilva/how-it-works";
 import { GOLD_COINS_AND_BARS_PATH } from "@/lib/bilva-collection-routes";
@@ -153,6 +154,7 @@ function ProductShowcaseCard({
           src={imageSrc || product.imageSrc}
           alt={product.imageAlt}
           fill
+          unoptimized={browserLoadsMedia(imageSrc || product.imageSrc)}
           className="object-cover object-center"
           sizes={isDesktop ? "335px" : "100vw"}
           priority
@@ -447,7 +449,6 @@ export function BilvaHowItWorksSection({
             style={{ fontSize: "clamp(0.95rem, 2cqw, 1.15rem)", borderBottomWidth: "2px" }}
           >
             <span>{exploreLabel}</span>
-            <span className="leading-none transition-transform group-hover:translate-x-0.5">→</span>
           </Link>
         </div>
 

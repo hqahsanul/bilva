@@ -145,7 +145,7 @@ function MegaMenuFeatureCard({
           {feature.headline}
         </p>
         <span className="mt-3 text-[12px] font-medium text-[#387C71] transition-colors group-hover:underline">
-          {feature.cta} →
+          {feature.cta}<span data-link-arrow> →</span>
         </span>
       </div>
     </Link>
@@ -154,8 +154,10 @@ function MegaMenuFeatureCard({
 
 export function BilvaNavbar({
   data,
+  productPage = false,
 }: {
   data?: BilvaNavCmsPayload | null;
+  productPage?: boolean;
 } = {}) {
   const pathname = usePathname();
   const router = useRouter();
@@ -350,7 +352,7 @@ export function BilvaNavbar({
       <header className="w-full bg-[#FAF8F5] border-b border-[#EAE6DF] relative">
         <div className={frameClass}>
           {/* TIER 1: Mobile = centered logo; Desktop = logo left + utilities right */}
-          <div className="relative flex items-center justify-between h-[72px] sm:h-[80px] md:h-[86px]">
+          <div className="relative flex items-center justify-between h-[108px] sm:h-[120px] md:h-[132px]">
             {/* Mobile hamburger */}
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -366,7 +368,7 @@ export function BilvaNavbar({
               className="absolute left-1/2 top-1/2 z-[1] flex -translate-x-1/2 -translate-y-1/2 items-center cursor-pointer lg:static lg:left-auto lg:top-auto lg:z-auto lg:mr-auto lg:translate-x-0 lg:translate-y-0"
               aria-label={brandLabel}
             >
-              <BilvaLogo variant="navbar" />
+              <BilvaLogo variant={productPage ? "product" : "navbar"} />
             </Link>
 
             {/* Right utilities: Search | Account | Wishlist | Bag.
@@ -556,7 +558,7 @@ export function BilvaNavbar({
 
         {/* TIER 2: Centered Navigation Categories Row (Desktop) */}
         <div className={cn("hidden lg:block", frameClass)}>
-          <nav ref={navMenuBarRef} className="flex items-center justify-center gap-12 xl:gap-16 h-[58px] relative">
+          <nav ref={navMenuBarRef} className="relative -ml-2 flex h-[68px] items-center justify-between pt-1.5">
             {menuList.map((item) => {
               const isOpen = openMenu === item.label;
               const isRouteActive =
@@ -785,7 +787,7 @@ export function BilvaNavbar({
                         className="block py-0.5 font-medium text-[#387C71]"
                         onClick={() => setIsMobileMenuOpen(false)}
                       >
-                        {item.feature.cta} →
+                        {item.feature.cta}<span data-link-arrow> →</span>
                       </Link>
                     ) : null}
                   </div>

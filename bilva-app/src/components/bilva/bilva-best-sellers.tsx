@@ -25,6 +25,7 @@ export function BilvaBestSellers({
   const viewAllHref = data?.viewAllHref ?? BEST_SELLERS_PATH;
   const viewAllLabel = data?.viewAllLabel ?? "View all best sellers";
   const [activeSlide, setActiveSlide] = useState(0);
+  const [slideCount, setSlideCount] = useState(1);
   // Hooks below must run unconditionally — empty CMS shelf renders null after hooks.
   const { has: isWishlisted, toggle: toggleWishlistItem } = useBilvaWishlist();
   const { add: addToBag, has: isInBag, remove: removeFromBag } = useBilvaBag();
@@ -68,25 +69,28 @@ export function BilvaBestSellers({
       const container = scrollContainerRef.current;
       if (!container) return;
       const cards = getCards();
-      const clamped = Math.min(products.length - 1, Math.max(0, index));
+      const clamped = (index + slideCount) % slideCount;
       const card = cards[clamped];
       if (!card) return;
 
       // offsetLeft is relative to this positioned scroll container
-      container.scrollTo({ left: card.offsetLeft, behavior: "smooth" });
+      container.scrollTo({
+        left: card.offsetLeft,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
       setActiveSlide(clamped);
     },
-    [getCards],
+    [getCards, slideCount],
   );
 
   const scrollPrev = () => {
-    const next = (activeSlide - 1 + products.length) % products.length;
-    scrollToIndex(next);
+    scrollToIndex(activeSlide - 1);
   };
 
   const scrollNext = () => {
-    const next = (activeSlide + 1) % products.length;
-    scrollToIndex(next);
+    scrollToIndex(activeSlide + 1);
   };
 
   useEffect(() => {
@@ -110,9 +114,21 @@ export function BilvaBestSellers({
       setActiveSlide(closest);
     };
 
+    const resize = new ResizeObserver(() => {
+      const cards = getCards();
+      const max = container.scrollWidth - container.clientWidth;
+      setSlideCount(Math.max(1, cards.filter((c) => c.offsetLeft <= max + 2).length));
+      syncActiveFromScroll();
+    });
+    resize.observe(container);
+    container.addEventListener("scrollend", syncActiveFromScroll);
     container.addEventListener("scroll", syncActiveFromScroll, { passive: true });
-    return () => container.removeEventListener("scroll", syncActiveFromScroll);
-  }, [getCards]);
+    return () => {
+      resize.disconnect();
+      container.removeEventListener("scroll", syncActiveFromScroll);
+      container.removeEventListener("scrollend", syncActiveFromScroll);
+    };
+  }, [getCards, products.length]);
 
   if (!products.length) return null;
 
@@ -176,9 +192,6 @@ export function BilvaBestSellers({
                 className="mt-4 inline-flex items-center gap-1.5 text-[13.5px] font-sans font-medium text-[#0A2D23] hover:text-[#A67C44] transition-colors border-b border-[#0A2D23] hover:border-[#A67C44] pb-0.5 group cursor-pointer sm:hidden"
               >
                 <span>{viewAllLabel}</span>
-                <span className="text-[15px] leading-none transition-transform group-hover:translate-x-1">
-                  →
-                </span>
               </Link>
             </div>
 
@@ -189,9 +202,6 @@ export function BilvaBestSellers({
                 className="text-[14.5px] font-sans font-medium text-[#0A2D23] hover:text-[#A67C44] transition-colors border-b border-[#0A2D23] hover:border-[#A67C44] pb-0.5 group cursor-pointer inline-flex items-center gap-1.5"
               >
                 <span>{viewAllLabel}</span>
-                <span className="text-[15px] leading-none transition-transform group-hover:translate-x-1">
-                  →
-                </span>
               </Link>
               <div className="flex items-center gap-2">
                 <button
@@ -242,6 +252,9 @@ export function BilvaBestSellers({
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                     priority={idx < 2}
                   />
+                  <span className="pointer-events-none absolute left-3 top-3 rounded-full border border-[#CDB995] bg-[#DEF3DE] px-3 py-1 font-sans text-[13px] font-semibold leading-4 text-[#123F39] shadow-sm">
+                    Best seller
+                  </span>
 
                   <button
                     type="button"
@@ -332,7 +345,7 @@ export function BilvaBestSellers({
 
         <div className="mt-6 flex items-center justify-end gap-4 sm:mt-7">
           <div className="flex items-center gap-1.5">
-            {products.map((_, i) => (
+            {products.slice(0, slideCount).map((_, i) => (
               <button
                 key={i}
                 type="button"
@@ -346,8 +359,7 @@ export function BilvaBestSellers({
           </div>
 
           <span className="font-sans text-[12px] font-medium tracking-wider text-[#0A2D23] sm:text-[12.5px]">
-            {String(activeSlide + 1).padStart(2, "0")} /{" "}
-            {String(products.length).padStart(2, "0")}
+            {String(activeSlide + 1).padStart(2, "0")} / {String(slideCount).padStart(2, "0")}
           </span>
         </div>
       </div>

@@ -43,6 +43,8 @@ const BilvaOrderSchema = new Schema(
     totalAmount: { type: Number, required: true, min: 0, default: 0 },
     packaging: { type: Number, required: true, min: 0, default: 150 },
     insurance: { type: Number, required: true, min: 0, default: 0 },
+    couponCode: { type: String, trim: true, uppercase: true, default: "" },
+    discountAmount: { type: Number, min: 0, default: 0 },
     shippingAddress: { type: String, required: true, trim: true, default: "" },
     shippingAddressLines: { type: [String], default: [] },
     pin: { type: String, trim: true, default: "" },

@@ -146,6 +146,11 @@ function serializeProductCard(p: {
   photos?: Array<{ url: string; isCover?: boolean | null; sortOrder?: number | null }>;
   purity?: string | null;
   metalWeightG?: number | null;
+  finish?: string | null;
+  design?: string | null;
+  shape?: string | null;
+  hallmarkRef?: string | null;
+  shortDescription?: string | null;
   collectionName?: string | null;
   productType?: string | null;
   metal?: string | null;
@@ -167,6 +172,7 @@ function serializeProductCard(p: {
     numericPrice: p.price,
     imageSrc: cover?.url || "/icon-192.png",
     imageAlt: p.name,
+    description: p.shortDescription || "",
     href: productHref({
       sku: p.sku,
       productType: p.productType,
@@ -178,6 +184,10 @@ function serializeProductCard(p: {
     metal: p.metal ?? "",
     purity: p.purity ?? "",
     weightG: p.metalWeightG ?? null,
+    finish: p.finish ?? "",
+    design: p.design ?? "",
+    shape: p.shape ?? "",
+    hallmark: p.hallmarkRef ?? "",
     productType: p.productType ?? "",
     category: p.category ?? "",
     collectionName: p.collectionName ?? "",

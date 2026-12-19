@@ -51,12 +51,26 @@ export const LAKSHMI_GOLD_COIN_DATA = {
       { id: "assay", title: "Purity Assay Report", caption: "Purity assay report", lines: ["Material", "Purity", "Net Weight", "Remarks"] },
       { id: "hallmark", title: "Hallmark / Authentication", caption: "Hallmark / authentication", lines: ["Product", "Metal", "Purity", "Details"] },
       { id: "certificate", title: "Product Certificate", caption: "Product certificate", lines: ["Product", "Metal", "Purity", "Weight"] },
+      { id: "invoice", title: "Purchase Invoice", caption: "Purchase invoice", lines: ["Product", "Weight", "Price", "Tax"] },
+      { id: "care", title: "Care Guide", caption: "Care guide", lines: ["Handling", "Storage", "Cleaning", "Notes"] },
     ],
     trust: [
       { id: "heritage", label: "100 years of retail heritage" },
-      { id: "dispatch", label: "Secure insured dispatch" },
+      { id: "dispatch", label: "Secure dispatch" },
       { id: "docs", label: "Product-specific documentation" },
     ],
+  },
+  support: {
+    title: "Every question deserves a clear answer.",
+    questions: [
+      ["How is purity verified?", "Available assay and product-specific certificates are listed above. Confirm the documents included with your selected product before purchase."],
+      ["When is the final gold price confirmed?", "The price shown reflects the current gold rate. Review the final amount at checkout before paying."],
+      ["Is my delivery insured?", "Eligible deliveries include insured shipping. Contact our team to confirm coverage for your order."],
+      ["What is the return or cancellation policy?", "Eligibility depends on the piece and its condition. Check our returns policy or contact us with your order number before dispatch."],
+    ],
+    guidance: "A considered purchase deserves personal guidance.",
+    description: "Our team can help with product details, gifting and delivery questions.",
+    notice: "Confirm product details, pricing and policies before purchase.",
   },
   reviews: {
     eyebrow: "VOICES OF TRUST",

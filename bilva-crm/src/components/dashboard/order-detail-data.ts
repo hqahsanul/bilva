@@ -40,6 +40,8 @@ export type OrderDetail = {
     subtotal: string;
     packaging: string;
     insurance: string;
+    discount?: string;
+    coupon?: string;
     totalPaid: string;
     statusTitle: string;
     statusDetail: string;

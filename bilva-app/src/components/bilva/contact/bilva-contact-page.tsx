@@ -102,6 +102,10 @@ export function BilvaContactPage({ rich }: { rich?: RichPagePayload | null } = {
   const [isTopicOpen, setIsTopicOpen] = useState(false);
   const [orderNumber, setOrderNumber] = useState("");
   const [message, setMessage] = useState("");
+  useEffect(() => {
+    const enquiry = new URLSearchParams(window.location.search).get("productEnquiry");
+    if (enquiry) setMessage(enquiry.slice(0, 500));
+  }, []);
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<ContactErrors>({});
   const [saving, setSaving] = useState(false);

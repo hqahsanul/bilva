@@ -23,7 +23,8 @@ import {
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { BAG_PAGE, type BagLine } from "@/data/bilva/bag";
 import { useBilvaBag, type BilvaBagEntry } from "@/lib/bilva-bag-store";
-import { isAccountSku } from "@/lib/bilva-account-commerce";
+import { isAccountSku, readGiftNote, writeOfferCode, type GiftNote } from "@/lib/bilva-account-commerce";
+import { apiBase } from "@/lib/bilva-api-base";
 import {
   BilvaBagAttentionCard,
   BilvaEmptyBagState,
@@ -83,12 +84,60 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
   const related = suggestions.filter(p => !extras.some(e => e.id === p.sku)).slice(0,2).map(p => ({...p, id:p.sku, meta:p.subtitle}));
   const showAttention = !attentionDismissed && attentionFromUrl && lines.length > 0;
 
+  const [offers, setOffers] = useState<{ code: string; title: string; detail: string }[]>([]);
+  const [coupon, setCoupon] = useState("");
+  const [discount, setDiscount] = useState(0);
+  const [couponError, setCouponError] = useState("");
+  const [gift, setGift] = useState<GiftNote | null>(null);
   const pieceCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   const itemsTotal = useMemo(
     () => lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0),
     [lines],
   );
   const hasOrderableSku = bagItems.every((item) => isAccountSku(item.id));
+  const payable = Math.max(0, itemsTotal - discount + (gift?.price || 0));
+
+  useEffect(() => {
+    setGift(readGiftNote());
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch(apiBase() + "/catalog/offers")
+      .then((res) => (res.ok ? res.json() : { items: [] }))
+      .then((body: { items?: { code: string; title: string; detail: string }[] }) => {
+        if (!cancelled) setOffers(body.items ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setOffers([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function applyCoupon(e: React.FormEvent) {
+    e.preventDefault();
+    const code = coupon.trim().toUpperCase();
+    if (!code) return;
+    setCouponError("");
+    try {
+      const res = await fetch(apiBase() + "/catalog/offers/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, subtotal: itemsTotal }),
+      });
+      const body = (await res.json()) as { discount?: number; error?: { message?: string } };
+      if (!res.ok) throw new Error(body.error?.message || "That code could not be applied.");
+      setDiscount(body.discount || 0);
+      setCoupon(code);
+      writeOfferCode(code);
+    } catch (err) {
+      setDiscount(0);
+      writeOfferCode("");
+      setCouponError(err instanceof Error ? err.message : "That code could not be applied.");
+    }
+  }
 
   function setQuantity(id: string, next: number) {
     setBagQuantity(id, Math.max(1, next));
@@ -285,6 +334,12 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
                   </span>
                   <span className="font-semibold text-[#143028]">{formatInr(itemsTotal)}</span>
                 </div>
+                {gift ? (
+                  <div className="flex justify-between">
+                    <span>Gift presentation · {gift.presentation}</span>
+                    <span className="font-semibold text-[#143028]">{formatInr(gift.price)}</span>
+                  </div>
+                ) : null}
                 <div className="flex justify-between">
                   <span>{copy.deliveryLabel}</span>
                   <span>{copy.deliveryValue}</span>
@@ -299,6 +354,48 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
                 <BilvaRatesBanner />
               </div>
 
+              <form onSubmit={(e) => void applyCoupon(e)} className="mt-4">
+                <p className="font-sans text-[14px] font-semibold text-[#143028]">{copy.codeTitle}</p>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    value={coupon}
+                    onChange={(e) => setCoupon(e.target.value.toUpperCase())}
+                    placeholder={copy.codePlaceholder}
+                    aria-label={copy.codePlaceholder}
+                    className="h-11 min-w-0 flex-1 rounded-[8px] border border-[#C5C9B4] bg-white px-3 font-sans text-[14px] text-[#1A3324] outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="h-11 shrink-0 rounded-[8px] bg-[#1A3324] px-4 font-sans text-[14px] font-semibold text-white"
+                  >
+                    {copy.codeAction}
+                  </button>
+                </div>
+                {couponError ? (
+                  <p className="mt-2 font-sans text-[12.5px] font-medium text-[#8A3B2A]">{couponError}</p>
+                ) : null}
+                {discount > 0 ? (
+                  <p className="mt-2 flex justify-between font-sans text-[14px] font-medium text-[#1F6B45]">
+                    <span>Offer {coupon}</span>
+                    <span>−{formatInr(discount)}</span>
+                  </p>
+                ) : null}
+                <p className="mt-3 font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#5C6B62]">
+                  {copy.offersLabel}
+                </p>
+                {offers.length ? (
+                  <ul className="mt-2 space-y-1.5">
+                    {offers.map((offer) => (
+                      <li key={offer.code} className="font-sans text-[13.5px] font-medium text-[#3E4E46]">
+                        <span className="font-semibold text-[#143028]">{offer.title}</span>
+                        {offer.detail ? ` · ${offer.detail}` : ""} · {offer.code}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1 font-sans text-[12.5px] font-medium text-[#5C6B62]">{copy.offersNote}</p>
+                )}
+              </form>
               <p className="mt-4 text-sm">Active product discounts are included in the price.</p>
               <div className="mt-5 border-t border-[#D5DECE] pt-4">
                 <div className="flex items-end justify-between">
@@ -306,7 +403,7 @@ export function BilvaBagPage({ chrome }: { chrome?: CommerceChromePayload | null
                     {copy.estimateLabel}
                   </p>
                   <p className="font-serif text-[1.7rem] font-semibold text-[#143028]">
-                    {formatInr(itemsTotal)}
+                    {formatInr(payable)}
                   </p>
                 </div>
                 <p className="mt-1 font-sans text-[12.5px] font-medium text-[#5C6B62]">

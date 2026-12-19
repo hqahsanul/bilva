@@ -161,7 +161,7 @@ export function BilvaSearchOverlay({
                     style={{ color: TEAL }}
                   >
                     {viewProductLabel}
-                    <span aria-hidden>→</span>
+                    <span data-link-arrow aria-hidden>→</span>
                   </Link>
                 </div>
               </div>
@@ -178,7 +178,7 @@ export function BilvaSearchOverlay({
           style={{ color: TEAL }}
         >
           {displayQuery ? `${viewAllLabel} for ${displayQuery}` : viewAllLabel}
-          <span aria-hidden>→</span>
+          <span data-link-arrow aria-hidden>→</span>
         </Link>
       </div>
     </div>

@@ -1,10 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import { browserLoadsMedia } from "@/lib/bilva-media-src";
 import Link from "next/link";
 
 import { HOME_COLLECTIONS } from "@/data/bilva/collections";
-import { ArrowUpRight } from "lucide-react";
 import styles from "./bilva-collections-section.module.css";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 
@@ -55,9 +55,6 @@ export function BilvaCollectionsSection({
               className="inline-flex items-center gap-1.5 text-[14px] sm:text-[15px] font-sans font-medium text-[#0A2D23] hover:text-[#A67C44] transition-colors border-b border-[#A67C44] hover:border-[#A67C44] pb-0.5 group cursor-pointer max-sm:w-full max-sm:justify-between"
             >
               <span>{viewAllLabel}</span>
-              <span className="text-[16px] leading-none transition-transform group-hover:translate-x-1">
-                →
-              </span>
             </Link>
           </div>
         </div>
@@ -75,6 +72,7 @@ export function BilvaCollectionsSection({
                 src={item.image}
                 alt={item.alt}
                 fill
+                unoptimized={browserLoadsMedia(item.image)}
                 className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.05]"
                 sizes={(index === 0 || index === 4) ? "(min-width: 1024px) 66vw, 100vw" : "(min-width: 640px) 50vw, 100vw"}
               />
@@ -85,9 +83,6 @@ export function BilvaCollectionsSection({
                 </h3>
                 <div className="inline-flex items-center gap-1.5 font-sans text-[13px] lg:text-[clamp(13px,1.22vw,17px)] text-white mt-1">
                   <span>Explore collection</span>
-                  <span className="inline-flex items-center justify-center w-5 h-5 rounded-full border border-white/60 text-white text-[11px] group-hover:border-white group-hover:bg-white group-hover:text-[#0A2D23] transition-all">
-                    <ArrowUpRight size={15} strokeWidth={1.6} aria-hidden />
-                  </span>
                 </div>
               </div>
             </Link>

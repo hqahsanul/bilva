@@ -149,7 +149,7 @@ export function BilvaBagQuickView({
             className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-[#0B6B5C] py-2.5 font-sans text-[13px] font-semibold text-white transition-colors hover:bg-[#095548]"
           >
             Review Bag
-            <span aria-hidden>→</span>
+            <span data-link-arrow aria-hidden>→</span>
           </Link>
           <button
             type="button"

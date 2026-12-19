@@ -17,6 +17,7 @@ import {
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { LATEST_ORDER_DATA } from "@/data/bilva/latest-order";
 import { fetchCustomerOrders, type CustomerOrder } from "@/lib/bilva-customer-session";
+import { listAccountInvoices, type AccountInvoice } from "@/lib/bilva-account-commerce";
 import { useCustomerSession } from "@/lib/bilva-customer-session-context";
 import styles from "./bilva-latest-order-page.module.css";
 
@@ -54,6 +55,7 @@ export function BilvaLatestOrderPage() {
   const headingId = useId();
   const { user } = useCustomerSession();
   const [orders, setOrders] = useState<CustomerOrder[] | null>(null);
+  const [invoices, setInvoices] = useState<AccountInvoice[]>([]);
   const [activePill, setActivePill] = useState<string>("overview");
 
   useEffect(() => {
@@ -61,6 +63,15 @@ export function BilvaLatestOrderPage() {
     void fetchCustomerOrders().then((next) => {
       if (!cancelled) setOrders(next);
     });
+    if (user) {
+      void listAccountInvoices()
+        .then((res) => {
+          if (!cancelled) setInvoices(res.items);
+        })
+        .catch(() => {
+          if (!cancelled) setInvoices([]);
+        });
+    }
     return () => {
       cancelled = true;
     };
@@ -154,6 +165,17 @@ export function BilvaLatestOrderPage() {
               </div>
 
               <p className={styles["subtitle"]}>Certificates and invoices appear here after a purchase.</p>
+              {invoices.length > 0 ? (
+                <ul className="mt-3 flex flex-col gap-2">
+                  {invoices.map((invoice) => (
+                    <li key={invoice.id} className={styles["subtitle"]}>
+                      {invoice.invoiceNumber} ·{" "}
+                      <Link href={`/invoices/${invoice.orderId}`}>{invoice.orderId}</Link> · {invoice.total} · GST{" "}
+                      {invoice.gst} · {invoice.status}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
 
               <Link href={documents.ctaHref} className={styles["libraryLink"]}>
                 <span>{documents.ctaLabel}</span>

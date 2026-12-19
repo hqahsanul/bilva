@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useEffect, type ReactNode } from "react";
 import Image from "next/image";
+import { browserLoadsMedia } from "@/lib/bilva-media-src";
 import Link from "next/link";
 import { Flame, Mountain, HandHeart, Briefcase } from "lucide-react";
 
@@ -187,9 +188,6 @@ export function BilvaGiftingSection({
             className="shrink-0 inline-flex items-center gap-1.5 text-[14px] sm:text-[15px] font-serif font-medium text-[#0A2D23] hover:text-[#A67C44] border-b border-[#C5A059] hover:border-[#A67C44] pb-0.5 transition-colors group"
           >
             <span>{exploreLabel}</span>
-            <span className="text-[16px] leading-none transition-transform group-hover:translate-x-0.5">
-              →
-            </span>
           </Link>
         </div>
 
@@ -201,6 +199,7 @@ export function BilvaGiftingSection({
               src={active.imageSrc}
               alt={active.imageAlt}
               fill
+              unoptimized={browserLoadsMedia(active.imageSrc)}
               className="object-cover object-[center_42%] transition-opacity duration-500"
               sizes="(max-width: 1280px) 100vw, 1280px"
               priority

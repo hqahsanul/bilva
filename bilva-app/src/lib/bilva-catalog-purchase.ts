@@ -9,9 +9,10 @@ export function resolvePurchaseCopy(input: {
   description: string;
 }) {
   const catalog = input.catalog;
+  const story = catalog?.description?.trim();
   return {
     title: catalog?.title || input.cmsTitle || input.title,
-    description: catalog?.subtitle || input.cmsDescription || input.description,
+    description: input.cmsDescription?.trim() || (story && story.length > 40 ? story : "") || input.description,
     unitPrice: catalog && catalog.numericPrice > 0 ? catalog.numericPrice : null,
     sku: catalog?.sku ?? null,
     imageSrc: catalog?.imageSrc,

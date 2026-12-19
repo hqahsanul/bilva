@@ -37,6 +37,11 @@ export function BilvaLakshmiGoldSelection({
     description: copy.description,
     imageSrc: copy.imageSrc || data.product.imageSrc,
     imageAlt: copy.imageAlt || data.product.imageAlt,
+    specs: data.product.specs.map((spec) => {
+      if (spec.id === "purity" && catalog?.purity) return { ...spec, value: catalog.purity };
+      if (spec.id === "finish" && catalog?.finish) return { ...spec, value: catalog.finish };
+      return spec;
+    }),
   };
   const { selection } = data;
   const router = useRouter();

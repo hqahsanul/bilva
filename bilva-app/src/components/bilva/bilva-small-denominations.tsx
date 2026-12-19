@@ -2,7 +2,6 @@
 
 import { useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { cn } from "@/lib/utils";
@@ -341,7 +340,6 @@ export function BilvaSmallDenominations({
                   className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-[#064E3B] px-4 py-3 font-sans text-[14px] font-medium tracking-[0.02em] text-white shadow-xs transition-all hover:bg-[#033629] active:scale-[0.99]"
                 >
                   <span>{ctaLabel}</span>
-                  <ArrowRight size={15} strokeWidth={2} aria-hidden />
                 </Link>
 
                 <p className="mt-2.5 font-sans text-[11px] italic text-[#5A7369]">
@@ -403,7 +401,6 @@ function SelectedSizeCard({
         className="inline-flex items-center gap-1 font-sans text-[13px] font-medium text-[#0A2D23] underline underline-offset-4 transition-colors hover:text-[#A67C44]"
       >
         View pieces
-        <ArrowRight size={13} strokeWidth={2} aria-hidden />
       </Link>
     </>
   );

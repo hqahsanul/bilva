@@ -121,7 +121,7 @@ export const LATEST_ORDER_DATA = {
     description: "We’re here to help with your order, documents and more.",
     links: [
       { id: "contact", label: "Contact support", href: "/contact" },
-      { id: "queries", label: "Order queries", href: "/checkout/payment-pending" },
+      { id: "queries", label: "Order queries", href: "/support" },
     ],
   },
 
@@ -136,13 +136,25 @@ export const LATEST_ORDER_DATA = {
       id: "wishlist",
       title: "Wishlist",
       subtitle: "View and manage your saved items.",
-      href: "/gold-silver/gold-coins-and-bars",
+      href: "/wishlist",
     },
     {
       id: "preferences",
       title: "Account preferences",
       subtitle: "Update your details and account settings.",
       href: "/checkout",
+    },
+    {
+      id: "vault",
+      title: "Gold Vault",
+      subtitle: "Buy, hold, and sell sample digital gold.",
+      href: "/gold-vault",
+    },
+    {
+      id: "rewards",
+      title: "Rewards",
+      subtitle: "Points, wallet, referral code, and PAN check.",
+      href: "/rewards",
     },
   ] as LatestOrderBottomCard[],
 };

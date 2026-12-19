@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 
 import { HERO_SLIDES, type BilvaHeroSlide } from "@/data/bilva/hero";
+import { browserLoadsMedia } from "@/lib/bilva-media-src";
 import { BILVA_SITE_FRAME_CLASS } from "@/lib/bilva-site-shell";
 import { cn } from "@/lib/utils";
 
@@ -136,9 +137,6 @@ export function BilvaHero({
                 <span className="border-b border-[#0A2D23] pb-0.5 transition-colors group-hover:border-[#B6914C]">
                   {currentSlide.secondaryCtaText}
                 </span>
-                <span className="text-[16px] leading-none transition-transform group-hover:translate-x-1">
-                  →
-                </span>
               </a>
             </div>
           </div>
@@ -186,6 +184,7 @@ export function BilvaHero({
                       src={s.imageSrc}
                       alt={s.imageAlt}
                       fill
+                      unoptimized={browserLoadsMedia(s.imageSrc)}
                       priority={idx === 0}
                       className="object-cover object-[48%_center] sm:object-[38%_center] lg:object-[24%_center]"
                       sizes="(max-width: 1024px) 100vw, 65vw"

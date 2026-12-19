@@ -1,0 +1,622 @@
+.root {
+  container-type: inline-size;
+  --ink: #092e1d;
+  --sage: linear-gradient(112deg, #e5e5d6, #dedfce 60%, #e6e6d8);
+  --rule: 1px solid #19372762;
+  --serif: var(--bilva-font-serif), Georgia, serif;
+  background: linear-gradient(105deg, #f5efe4, #faf7ef 53%, #f3ecdf);
+  color: #101913;
+  font-family: var(--serif);
+}
+.root section {
+  position: relative;
+  font-size: 1.387cqw;
+}
+.root :is(h1, h2) {
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.042em;
+  font-size: 3.25em;
+}
+.root h3,
+.root dt {
+  font:
+    650 0.97em/1.4 var(--bilva-font-sans),
+    sans-serif;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+.root :is(button, summary, select) {
+  cursor: pointer;
+}
+.root svg {
+  width: 1.3em;
+  height: 1.3em;
+  stroke-width: 1.35;
+  flex-shrink: 0;
+}
+.root h2:after,
+.root h1:after,
+.hero p:after {
+  content: "";
+  display: block;
+  width: 4.4cqw;
+  height: max(1px, 0.22cqw);
+  background: var(--ink);
+  margin-top: 0.42em;
+}
+.hero {
+  aspect-ratio: 721/355;
+  background: #102414;
+}
+.hero img {
+  object-fit: cover;
+}
+.hero p {
+  position: absolute;
+  white-space: pre-line;
+  top: 27%;
+  left: 6.8%;
+  color: #fff8ed;
+  font-size: 4.6em;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+.hero p:after,
+.docs h2:after {
+  background: #fffaed;
+  width: 7cqw;
+}
+.split {
+  display: grid;
+  grid-template-columns: 270fr 367fr;
+  gap: 2.8em;
+  padding: 1.9em 1.6em 2.2em 4em;
+}
+.split article {
+  padding-top: 2.2em;
+}
+.split h1 {
+  font-size: 4em;
+  margin: 0.18em 0 0.55em;
+  text-wrap: balance;
+}
+.split article p,
+.faq p {
+  font-size: 1.55em;
+  line-height: 1.26;
+}
+.split dl {
+  margin-top: 3.1em;
+}
+.split dl div {
+  display: grid;
+  grid-template-columns: 61% 39%;
+  align-items: baseline;
+  padding: 0.74em 0;
+  border-bottom: 1px solid #15291a30;
+}
+.split dt {
+  letter-spacing: 0.16em;
+}
+.split dd {
+  font-size: 1.5em;
+  line-height: 1.26;
+}
+.panel {
+  background: var(--sage);
+  border-radius: 1.65em;
+  padding: 1.75em 2.45em 1.95em 2.75em;
+}
+.panel h2 {
+  font-size: 2.35em;
+  font-style: italic;
+}
+.panel h2:after {
+  display: none;
+}
+.panel h3 {
+  margin: 1.72em 0 0.55em;
+}
+.panel > div:not(.price, .actions) {
+  display: flex;
+  gap: 0.8em;
+}
+.palette a,
+.weights a {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  text-align: center;
+  line-height: 1.1;
+  border: 1px solid transparent;
+}
+.palette a {
+  border-radius: 0.9em;
+  height: 5.7em;
+  font-size: 1.3em;
+}
+.palette a[aria-current],
+.palette a:hover {
+  border-color: var(--ink);
+}
+.palette i {
+  width: 4em;
+  height: 2.7em;
+  display: block;
+  background: center / contain no-repeat;
+  clip-path: polygon(16% 0, 84% 0, 100% 20%, 100% 80%, 84% 100%, 16% 100%, 0 80%, 0 20%);
+  background:
+    linear-gradient(115deg, #ffffffb0, transparent 20%, #0004 32%, transparent 46%),
+    linear-gradient(
+      0deg,
+      #06180f,
+      #218358 10%,
+      #07190d 17%,
+      #03894a 24%,
+      #04cb78 65%,
+      #00250d 78%,
+      #5aeea9 88%,
+      #07150b
+    );
+  border-inline: 0.43em groove #008747;
+  box-shadow: inset 0 0 0.45em black;
+}
+.palette i[data-shade="Rose"],
+.palette i[data-shade="Red"] {
+  filter: hue-rotate(192deg);
+}
+.palette i[data-shade="Bi-colour"] {
+  background: url("/images/bilva/product/tourmaline.png") 73% 63%/315% auto;
+  border: none;
+}
+.weights {
+  flex-wrap: wrap;
+}
+.weights a {
+  font-size: 1.38em;
+  min-width: 4em;
+  height: 2.35em;
+  border: var(--rule);
+  border-radius: 3em;
+}
+.weights a[aria-current],
+.weights a:hover,
+.actions > :first-child {
+  background: linear-gradient(110deg, #0d3523, #082a18);
+  color: white;
+}
+.form,
+.panel form,
+.panel form div,
+.actions > * {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.form {
+  font-size: 1.42em;
+  position: relative;
+  border: var(--rule);
+  border-radius: 1.1em;
+  padding: 0 1.1em;
+  height: 2.65em;
+}
+.form select {
+  appearance: none;
+  flex: 1;
+  background: transparent;
+  text-transform: capitalize;
+  outline-offset: 3px;
+  min-width: 0;
+}
+.form svg:last-child {
+  pointer-events: none;
+}
+.price {
+  margin: 1.6em 0 1em;
+  border-top: var(--rule);
+  padding-top: 1em;
+}
+.price em {
+  font-size: 1.58em;
+}
+.price p {
+  font-size: 3.45em;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.actions {
+  display: grid;
+  gap: 0.7em;
+}
+.actions > * {
+  border-radius: 3em;
+  border: 1px solid var(--ink);
+  height: 2.65em;
+  justify-content: center;
+  font-size: 1.4em;
+}
+.actions button:hover {
+  box-shadow: 0 0 0 2px #406e4450;
+}
+.panel form {
+  font-size: 1.19em;
+  margin-top: 1.4em;
+}
+.panel form div {
+  margin-left: auto;
+  background: #fff9;
+  border: var(--rule);
+  width: 43%;
+  border-radius: 2em;
+  height: 2.9em;
+  padding: 0 0.9em;
+}
+.panel input {
+  width: 0;
+  flex: 1;
+}
+.panel form button {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+.docs {
+  text-align: center;
+  background: radial-gradient(ellipse at center, #204331, #062313 80%);
+  padding: 2.55em 0 3.2em;
+  color: #fff9ef;
+  isolation: isolate;
+  overflow: hidden;
+}
+.docs:before,
+.docs:after,
+.reviews > div:last-child p:after {
+  content: "";
+  position: absolute;
+  background: url("/images/bilva/checkout/summary-leaf-accent.png") center/cover;
+  width: 22em;
+  height: 20em;
+  left: -11em;
+  top: -5em;
+  mask-image: radial-gradient(ellipse, #000, transparent 69%);
+  opacity: 0.45;
+  mix-blend-mode: luminosity;
+  z-index: -1;
+}
+.docs:after {
+  left: auto;
+  right: -10em;
+  transform: scaleX(-1);
+}
+.docs h2 {
+  font-size: 3.85em;
+  letter-spacing: -0.025em;
+}
+.docs h2:after {
+  margin: 0.29em auto 0.35em;
+}
+.docs > p {
+  font-size: 1.65em;
+}
+.docs > div {
+  display: flex;
+  justify-content: center;
+  gap: 3.15em;
+  margin-top: 2em;
+}
+.docs > div > * {
+  background: linear-gradient(115deg, #ebdfca, #faf6ee, #e8dcc8);
+  color: #181a16;
+  width: 17.4em;
+  height: 20.3em;
+  outline: 1px solid #48371866;
+  outline-offset: -0.7em;
+  box-shadow: 0 0.55em 0.75em #0007;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1.15em;
+  transition: transform 0.2s;
+}
+.docs > div > *:hover {
+  transform: translateY(-0.4em);
+}
+.docs > div svg {
+  width: 3.8em;
+  height: 3.8em;
+  stroke-width: 0.85;
+}
+.docs strong {
+  text-transform: uppercase;
+  font-size: 1.32em;
+  font-weight: 550;
+  letter-spacing: 0.08em;
+  max-width: 10em;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+.docs i {
+  width: 66%;
+  height: 4.15em;
+  background: repeating-linear-gradient(#71583333 0 0.28em, transparent 0.28em 0.94em);
+  clip-path: polygon(0 0, 100% 0, 100% 85%, 65% 85%, 65% 100%, 0 100%);
+}
+.docs dialog {
+  margin: auto;
+  width: min(90vw, 85vh);
+  height: min(90vw, 85vh);
+  background: #f7f2e9;
+}
+.docs dialog::backdrop {
+  background: #071b13ad;
+}
+.docs dialog img {
+  object-fit: contain;
+}
+.docs dialog button {
+  position: absolute;
+  right: 1em;
+  top: 1em;
+  background: white;
+  border-radius: 100%;
+  padding: 0.55em;
+  font-size: 1.6em;
+}
+.docs dialog button + button {
+  top: 48%;
+}
+.reviews,
+.faq {
+  display: grid;
+  grid-template-columns: 35% 65%;
+  padding: 2.9em 1.5em 3.85em 4.2em;
+  background: linear-gradient(107deg, #f8f1e7, #f4ebdf);
+}
+.reviews h2 {
+  margin-top: 0.52em;
+  font-size: 3.55em;
+}
+.reviews > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  position: relative;
+}
+.reviews > div:last-child p {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  text-align: center;
+  white-space: pre-line;
+  border-radius: 0.7em;
+  height: 7em;
+  font-size: 1.85em;
+  line-height: 1.2;
+  border: 1px solid #80592233;
+  background: #ece1d1a6;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.reviews > div:last-child p:after {
+  left: auto;
+  right: -7em;
+  opacity: 0.16;
+  filter: blur(3px);
+  mix-blend-mode: multiply;
+}
+.reviews button {
+  display: grid;
+  place-items: center;
+}
+.reviews > div > button {
+  font-size: 1.2em;
+  width: 2.38em;
+  height: 2.38em;
+  border-radius: 50%;
+  background: #fffa;
+  border: 1px solid #80592255;
+}
+.reviews footer {
+  position: absolute;
+  top: 104%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+}
+.reviews footer button {
+  width: 1.6em;
+  height: 2em;
+}
+.reviews footer button:before {
+  content: "";
+  width: 0.85em;
+  height: 0.85em;
+  background: #bcb7aa;
+  border-radius: 50%;
+}
+.reviews footer button[aria-pressed="true"]:before {
+  background: var(--ink);
+}
+.related {
+  padding: 3em 3.1em 3.4em;
+}
+.related > h3,
+.related > h2 {
+  margin-left: 1.5cqw;
+}
+.related h2,
+.faq h2 {
+  margin-top: 0.16em;
+}
+.related > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.3em;
+  margin-top: 1.8em;
+}
+.related a div {
+  position: relative;
+  aspect-ratio: 211/160;
+  overflow: hidden;
+  border-radius: 0.25em;
+}
+.related img {
+  object-fit: cover;
+  transition: scale 0.3s;
+}
+.related a:hover img {
+  scale: 1.05;
+}
+.related [data-tone="Green"] img {
+  transform: scale(3.45);
+  transform-origin: 51% 55%;
+}
+.related [data-tone="Red"] img {
+  object-position:right;
+  transform: scale(3.45);
+  transform-origin: 93% 59%;
+}
+.related [data-tone="Blue"] img {
+  transform: scale(3.45);
+  transform-origin: 86% 49%;
+}
+.related strong {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.52em;
+  align-items: center;
+  padding: 0.48em 0.32em 0.05em;
+  font-weight: 550;
+}
+.related a h3 {
+  font-size: 0.89em;
+  padding-left: 0.5em;
+  letter-spacing: 0.16em;
+}
+.faq {
+  grid-template-columns: 47% 53%;
+  background: var(--sage);
+  padding: 2.95em 4em 3.85em;
+}
+.faq h2 {
+  margin: 0.4em 0;
+}
+.faq p {
+  max-width: 16em;
+}
+.faq details {
+  border-bottom: var(--rule);
+}
+.faq summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.45em;
+  min-height: 2.65em;
+  list-style: none;
+}
+.faq details[open] svg {
+  transform: rotate(45deg);
+}
+.faq details p {
+  font-size: 1.35em;
+  max-width: none;
+  padding-bottom: 1em;
+}
+@media (max-width: 680px) {
+  .root section:not(.hero) {
+    font-size: clamp(10.5px, 3cqw, 15px);
+  }
+  .hero p {
+    font-size: 5.25em;
+  }
+  .split,
+  .faq,
+  .reviews {
+    grid-template-columns: 1fr;
+    padding: 1.8em 5%;
+    gap: 1.8em;
+  }
+  .split article {
+    padding: 0;
+  }
+  .split h1 {
+    font-size: 3.3em;
+  }
+  .split dl {
+    margin-top: 1.5em;
+  }
+  .panel {
+    padding: 1.5em 1.1em;
+  }
+  .weights a {
+    min-width: 3.6em;
+  }
+  .panel > div:not(.price, .actions) {
+    gap: 0.42em;
+  }
+  .panel form {
+    font-size: 1.13em;
+  }
+  .panel form div {
+    width: 40%;
+  }
+  .docs h2,
+  .reviews h2,
+  .faq h2,
+  .related h2 {
+    font-size: 2.48em;
+  }
+  .docs > p {
+    font-size: 1.3em;
+  }
+  .docs > div {
+    gap: 0.5em;
+    padding: 0 2%;
+  }
+  .docs > div > * {
+    min-width: 0;
+    height: 13em;
+    outline-offset: -0.35em;
+  }
+  .docs strong {
+    font-size: 0.95em;
+    letter-spacing: 0;
+  }
+  .docs > div svg {
+    width: 2.75em;
+    height: 2.75em;
+  }
+  .docs i {
+    height: 2.5em;
+  }
+  .reviews {
+    padding-bottom: 4em;
+  }
+  .reviews > div:last-child p {
+    font-size: 1.5em;
+  }
+  .related {
+    padding: 2em 5%;
+  }
+  .related > div {
+    display: flex;
+    overflow: auto;
+    scroll-snap-type: x mandatory;
+  }
+  .related a {
+    flex: 0 0 78%;
+    scroll-snap-align: start;
+  }
+  .faq p {
+    max-width: none;
+  }
+  .faq summary {
+    min-height: 3.2em;
+  }
+}

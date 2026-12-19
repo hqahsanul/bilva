@@ -195,7 +195,7 @@ function designFor(name: string) {
 
 function storefrontPhoto(url: string) {
   if (!url.startsWith("/images/")) return url;
-  const origin = (process.env["STOREFRONT_PUBLIC_URL"] || "http://72.60.200.42:8000").replace(/\/$/, "");
+  const origin = (process.env["STOREFRONT_PUBLIC_URL"] || "http://localhost:8000").replace(/\/$/, "");
   return `${origin}${url}`;
 }
 
@@ -338,6 +338,16 @@ const IMAGE_TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
 };
 
+/** Local Docker serves these from the storefront public folder. Next cannot fetch localhost MinIO from inside its own container. */
+function landingImageOnStorefront(value: string): string | null {
+  const publicBase = env.S3_PUBLIC_URL || "";
+  if (!/localhost|127\.0\.0\.1/i.test(publicBase)) return null;
+  const marker = "/media/landing/";
+  const at = value.indexOf(marker);
+  if (at === -1) return null;
+  return `/images/${value.slice(at + marker.length)}`;
+}
+
 function toPublicImagePath(value: string): string | null {
   if (value.startsWith("/images/")) return value;
   // Absolute URLs that still point at the Next public folder shape.
@@ -409,6 +419,9 @@ export async function importLandingMedia() {
     seen = new WeakSet<object>(),
   ): Promise<{ next: unknown; changed: boolean }> => {
     if (typeof value === "string") {
+      const servedLocally = landingImageOnStorefront(value);
+      if (servedLocally && servedLocally !== value) return { next: servedLocally, changed: true };
+      if (value.startsWith("/images/")) return { next: value, changed: false };
       if (value.includes("/media/landing/")) return { next: value, changed: false };
       const sourcePath = toPublicImagePath(value);
       if (!sourcePath) return { next: value, changed: false };
@@ -485,11 +498,13 @@ export async function importLandingMedia() {
  */
 export async function syncPublicMediaUrls() {
   const publicBase = (env.S3_PUBLIC_URL || "").replace(/\/$/, "");
-  if (!publicBase || /localhost|127\.0\.0\.1/i.test(publicBase)) {
-    logger.warn(
-      "S3_PUBLIC_URL is missing or still points at localhost; landing images may break on the public site",
-    );
+  const localPublic = !publicBase || /localhost|127\.0\.0\.1/i.test(publicBase);
+  if (!publicBase) {
+    logger.warn("S3_PUBLIC_URL is missing; landing images may break");
     return;
+  }
+  if (localPublic) {
+    logger.warn("S3_PUBLIC_URL points at localhost; landing images use storefront /images paths");
   }
 
   const oldBases = Array.from(
@@ -506,6 +521,8 @@ export async function syncPublicMediaUrls() {
   );
 
   const rewriteString = (value: string): string => {
+    const onStorefront = landingImageOnStorefront(value);
+    if (onStorefront) return onStorefront;
     for (const old of oldBases) {
       if (value === old || value.startsWith(`${old}/`)) {
         return `${publicBase}${value.slice(old.length)}`;

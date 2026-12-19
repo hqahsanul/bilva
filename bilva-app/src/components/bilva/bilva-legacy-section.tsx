@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { browserLoadsMedia } from "@/lib/bilva-media-src";
 import Link from "next/link";
 
 import { LEGACY_STATS } from "@/data/bilva/legacy";
@@ -144,7 +145,7 @@ export function BilvaLegacySection({
     data?.body ??
     "Bilva brings generations of bullion experience into a thoughtful online experience — combining trusted sourcing with more expressive coins, bars and gifts.";
   const ctaHref = data?.ctaHref ?? "#our-story";
-  const ctaLabel = data?.ctaLabel ?? "Discover our story →";
+  const ctaLabel = (data?.ctaLabel ?? "Discover our story").replace(/\s*[→↗]\s*$/, "");
   const stats =
     data?.stats?.map((s) => ({ title: s.value, body: s.label })) ?? [...LEGACY_STATS];
   const headlineLines = headline.split("\n");
@@ -167,6 +168,7 @@ export function BilvaLegacySection({
                 src={imageSrc}
                 alt={imageAlt}
                 fill
+                unoptimized={browserLoadsMedia(imageSrc)}
                 className="block h-full w-full object-cover"
                 sizes="(max-width: 760px) 100vw, 536px"
                 priority

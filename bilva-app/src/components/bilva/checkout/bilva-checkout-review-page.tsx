@@ -28,13 +28,18 @@ import { useBilvaBag } from "@/lib/bilva-bag-store";
 import {
   quoteBag,
   type Quote,
+  PAN_REQUIRED_ABOVE,
   clearCheckoutIdempotencyKey,
   formatInr,
   isAccountSku,
   placeAccountOrder,
   readCheckoutAddress,
+  readGiftNote,
+  readOfferCode,
   type AddressDraft,
 } from "@/lib/bilva-account-commerce";
+import { BilvaPanReviewBlock } from "@/components/bilva/use-cases/bilva-use-case-states";
+import { isValidPan } from "@/data/bilva/use-cases";
 import { CHECKOUT_REVIEW_DATA, type CheckoutPaymentMethod } from "@/data/bilva/checkout-review";
 import styles from "./bilva-checkout-review-page.module.css";
 
@@ -79,11 +84,17 @@ export function BilvaCheckoutReviewPage() {
   const [orderError, setOrderError] = useState<string | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [offerCode] = useState(readOfferCode);
+  const [giftNote] = useState(readGiftNote);
+  const [pan, setPan] = useState("");
+  const [panError, setPanError] = useState<string | null>(null);
+  const [panMasked, setPanMasked] = useState(true);
+  const needsPan = (quote?.total ?? 0) >= PAN_REQUIRED_ABOVE;
   useEffect(() => {
     let active = true;
     setQuote(null);
     if (bag.ready && bag.items.length)
-      void quoteBag(bag.items)
+      void quoteBag(bag.items, offerCode || undefined, giftNote?.price)
         .then((q) => {
           if (active) {
             setQuote(q);
@@ -96,7 +107,7 @@ export function BilvaCheckoutReviewPage() {
     return () => {
       active = false;
     };
-  }, [bag.items, bag.ready, refresh]);
+  }, [bag.items, bag.ready, refresh, offerCode, giftNote]);
   const bagTotal = quote?.total ?? 0;
   const bagCount = bag.count;
   const payButtonLabel = quote ? "Place order · " + formatInr(bagTotal) : "Reviewing price…";
@@ -127,6 +138,10 @@ export function BilvaCheckoutReviewPage() {
       termsInputRef.current?.focus();
       return;
     }
+    if (needsPan && !isValidPan(pan)) {
+      setPanError("Please enter a valid PAN.");
+      return;
+    }
     setShowTermsError(false);
     if (!getCustomerSession()) {
       router.push(loginRedirectPath("/checkout/review"));
@@ -149,6 +164,12 @@ export function BilvaCheckoutReviewPage() {
       quote,
       address: shipping,
       paymentMethod: selectedMethod,
+      couponCode: offerCode || undefined,
+      pan: needsPan ? pan : undefined,
+      packaging: giftNote?.price,
+      customerNote: giftNote
+        ? `Gift presentation: ${giftNote.presentation}${giftNote.message ? `\n${giftNote.message}` : ""}`
+        : undefined,
     })
       .then((order) => {
         clearCheckoutIdempotencyKey();
@@ -306,6 +327,25 @@ export function BilvaCheckoutReviewPage() {
               </fieldset>
             )}
 
+            {needsPan ? (
+              <div className="mb-4">
+                <BilvaPanReviewBlock
+                  panValue={pan}
+                  error={panError}
+                  showMasked={panMasked}
+                  onToggleMasked={() => setPanMasked((v) => !v)}
+                  onChange={(value) => {
+                    setPan(value);
+                    if (panError) setPanError(null);
+                  }}
+                  onContinue={() => {
+                    if (!isValidPan(pan)) setPanError("Please enter a valid PAN.");
+                    else setPanError(null);
+                  }}
+                />
+              </div>
+            ) : null}
+
             <div className={styles["secureNote"]}>
               <Lock size={12} strokeWidth={2} aria-hidden="true" />
               <span>
@@ -362,7 +402,7 @@ export function BilvaCheckoutReviewPage() {
             </button>
             <p className={styles["redirNote"]}>
               {quote?.rateSource === "dummy"
-                ? "Simulated metal rates · Price locked when you place the order."
+                ? "Simulated metal rates · Price locked for 30 minutes after you place the order."
                 : "Review the current price before placing your order."}
             </p>
           </form>

@@ -17,6 +17,9 @@ import {
   BILVA_ORDER_CHANNELS,
 } from "../models/index.js";
 import { quoteProduct, roundMoney, type Rate } from "../crm/product-pricing.js";
+import { checkoutIdentity, offerDiscount } from "../crm/promotions.js";
+import { issueInvoice, voidInvoice } from "../crm/invoices.js";
+import { ensureProductionJob } from "../crm/static-commerce.js";
 import { enqueueOutbox } from "../queue/outbox.js";
 import { formatInr } from "../crm/format.js";
 
@@ -58,11 +61,14 @@ export const shippingSchema = z.object({
   sendUpdates: z.boolean().default(true),
   billingAddress: z.string().trim().min(5).max(700).optional(),
   customerNote: z.string().trim().max(300).optional(),
+  couponCode: z.string().trim().max(40).optional(),
+  pan: z.string().trim().max(10).optional(),
 });
 export const checkoutSchema = shippingSchema.extend({
   paymentMethod: z.enum(["upi", "netbanking", "card", "net-banking", "cards", "manual"]),
   termsAccepted: z.literal(true),
   expectedTotal: z.number().positive(),
+  packaging: z.number().nonnegative().max(100000).optional(),
 });
 export const storeSchema = shippingSchema.extend({
   customerId: z.string().optional(),
@@ -187,9 +193,13 @@ export async function createPurchase(
   }
   const store = "channel" in body ? body : null;
   const { lines, total } = await pricedLines(body.items, rates);
-  const packaging = roundMoney(store?.packaging || 0),
+  const packaging = roundMoney(
+    ("packaging" in body && typeof body.packaging === "number" ? body.packaging : 0) || store?.packaging || 0,
+  ),
     insurance = roundMoney(store?.insurance || 0);
-  const totalAmount = roundMoney(total + packaging + insurance);
+  const applied = await offerDiscount(total, body.couponCode);
+  const totalAmount = roundMoney(total + packaging + insurance - applied.discount);
+  const kyc = checkoutIdentity(totalAmount, body.pan);
   if (
     totalAmount !== roundMoney(body.expectedTotal) ||
     body.items.some(
@@ -247,6 +257,9 @@ export async function createPurchase(
     totalAmount,
     packaging,
     insurance,
+    couponCode: applied.code || "",
+    discountAmount: applied.discount,
+    kyc,
     stockReserved: true,
     reservedUntil: new Date(Date.now() + (store ? 24 * 60 : 30) * 60000),
     checkoutKey: identity.checkoutKey,
@@ -265,6 +278,9 @@ export async function createPurchase(
     },
   });
   await BilvaOrderItemModel.insertMany(lines.map((l) => ({ ...l, orderId: order._id })));
+  if (body.customerNote?.includes("Gift presentation")) {
+    await ensureProductionJob({ orderId: order.orderId, customerId: customer._id, note: body.customerNote });
+  }
   await recordEvent(
     order,
     "Order placed",
@@ -389,6 +405,7 @@ export async function changeOrder(
         throw ApiError.badRequest("Provide the completed refund reference");
       order.refundReference = order.paymentMode === "simulation" ? "TEST-REFUND-" + randomUUID() : body.reference;
       order.paymentStatus = "Refunded";
+      await voidInvoice(order.orderId);
     }
     if (order.stockReserved) {
       const items = await BilvaOrderItemModel.find({ orderId: order._id }).lean();
@@ -422,6 +439,7 @@ export async function changeOrder(
       order.paymentStatus = "Failed";
     } else {
       order.paymentStatus = "Paid";
+      await issueInvoice(order);
       order.paymentTransactionRef = a === "confirm" ? body.reference : "TEST-" + randomUUID();
       order.reservedUntil = undefined;
       order.fulfilmentStatus = "Packing";

@@ -24,9 +24,13 @@ interface FormErrors {
 export function BilvaCorporateEnquiryPage({
   submittedHref = CORPORATE_ENQUIRY_SUBMITTED_PATH,
   embedded = false,
+  initialRequirements = "",
+  initialUnits,
   chrome,
 }: {
   submittedHref?: string;
+  initialRequirements?: string;
+  initialUnits?: string;
   /** Form-only panel for embedding beside the signature copy. */
   embedded?: boolean;
   chrome?: FormChromePayload | null;
@@ -89,10 +93,10 @@ export function BilvaCorporateEnquiryPage({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [quantity, setQuantity] = useState<string>(quantityOptions[0]);
+  const [quantity, setQuantity] = useState<string>(quantityOptions[Number(initialUnits)>100?2:Number(initialUnits)>50?1:0]);
   const [budget, setBudget] = useState("");
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
-  const [requirements, setRequirements] = useState("");
+  const [requirements, setRequirements] = useState(initialRequirements);
   const [deliveryLocation, setDeliveryLocation] = useState<string>(deliveryLocations[0].value);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState("");

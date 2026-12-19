@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
-import { Instagram, Facebook, ArrowRight } from "lucide-react";
+import { Instagram, Facebook } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import {
@@ -21,10 +21,12 @@ import { useBilvaGlobalCms } from "@/lib/bilva-nav-context";
 
 export function BilvaFooter({
   showPreFooterCta = true,
+  productPage = false,
   fullBleedEmerald = false,
   data,
 }: {
   showPreFooterCta?: boolean;
+  productPage?: boolean;
   fullBleedEmerald?: boolean;
   data?: BilvaFooterCmsPayload | null;
 }) {
@@ -98,7 +100,7 @@ export function BilvaFooter({
                   <span className="border-b border-[#0A2D23] group-hover:border-[#A67C44] transition-colors pb-0.5">
                     Need assistance? Contact us
                   </span>
-                  <span className="text-[16px] leading-none transition-transform group-hover:translate-x-1">
+                  <span data-link-arrow className="text-[16px] leading-none transition-transform group-hover:translate-x-1">
                     →
                   </span>
                 </Link>
@@ -156,7 +158,7 @@ export function BilvaFooter({
           >
             {/* Left: Brand Identity — Standard Logo */}
             <Link href="/" className="inline-flex shrink-0" aria-label="Sri Bilva Jewels Home">
-              <BilvaLogo variant="footer" />
+              <BilvaLogo variant={productPage ? "product-footer" : "footer"} />
             </Link>
 
             {/* Right: Newsletter Signup */}

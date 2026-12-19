@@ -27,6 +27,10 @@ export type CatalogProductCard = {
   metal?: string;
   purity?: string;
   weightG?: number | null;
+  finish?: string;
+  design?: string;
+  shape?: string;
+  hallmark?: string;
   productType?: string;
   category?: string;
   categoryId?: string;

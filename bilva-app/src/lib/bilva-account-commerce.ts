@@ -7,6 +7,39 @@ import type { BilvaWishlistEntry } from "@/lib/bilva-wishlist-store";
 
 export const CHECKOUT_ADDRESS_KEY = "bilva-checkout-address-v1";
 export const CHECKOUT_IDEMPOTENCY_KEY = "bilva-checkout-idempotency-v1";
+export const OFFER_CODE_KEY = "bilva-offer-code";
+export const GIFT_NOTE_KEY = "bilva-gift-note";
+
+export type GiftNote = { presentation: string; message: string; price: number };
+
+export function readGiftNote(): GiftNote | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(GIFT_NOTE_KEY) || "null") as GiftNote | null;
+    if (!parsed?.presentation || !(parsed.price >= 0)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function writeGiftNote(note: GiftNote | null) {
+  if (typeof window === "undefined") return;
+  if (!note) sessionStorage.removeItem(GIFT_NOTE_KEY);
+  else sessionStorage.setItem(GIFT_NOTE_KEY, JSON.stringify(note));
+}
+export const PAN_REQUIRED_ABOVE = 200_000;
+
+export function readOfferCode() {
+  if (typeof window === "undefined") return "";
+  return sessionStorage.getItem(OFFER_CODE_KEY) || "";
+}
+
+export function writeOfferCode(code: string) {
+  if (typeof window === "undefined") return;
+  if (code) sessionStorage.setItem(OFFER_CODE_KEY, code.trim().toUpperCase());
+  else sessionStorage.removeItem(OFFER_CODE_KEY);
+}
 
 export function formatInr(value: number) {
   return `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -258,9 +291,30 @@ export function clearCheckoutIdempotencyKey() {
 
 export type Quote = {
   total: number;
+  merchandise?: number;
+  discount?: number;
+  coupon?: string | null;
   paymentMode: "manual" | "simulation";
   rateSource: string;
   lines: { sku: string; unitPrice: number; lineTotal: number; qty: number }[];
+};
+
+export type SupportTicket = {
+  id: string;
+  orderId: string;
+  issueType: string;
+  message: string;
+  status: string;
+  createdAt: string | null;
+};
+
+export type AccountInvoice = {
+  id: string;
+  invoiceNumber: string;
+  orderId: string;
+  total: string;
+  gst: string;
+  status: string;
 };
 export type Receipt = PlacedOrder & {
   totalAmount: number;
@@ -312,10 +366,83 @@ async function request<T>(path: string, body?: unknown, key?: string): Promise<T
   if (!res.ok) throw new Error(data.error?.message || "Could not load order.");
   return data;
 }
-export function quoteBag(items: BilvaBagEntry[]) {
+export function quoteBag(items: BilvaBagEntry[], couponCode?: string, packaging?: number) {
   if (items.some((i) => !isAccountSku(i.id)))
     return Promise.reject(new Error("Remove sample pieces to check out."));
-  return request<Quote>("quote", { items: items.map((i) => ({ sku: i.id, qty: i.quantity })) });
+  return request<Quote>("quote", {
+    items: items.map((i) => ({ sku: i.id, qty: i.quantity })),
+    ...(couponCode ? { couponCode } : {}),
+    ...(packaging ? { packaging } : {}),
+  });
+}
+
+export function listSupportTickets() {
+  return request<{ items: SupportTicket[] }>("support");
+}
+
+export function createSupportTicket(body: { issueType: string; message: string; orderId?: string }) {
+  return request<SupportTicket>("support", body);
+}
+
+export function listAccountInvoices() {
+  return request<{ items: AccountInvoice[] }>("invoices");
+}
+
+export type VaultView = {
+  balanceGrams: number;
+  buyRate: number;
+  sellRate: number;
+  spread: string;
+  partner: string;
+  purity: string;
+  disclosure: string;
+  transactions: { id: string; type: string; grams: number; amount: number; gst: number; createdAt: string }[];
+};
+
+export type RewardsView = {
+  points: number;
+  wallet: number;
+  referralCode: string;
+  panMask: string;
+  kycStatus: string;
+  pointRule: string;
+};
+
+export type PrintableInvoice = {
+  invoiceNumber: string;
+  orderId: string;
+  customerName: string;
+  taxableValue: number;
+  gstAmount: number;
+  cgst: number;
+  sgst: number;
+  total: number;
+  status: string;
+  irn: string;
+  qrNote: string;
+  emailStatus: string;
+};
+
+export function getVault() {
+  return request<VaultView>("vault");
+}
+export function buyVault(amount: number) {
+  return request<VaultView>("vault/buy", { amount });
+}
+export function sellVault(grams: number) {
+  return request<VaultView>("vault/sell", { grams });
+}
+export function getRewards() {
+  return request<RewardsView>("rewards");
+}
+export function submitPan(pan: string) {
+  return request<RewardsView>("kyc", { pan });
+}
+export function redeemGiftCard(code: string) {
+  return request<RewardsView>("gift-cards/redeem", { code });
+}
+export function getPrintableInvoice(orderId: string) {
+  return request<PrintableInvoice>("invoices/" + encodeURIComponent(orderId));
 }
 export function getReceipt(id: string, action?: string) {
   return request<Receipt>(
@@ -327,6 +454,10 @@ export async function placeAccountOrder(input: {
   quote: Quote;
   address: AddressDraft;
   paymentMethod: string;
+  couponCode?: string;
+  pan?: string;
+  packaging?: number;
+  customerNote?: string;
 }) {
   const { quote, address } = input;
   const payload = {
@@ -340,6 +471,10 @@ export async function placeAccountOrder(input: {
     termsAccepted: true,
     paymentMethod: quote.paymentMode === "manual" ? "manual" : input.paymentMethod,
     expectedTotal: quote.total,
+    ...(input.couponCode ? { couponCode: input.couponCode } : {}),
+    ...(input.pan ? { pan: input.pan } : {}),
+    ...(input.packaging ? { packaging: input.packaging } : {}),
+    ...(input.customerNote ? { customerNote: input.customerNote } : {}),
   };
   const fingerprint = JSON.stringify([getCustomerSession()?.user.id, payload]);
   const prior = JSON.parse(sessionStorage.getItem(CHECKOUT_IDEMPOTENCY_KEY) || "null");

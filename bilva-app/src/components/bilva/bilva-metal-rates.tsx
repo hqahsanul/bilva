@@ -452,7 +452,6 @@ export function BilvaMetalRates({
             >
               <span className="sm:hidden">Small denominations</span>
               <span className="hidden sm:inline">Explore small denominations</span>
-              <span className="text-[15px] leading-none">→</span>
             </Link>
           </div>
         </div>
@@ -477,7 +476,7 @@ export function BilvaMetalRates({
               href="#how-pricing-works"
               className="text-[12.5px] sm:text-[13.5px] font-semibold text-[#0A2D23] hover:text-[#A67C44] underline hover:no-underline transition-colors whitespace-nowrap"
             >
-              How pricing works →
+              How pricing works
             </Link>
           </div>
         </div>

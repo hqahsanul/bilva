@@ -420,32 +420,13 @@ export const LANDING_CONTENT_DEFAULTS: LandingSectionDefault[] = [
     label: "Confidence details",
     sortOrder: 9,
     payload: {
-      eyebrow: "The confidence to choose",
-      title: "Confidence is in the details.",
-      lede: "The information you deserve before you choose something precious.",
+      eyebrow: "Customer experiences",
+      title: "Words worth keeping.",
+      lede: "Real feedback from our customers, across generations — a reflection of the trust, quality and personal service Bilva has been known for as a longstanding family retail business.",
       imageSrc: "/images/bilva/brand/category-gold-silver.png",
       imageAlt: "Sri Bilva gold coin and silver bar",
       imageTag: "See what matters before you buy",
-      details: [
-        {
-          id: "know",
-          num: "01",
-          title: "Know your piece",
-          body: "Purity and weight are clearly shown for every coin, bar, gemstone or rudraksh.",
-        },
-        {
-          id: "total",
-          num: "02",
-          title: "Understand your total",
-          body: "See a clear price breakdown before you place your order.",
-        },
-        {
-          id: "records",
-          num: "03",
-          title: "Keep your records",
-          body: "Your order details and documents are available in your account.",
-        },
-      ],
+      details: [],
       reviews: [
         {
           quote:
@@ -460,6 +441,18 @@ export const LANDING_CONTENT_DEFAULTS: LandingSectionDefault[] = [
         {
           quote: "A meaningful gift, presented with care and backed by trust.",
           who: "Meera S. · Gift Buyer",
+        },
+        {
+          quote: "They helped us choose with patience — the kind of care you remember.",
+          who: "Rohit & Naina · Wedding Gift",
+        },
+        {
+          quote: "Clear guidance on purity and weight made the decision feel easy.",
+          who: "Priya K. · First Gold Coin",
+        },
+        {
+          quote: "A quiet, considered purchase — exactly how precious things should feel.",
+          who: "Arjun D. · Returning Customer",
         },
       ],
     },

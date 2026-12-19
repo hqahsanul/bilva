@@ -58,9 +58,6 @@ export function BilvaSignatureCollection({
               className="group inline-flex cursor-pointer items-center gap-1.5 border-b border-[#0A2D23] pb-0.5 font-sans text-[14px] font-medium text-[#0A2D23] transition-colors hover:border-[#A67C44] hover:text-[#A67C44] sm:text-[15px]"
             >
               <span>{exploreAllLabel}</span>
-              <span className="text-[16px] leading-none transition-transform group-hover:translate-x-1">
-                →
-              </span>
             </Link>
           </div>
         </div>

@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import {
+  documentSlotsForProduct,
   formatInr,
   type DocStatus,
   type ProductDocument,
@@ -115,15 +116,19 @@ export function StepPublish({
     onChange({ photos: next });
   }
 
-  async function addDocument(file?: File) {
+  async function addDocument(file?: File, name?: string) {
     if (!file) return;
     setUploading((v) => v + 1);
     try {
       const item = await uploadMedia(file, { folder: "certificates", alt: product.name });
+      const label = name || file.name;
+      const rest = name
+        ? form.documents.filter((doc) => doc.name.toLowerCase() !== label.toLowerCase())
+        : form.documents;
       onChange({
         documents: [
-          ...form.documents,
-          { name: file.name, url: item.url, status: "Pending" as DocStatus },
+          ...rest,
+          { name: label, url: item.url, status: "Pending" as DocStatus },
         ],
       });
     } catch (e) {
@@ -231,6 +236,42 @@ export function StepPublish({
 
         <section className="rounded-xl border border-[#e1e6e3] bg-white p-5 shadow-sm">
           <h2 className="text-[22px] font-bold">Certificates & documents</h2>
+          <p className="mt-1 text-[13px] text-[#4a564f]">
+            These are the documents this product type shows on its page. Upload a file to replace the sample card.
+          </p>
+          <div className="mt-3 grid gap-2">
+            {documentSlotsForProduct(product).map((slot) => {
+              const uploaded = form.documents.find(
+                (doc) => doc.name.toLowerCase() === slot.toLowerCase(),
+              );
+              return (
+                <div
+                  key={slot}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#dfe5e1] px-4 py-3"
+                >
+                  <div>
+                    <div className="text-[15px] font-medium">{slot}</div>
+                    <div className="text-[12px] text-[#4a564f]">
+                      {uploaded ? uploaded.status : "Not uploaded"}
+                    </div>
+                  </div>
+                  <label className="cursor-pointer text-[13px] font-semibold text-[#0f5a22] underline-offset-2 hover:underline">
+                    {uploaded ? "Replace" : "Upload"}
+                    <input
+                      className="sr-only"
+                      type="file"
+                      accept="application/pdf,image/jpeg,image/png"
+                      disabled={uploading > 0}
+                      onChange={(e) => {
+                        void addDocument(e.target.files?.[0], slot);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+              );
+            })}
+          </div>
           <div className="mt-3 overflow-hidden rounded-lg border border-[#dfe5e1]">
             {form.documents.length === 0 ? (
               <p className="px-4 py-6 text-center text-[14px] text-[#4a564f]">No documents yet.</p>

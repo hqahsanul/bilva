@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { browserLoadsMedia } from "@/lib/bilva-media-src";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -77,7 +78,12 @@ function resolveConfidenceReviews(
         imageAlt: review.imageAlt?.trim() || fallback.imageAlt,
       };
     });
-  return resolved.length ? resolved : [...CONFIDENCE_REVIEWS];
+  if (!resolved.length) return [...CONFIDENCE_REVIEWS];
+  const seen = new Set(resolved.map((review) => review.name.toLowerCase()));
+  for (const extra of CONFIDENCE_REVIEWS) {
+    if (!seen.has(extra.name.toLowerCase())) resolved.push(extra);
+  }
+  return resolved;
 }
 
 /** Customer stories carousel — fixed viewport; center card slightly taller. */
@@ -90,7 +96,6 @@ export function BilvaConfidenceSection({
   const eyebrow = data?.eyebrow?.trim() || CONFIDENCE_STORIES.eyebrow;
   const headline = data?.title?.trim() || CONFIDENCE_STORIES.headline;
   const lede = data?.lede?.trim() || CONFIDENCE_STORIES.lede;
-  const details = (data?.details ?? []).filter((detail) => detail.title?.trim() && detail.body?.trim());
   const visibleCount = useVisibleStoryCount();
   const maxSlide = Math.max(0, stories.length - visibleCount);
   const [slide, setSlide] = useState(0);
@@ -135,18 +140,6 @@ export function BilvaConfidenceSection({
               </h2>
               <span className={styles["storiesHeadlineRule"]} aria-hidden />
               <p className={styles["storiesLede"]}>{lede}</p>
-              {details.length ? (
-                <ul className="mb-5 space-y-3">
-                  {details.map((detail) => (
-                    <li key={detail.id || detail.num}>
-                      <p className="font-serif text-[15px] font-semibold text-[#0A2D23]">
-                        {detail.num} {detail.title}
-                      </p>
-                      <p className="font-sans text-[14px] leading-snug text-[#425E53]">{detail.body}</p>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
               <Link href={CONFIDENCE_STORIES.ctaHref} className={styles["storiesCta"]}>
                 {CONFIDENCE_STORIES.ctaLabel}
                 <span aria-hidden>→</span>
@@ -169,6 +162,7 @@ export function BilvaConfidenceSection({
                             src={card.imageSrc}
                             alt={card.imageAlt}
                             fill
+                            unoptimized={browserLoadsMedia(card.imageSrc)}
                             className="object-cover object-top"
                             sizes="(max-width: 767px) 85vw, (max-width: 1099px) 40vw, 18vw"
                           />

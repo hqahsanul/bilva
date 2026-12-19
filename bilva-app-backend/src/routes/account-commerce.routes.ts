@@ -31,6 +31,8 @@ import {
   BilvaOrderModel,
   BilvaProductModel,
   BilvaWishlistModel,
+  BilvaSupportModel,
+  BILVA_SUPPORT_TYPES,
   UserModel,
   logger,
 } from "../lib/index.js";
@@ -38,6 +40,8 @@ import { enqueueOutbox } from "../lib/queue/outbox.js";
 import { runIdempotent } from "../lib/commerce/idempotent.js";
 import { productHref } from "../lib/crm/product-href.js";
 import { ratesForOrderPricing } from "../lib/crm/sync-metal-rates.js";
+import { offerDiscount } from "../lib/crm/promotions.js";
+import { invoicesForCustomer } from "../lib/crm/invoices.js";
 
 export const accountCommerceRouter = Router();
 
@@ -410,13 +414,101 @@ accountCommerceRouter.delete(
 
 accountCommerceRouter.post(
   "/quote",
-  validate({ body: z.object({ items: linesSchema }) }),
+  validate({
+    body: z.object({
+      items: linesSchema,
+      couponCode: z.string().trim().max(40).optional(),
+      packaging: z.number().nonnegative().max(100000).optional(),
+    }),
+  }),
   asyncHandler(async (req, res) => {
     const result = await pricedLines(req.body.items, await ratesForOrderPricing());
+    const applied = await offerDiscount(result.total, req.body.couponCode);
+    const packaging = Math.round((req.body.packaging || 0) * 100) / 100;
     res.json({
       ...result,
+      merchandise: result.total,
+      discount: applied.discount,
+      coupon: applied.code,
+      packaging,
+      total: Math.round((result.total - applied.discount + packaging) * 100) / 100,
       paymentMode: env.PAYMENT_PROVIDER,
       rateSource: env.METAL_RATE_PROVIDER_URL ? "provider" : "dummy",
+    });
+  }),
+);
+
+function supportJson(ticket: {
+  pub_id: string;
+  orderId?: string | null;
+  issueType: string;
+  message: string;
+  status: string;
+  createdAt?: Date;
+}) {
+  return {
+    id: ticket.pub_id,
+    orderId: ticket.orderId || "",
+    issueType: ticket.issueType,
+    message: ticket.message,
+    status: ticket.status,
+    createdAt: ticket.createdAt ?? null,
+  };
+}
+
+accountCommerceRouter.get(
+  "/support",
+  asyncHandler(async (req, res) => {
+    const customer = await customerForShopper(req.authUserId!);
+    const items = await BilvaSupportModel.find({ customerId: customer._id }).sort({ createdAt: -1 }).lean();
+    res.json({ items: items.map(supportJson) });
+  }),
+);
+
+accountCommerceRouter.post(
+  "/support",
+  validate({
+    body: z.object({
+      issueType: z.enum(BILVA_SUPPORT_TYPES),
+      message: z.string().trim().min(5).max(2000),
+      orderId: z.string().trim().max(40).optional(),
+    }),
+  }),
+  asyncHandler(async (req, res) => {
+    const customer = await customerForShopper(req.authUserId!);
+    const body = req.body as { issueType: (typeof BILVA_SUPPORT_TYPES)[number]; message: string; orderId?: string };
+    if (body.orderId) {
+      const owned = await BilvaOrderModel.exists({ orderId: body.orderId, customerId: customer._id });
+      if (!owned) throw ApiError.badRequest("That order is not on your account.");
+    }
+    const ticket = await BilvaSupportModel.create({
+      customerId: customer._id,
+      orderId: body.orderId || "",
+      name: customer.name,
+      email: customer.email || "",
+      phone: customer.phone,
+      issueType: body.issueType,
+      message: body.message,
+    });
+    res.status(201).json(supportJson(ticket));
+  }),
+);
+
+accountCommerceRouter.get(
+  "/invoices",
+  asyncHandler(async (req, res) => {
+    const customer = await customerForShopper(req.authUserId!);
+    const items = await invoicesForCustomer(customer._id);
+    res.json({
+      items: items.map((invoice) => ({
+        id: invoice.pub_id,
+        invoiceNumber: invoice.invoiceNumber,
+        orderId: invoice.orderId,
+        total: formatInr(invoice.total),
+        gst: formatInr(invoice.gstAmount),
+        status: invoice.status,
+        issuedAt: invoice.issuedAt,
+      })),
     });
   }),
 );

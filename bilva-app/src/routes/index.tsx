@@ -32,7 +32,7 @@ export default function BilvaLandingPage({
   footer,
 }: BilvaLandingPageProps) {
   return (
-    <main className="bilva-page">
+    <main className="bilva-page [&_[data-link-arrow]]:hidden">
       <BilvaNavbar data={nav ?? undefined} />
       <BilvaHero data={hero ?? undefined} />
       <BilvaMetalRates data={metalRates ?? undefined} spot={metalSpot ?? undefined} />

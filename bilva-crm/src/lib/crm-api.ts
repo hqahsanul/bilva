@@ -510,6 +510,193 @@ export function patchCategory(
   });
 }
 
+export type CrmOffer = {
+  id: string;
+  code: string;
+  title: string;
+  detail: string;
+  discountType: "percent" | "amount";
+  discountValue: number;
+  minSubtotal: number;
+  active: boolean;
+};
+
+export function listOffers() {
+  return apiRequest<{ items: CrmOffer[] }>("/crm/offers");
+}
+
+export function createOffer(body: {
+  code: string;
+  title: string;
+  detail?: string;
+  discountType: "percent" | "amount";
+  discountValue: number;
+  minSubtotal?: number;
+  active?: boolean;
+}) {
+  return apiRequest<CrmOffer>("/crm/offers", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function patchOffer(id: string, body: Partial<{ active: boolean; title: string; detail: string }>) {
+  return apiRequest<CrmOffer>(`/crm/offers/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export type CrmInvoice = {
+  id: string;
+  invoiceNumber: string;
+  orderId: string;
+  customerName: string;
+  taxableValue: string;
+  gstAmount: string;
+  cgst: string;
+  sgst: string;
+  total: string;
+  status: string;
+  issuedAt: string;
+};
+
+export function listInvoices() {
+  return apiRequest<{ items: CrmInvoice[] }>("/crm/invoices");
+}
+
+export type CrmSupportTicket = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  orderId: string;
+  issueType: string;
+  message: string;
+  status: string;
+  createdAt: string;
+};
+
+export function listSupport() {
+  return apiRequest<{ items: CrmSupportTicket[] }>("/crm/support");
+}
+
+export function patchSupport(id: string, status: string) {
+  return apiRequest<{ id: string; status: string }>(`/crm/support/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export function listVaultDesk() {
+  return apiRequest<{
+    accounts: { id: string; customer: string; balanceGrams: number }[];
+    transactions: { id: string; type: string; grams: number; amount: number; createdAt: string }[];
+  }>("/crm/vault");
+}
+
+export function listRewardsDesk() {
+  return apiRequest<{
+    accounts: { id: string; customer: string; points: number; wallet: number; referralCode: string; kycStatus: string }[];
+    giftCards: { id: string; code: string; balance: number; active: boolean }[];
+  }>("/crm/rewards");
+}
+
+export function createGiftCard(body: { code: string; balance: number }) {
+  return apiRequest<{ id: string }>("/crm/gift-cards", { method: "POST", body: JSON.stringify(body) });
+}
+
+export type CrmCampaign = {
+  id: string;
+  name: string;
+  channel: string;
+  audience: string;
+  message: string;
+  status: string;
+  sentCount: number;
+};
+
+export function listCampaigns() {
+  return apiRequest<{ items: CrmCampaign[] }>("/crm/campaigns");
+}
+
+export function createCampaign(body: { name: string; channel: string; audience: string; message: string }) {
+  return apiRequest<{ id: string }>("/crm/campaigns", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function sendCampaign(id: string) {
+  return apiRequest<{ id: string; status: string; sentCount: number }>(`/crm/campaigns/${encodeURIComponent(id)}/send`, {
+    method: "POST",
+    body: "{}",
+  });
+}
+
+export type CrmQuote = {
+  id: string;
+  companyName: string;
+  contactName: string;
+  quantity: number;
+  quoteValue: number;
+  status: string;
+  recipients: { name: string; city: string; pin: string }[];
+};
+
+export function listQuotes() {
+  return apiRequest<{ items: CrmQuote[] }>("/crm/quotes");
+}
+
+export function createQuote(body: Record<string, unknown>) {
+  return apiRequest<{ id: string }>("/crm/quotes", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function patchQuote(id: string, status: string) {
+  return apiRequest<{ id: string }>(`/crm/quotes/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export type CrmJob = { id: string; orderId: string; presentation: string; message: string; status: string };
+
+export function listProduction() {
+  return apiRequest<{ items: CrmJob[] }>("/crm/production");
+}
+
+export function patchProduction(id: string, status: string) {
+  return apiRequest<{ id: string }>(`/crm/production/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export type CrmApproval = { id: string; kind: string; title: string; detail: string; status: string };
+
+export function listApprovals() {
+  return apiRequest<{ items: CrmApproval[] }>("/crm/approvals");
+}
+
+export function createApproval(body: { kind: string; title: string; detail?: string }) {
+  return apiRequest<{ id: string }>("/crm/approvals", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function decideApproval(id: string, status: "Approved" | "Rejected") {
+  return apiRequest<{ id: string }>(`/crm/approvals/${encodeURIComponent(id)}/decide`, {
+    method: "POST",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export function listInsights() {
+  return apiRequest<{ items: { id: string; title: string; detail: string; confidence: string }[] }>("/crm/insights");
+}
+
+export function listCouriers() {
+  return apiRequest<{ items: { id: string; name: string; insured: boolean; note: string }[]; source: string }>("/crm/couriers");
+}
+
+export function checkShipping(pin: string) {
+  return apiRequest<{ pin: string; serviceable: boolean; courier: string | null; eta: string | null; insured: boolean }>(
+    "/crm/shipping?pin=" + encodeURIComponent(pin),
+  );
+}
+
 export function listEnquiries() {
   if (isCrmDemoMode()) return demo.demoListEnquiries();
   return apiRequest<{ items: CrmEnquiry[] }>("/crm/enquiries");

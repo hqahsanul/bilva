@@ -6,6 +6,7 @@ import { ArrowRight, ChevronDown, Mail, Phone } from "lucide-react";
 import { BILVA_SITE_FRAME_CLASS, BILVA_SITE_SHELL_CLASS } from "@/lib/bilva-site-shell";
 import { GIFTING_ENQUIRY_SUBMITTED_PATH } from "@/lib/bilva-collection-routes";
 import { GIFTING_ENQUIRY_DATA } from "@/data/bilva/gifting-enquiry";
+import { submitEnquiry } from "@/lib/bilva-enquiries";
 import styles from "./bilva-gifting-quote-form.module.css";
 
 interface FormErrors {
@@ -66,6 +67,8 @@ export function BilvaGiftingQuoteForm({ variant = "embedded" }: BilvaGiftingQuot
   const [message, setMessage] = useState("");
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const isFull = variant === "full";
   const displayHeading = isFull ? fullPage.heading : sectionHeading;
@@ -128,7 +131,29 @@ export function BilvaGiftingQuoteForm({ variant = "embedded" }: BilvaGiftingQuot
       return;
     }
 
-    router.push(GIFTING_ENQUIRY_SUBMITTED_PATH);
+    setSaving(true);
+    setSubmitError("");
+    const detail = [
+      `Occasion: ${occasion}`,
+      `Budget: ${budget}`,
+      recipient.trim() ? `Recipient: ${recipient.trim()}` : "",
+      message.trim(),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    void submitEnquiry({
+      contactName: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      companyName: company.trim() || "Personal gifting",
+      message: detail,
+      consent: true,
+    })
+      .then(() => router.push(GIFTING_ENQUIRY_SUBMITTED_PATH))
+      .catch((err: unknown) => {
+        setSubmitError(err instanceof Error ? err.message : "Unable to submit enquiry.");
+        setSaving(false);
+      });
   };
 
   const formBody = (
@@ -349,7 +374,8 @@ export function BilvaGiftingQuoteForm({ variant = "embedded" }: BilvaGiftingQuot
         {errors.consent ? <div className={styles["err"]}>{errors.consent}</div> : null}
       </div>
 
-      <button type="submit" className={styles["submitBtn"]}>
+      {submitError ? <p role="alert">{submitError}</p> : null}
+      <button type="submit" disabled={saving} className={styles["submitBtn"]}>
         <span>{submitLabel}</span>
         <ArrowRight size={16} strokeWidth={1.8} aria-hidden />
       </button>

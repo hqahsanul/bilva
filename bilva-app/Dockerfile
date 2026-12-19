@@ -8,6 +8,7 @@ RUN npm ci
 FROM node:22-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
+# Application source. A change here rebuilds the storefront.
 COPY . .
 ARG NEXT_PUBLIC_API_URL=http://localhost:8410/api/v1
 ARG NEXT_PUBLIC_MINIO_HOST=72.60.200.42

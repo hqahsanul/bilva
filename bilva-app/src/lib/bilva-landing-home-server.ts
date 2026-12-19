@@ -31,9 +31,7 @@ export function catalogToSignaturePieces(
 ): { featured: SignatureFeaturedPiece; stack: SignatureStackPiece[] } | null {
   if (!cards.length) return null;
   const ordered = featuredSku
-    ? [...cards].sort((a, b) =>
-        a.sku === featuredSku ? -1 : b.sku === featuredSku ? 1 : 0,
-      )
+    ? [...cards].sort((a, b) => (a.sku === featuredSku ? -1 : b.sku === featuredSku ? 1 : 0))
     : cards;
   const [first, ...rest] = ordered;
   const mapPiece = (
@@ -102,20 +100,67 @@ export async function loadBilvaLandingPageProps(): Promise<BilvaLandingPageProps
     if (homeSections?.length) return [];
     return (await fetchCatalogListing({ collection })) ?? [];
   };
-  const [bestCards, signatureCards] = await Promise.all([shelf(best, "best-sellers"), shelf(signature, "signature")]);
-  props.bestSellers = {...best, products: (bestCards ?? []).slice(0,8).map(catalogToBestSeller)};
-  props.signature = {...signature, signatureProducts: catalogToSignaturePieces((signatureCards ?? []).slice(0,4), signature?.featuredSku)};
+  const [bestCards, signatureCards, extras] = await Promise.all([
+    shelf(best, "best-sellers"),
+    shelf(signature, "signature"),
+    best?.productSkus?.length ? fetchCatalogListing({ collection: "best-sellers" }) : null,
+  ]);
+  const photos: Record<string, string> = {
+    "BLW-GEM-EM": "gems",
+    "BLW-GLD-COIN-1": "gold-1g",
+    "BLW-RUD-5MUKHI": "bead",
+    "BLW-SLV-LEAF-10": "silver-10g",
+  };
+  const cards = [...bestCards];
+  const available = extras ?? [];
+  for (const card of [
+    ...Object.keys(photos).map((sku) => available.find((p) => p.sku === sku)),
+    ...available,
+  ]) {
+    if (!cards.length || cards.length >= 8) break;
+    if (
+      card &&
+      card.numericPrice > 0 &&
+      card.stock !== 0 &&
+      !cards.some((p) => p.sku === card.sku || p.title === card.title)
+    )
+      cards.push(card);
+  }
+  props.bestSellers = {
+    ...best,
+    products: cards
+      .slice(0, 8)
+      .map((card) =>
+        catalogToBestSeller(
+          photos[card.sku]
+            ? { ...card, imageSrc: "/images/bilva/product/" + photos[card.sku] + ".webp" }
+            : card,
+        ),
+      ),
+  };
+  props.signature = {
+    ...signature,
+    signatureProducts: catalogToSignaturePieces(
+      (signatureCards ?? []).slice(0, 4),
+      signature?.featuredSku,
+    ),
+  };
 
-  const legacy = sectionPayload<NonNullable<BilvaLandingPageProps["legacy"]>>(homeSections, "legacy");
+  const legacy = sectionPayload<NonNullable<BilvaLandingPageProps["legacy"]>>(
+    homeSections,
+    "legacy",
+  );
   if (legacy) props.legacy = legacy;
 
-  const smallDenominations = sectionPayload<NonNullable<BilvaLandingPageProps["smallDenominations"]>>(
-    homeSections,
-    "small-denominations",
-  );
+  const smallDenominations = sectionPayload<
+    NonNullable<BilvaLandingPageProps["smallDenominations"]>
+  >(homeSections, "small-denominations");
   if (smallDenominations) props.smallDenominations = smallDenominations;
 
-  const gifting = sectionPayload<NonNullable<BilvaLandingPageProps["gifting"]>>(homeSections, "gifting");
+  const gifting = sectionPayload<NonNullable<BilvaLandingPageProps["gifting"]>>(
+    homeSections,
+    "gifting",
+  );
   if (gifting) props.gifting = gifting;
 
   const howItWorks = sectionPayload<NonNullable<BilvaLandingPageProps["howItWorks"]>>(
@@ -133,7 +178,10 @@ export async function loadBilvaLandingPageProps(): Promise<BilvaLandingPageProps
   const nav = sectionPayload<NonNullable<BilvaLandingPageProps["nav"]>>(globalSections, "nav");
   if (nav) props.nav = nav;
 
-  const footer = sectionPayload<NonNullable<BilvaLandingPageProps["footer"]>>(globalSections, "footer");
+  const footer = sectionPayload<NonNullable<BilvaLandingPageProps["footer"]>>(
+    globalSections,
+    "footer",
+  );
   if (footer) props.footer = footer;
 
   return props;

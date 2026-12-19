@@ -33,6 +33,11 @@ import {
   BilvaMetalRateModel,
   BilvaCertificateModel,
   BilvaEnquiryModel,
+  BilvaOfferModel,
+  BilvaInvoiceModel,
+  BilvaSupportModel,
+  BILVA_OFFER_TYPES,
+  BILVA_SUPPORT_STATUSES,
   FileModel,
   BilvaSettingsModel,
   getOrCreateBilvaSettings,
@@ -93,6 +98,8 @@ type LeanOrder = {
   totalAmount: number;
   packaging: number;
   insurance: number;
+  couponCode?: string;
+  discountAmount?: number;
   shippingAddress: string;
   shippingAddressLines?: string[];
   pin?: string;
@@ -399,6 +406,8 @@ async function loadOrderDetail(orderId: string) {
       subtotal: formatInr(subtotal),
       packaging: formatInr(order.packaging),
       insurance: formatInr(order.insurance),
+      discount: order.discountAmount ? formatInr(order.discountAmount) : "",
+      coupon: order.couponCode || "",
       totalPaid: formatInr(order.totalAmount),
       statusTitle:
         order.paymentStatus === "Paid"
@@ -2890,5 +2899,148 @@ crmRouter.post(
         ordersCreated,
       },
     });
+  }),
+);
+
+const offerBody = z.object({
+  code: z.string().trim().min(2).max(40),
+  title: z.string().trim().min(1).max(120),
+  detail: z.string().trim().max(240).optional(),
+  discountType: z.enum(BILVA_OFFER_TYPES),
+  discountValue: z.number().positive(),
+  minSubtotal: z.number().min(0).default(0),
+  active: z.boolean().default(true),
+  startsAt: z.string().nullable().optional(),
+  endsAt: z.string().nullable().optional(),
+});
+const offerPatch = offerBody.partial().extend({
+  minSubtotal: z.number().min(0).optional(),
+  active: z.boolean().optional(),
+});
+
+function offerJson(offer: {
+  pub_id: string;
+  code: string;
+  title: string;
+  detail?: string | null;
+  discountType: string;
+  discountValue: number;
+  minSubtotal?: number | null;
+  active: boolean;
+  startsAt?: Date | null;
+  endsAt?: Date | null;
+}) {
+  return {
+    id: offer.pub_id,
+    code: offer.code,
+    title: offer.title,
+    detail: offer.detail || "",
+    discountType: offer.discountType,
+    discountValue: offer.discountValue,
+    minSubtotal: offer.minSubtotal || 0,
+    active: offer.active,
+    startsAt: offer.startsAt ? offer.startsAt.toISOString() : null,
+    endsAt: offer.endsAt ? offer.endsAt.toISOString() : null,
+  };
+}
+
+crmRouter.get(
+  "/offers",
+  asyncHandler(async (_req, res) => {
+    const items = await BilvaOfferModel.find({}).sort({ createdAt: -1 }).lean();
+    res.json({ items: items.map(offerJson) });
+  }),
+);
+
+crmRouter.post(
+  "/offers",
+  validate({ body: offerBody }),
+  asyncHandler(async (req, res) => {
+    const body = req.body as z.infer<typeof offerBody>;
+    const offer = await BilvaOfferModel.create({
+      ...body,
+      code: body.code.toUpperCase(),
+      startsAt: body.startsAt ? new Date(body.startsAt) : undefined,
+      endsAt: body.endsAt ? new Date(body.endsAt) : undefined,
+    });
+    res.status(201).json(offerJson(offer));
+  }),
+);
+
+crmRouter.patch(
+  "/offers/:id",
+  validate({ body: offerPatch }),
+  asyncHandler(async (req, res) => {
+    const body = req.body as Partial<z.infer<typeof offerBody>>;
+    const offer = await BilvaOfferModel.findOneAndUpdate(
+      { pub_id: String(req.params.id) },
+      {
+        $set: {
+          ...body,
+          ...(body.code ? { code: body.code.toUpperCase() } : {}),
+          ...(body.startsAt !== undefined ? { startsAt: body.startsAt ? new Date(body.startsAt) : null } : {}),
+          ...(body.endsAt !== undefined ? { endsAt: body.endsAt ? new Date(body.endsAt) : null } : {}),
+        },
+      },
+      { new: true },
+    ).lean();
+    if (!offer) throw ApiError.notFound("Offer not found");
+    res.json(offerJson(offer));
+  }),
+);
+
+crmRouter.get(
+  "/invoices",
+  asyncHandler(async (_req, res) => {
+    const items = await BilvaInvoiceModel.find({}).sort({ issuedAt: -1 }).limit(200).lean();
+    res.json({
+      items: items.map((invoice) => ({
+        id: invoice.pub_id,
+        invoiceNumber: invoice.invoiceNumber,
+        orderId: invoice.orderId,
+        customerName: invoice.customerName,
+        taxableValue: formatInr(invoice.taxableValue),
+        gstAmount: formatInr(invoice.gstAmount),
+        cgst: formatInr(invoice.cgst),
+        sgst: formatInr(invoice.sgst),
+        total: formatInr(invoice.total),
+        status: invoice.status,
+        issuedAt: formatIstDateTime(invoice.issuedAt),
+      })),
+    });
+  }),
+);
+
+crmRouter.get(
+  "/support",
+  asyncHandler(async (_req, res) => {
+    const items = await BilvaSupportModel.find({}).sort({ createdAt: -1 }).limit(200).lean();
+    res.json({
+      items: items.map((ticket) => ({
+        id: ticket.pub_id,
+        name: ticket.name,
+        email: ticket.email,
+        phone: ticket.phone,
+        orderId: ticket.orderId || "",
+        issueType: ticket.issueType,
+        message: ticket.message,
+        status: ticket.status,
+        createdAt: formatIstDateTime(ticket.createdAt as Date),
+      })),
+    });
+  }),
+);
+
+crmRouter.patch(
+  "/support/:id",
+  validate({ body: z.object({ status: z.enum(BILVA_SUPPORT_STATUSES) }) }),
+  asyncHandler(async (req, res) => {
+    const ticket = await BilvaSupportModel.findOneAndUpdate(
+      { pub_id: String(req.params.id) },
+      { $set: { status: req.body.status } },
+      { new: true },
+    ).lean();
+    if (!ticket) throw ApiError.notFound("Support request not found");
+    res.json({ id: ticket.pub_id, status: ticket.status });
   }),
 );

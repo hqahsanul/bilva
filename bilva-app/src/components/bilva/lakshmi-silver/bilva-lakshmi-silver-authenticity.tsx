@@ -51,9 +51,25 @@ function Corners() {
   );
 }
 
-export function BilvaLakshmiSilverAuthenticity() {
+export type SilverDocCard = {
+  id: string;
+  title: string;
+  detail: string;
+  icon: "document" | "shield" | "medal";
+  href?: string;
+};
+
+export function BilvaLakshmiSilverAuthenticity({
+  intro,
+  cards,
+}: {
+  intro?: string;
+  cards?: SilverDocCard[];
+} = {}) {
   const { authenticity } = LAKSHMI_SILVER_COIN_DATA;
   const titleLines = authenticity.title.split("\n");
+  const lead = intro?.trim() || authenticity.intro;
+  const shown: SilverDocCard[] = cards?.length ? cards : authenticity.cards;
 
   return (
     <section className="w-full select-none bg-[#FAF7F2] py-0" aria-labelledby="silver-authenticity-heading">
@@ -83,27 +99,40 @@ export function BilvaLakshmiSilverAuthenticity() {
               <span className="mt-4 block h-[2px] w-12 bg-[#C4A15A]" aria-hidden />
             </div>
             <p className="max-w-sm font-sans text-[15px] leading-relaxed text-[#E7EFE8] lg:justify-self-end lg:pb-1 lg:text-right">
-              {authenticity.intro}
+              {lead}
             </p>
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
-            {authenticity.cards.map((card) => (
-              <article key={card.id} className="relative flex aspect-[5/4.6] flex-col items-center justify-center bg-[#F3EDE1] px-6 py-8 text-center">
-                <Corners />
-                <CardIcon name={card.icon} />
-                <h3 className="mt-4 font-sans text-[13px] font-semibold tracking-[0.14em] text-[#1A3328] sm:text-[14px]">
-                  {card.title}
-                </h3>
-                <p className="mt-2 font-sans text-[12.5px] leading-snug text-[#6A6258]">
-                  {card.detail.split("\n").map((line) => (
-                    <span key={line} className="block">
-                      {line}
-                    </span>
-                  ))}
-                </p>
-              </article>
-            ))}
+            {shown.map((card) => {
+              const body = (
+                <>
+                  <Corners />
+                  <CardIcon name={card.icon} />
+                  <h3 className="mt-4 font-sans text-[13px] font-semibold tracking-[0.14em] text-[#1A3328] sm:text-[14px]">
+                    {card.title}
+                  </h3>
+                  <p className="mt-2 font-sans text-[12.5px] leading-snug text-[#6A6258]">
+                    {card.detail.split("\n").map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
+                    ))}
+                  </p>
+                </>
+              );
+              const className =
+                "relative flex aspect-[5/4.6] flex-col items-center justify-center bg-[#F3EDE1] px-6 py-8 text-center";
+              return card.href ? (
+                <a key={card.id} href={card.href} target="_blank" rel="noopener noreferrer" className={className}>
+                  {body}
+                </a>
+              ) : (
+                <article key={card.id} className={className}>
+                  {body}
+                </article>
+              );
+            })}
           </div>
         </div>
       </div>

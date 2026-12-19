@@ -1,4 +1,4 @@
-# Bilva CLI — Docker Compose ops
+# Bilva CLI - Docker Compose ops
 #
 #   bilva start all
 #   bilva restart all
@@ -58,9 +58,9 @@ Bilva CLI
   bilva restart <service...>   Restart specific services only (no rebuild)
   bilva stop all               Stop and remove containers (keeps volumes)
   bilva stop <service...>      Stop specific services
-  bilva build all|…            Same as start (build + start)
+  bilva build all|...          Same as start (build + start)
   bilva status                 Show container status
-  bilva logs [options] […]     Follow logs
+  bilva logs [options] [...]   Follow logs
 
   start  = docker compose up --detach --build   (rebuild + create/start; exits when done)
   restart = docker compose restart        (bounce only; no image rebuild)
@@ -105,7 +105,7 @@ function Require-Docker {
 }
 
 if (-not (Test-Path (Join-Path $Root ".env"))) {
-    Write-Warning ".env missing — copy .env.example to .env before starting apps that need secrets."
+    Write-Warning ".env missing - copy .env.example to .env before starting apps that need secrets."
 }
 
 function Invoke-Compose {
@@ -326,9 +326,10 @@ switch ($Action) {
         if ($parsed.Services.Count -gt 0) {
             $svcs = Assert-Services $parsed.Services
             $logCmd += $svcs
-            Write-Host "Logs ($($svcs -join ', '), tail=$($parsed.Tail)) — Ctrl+C to exit" -ForegroundColor DarkGray
+            $svcList = $svcs -join ", "
+            Write-Host "Logs ($svcList, tail=$($parsed.Tail)) - Ctrl+C to exit" -ForegroundColor DarkGray
         } else {
-            Write-Host "Logs (all, tail=$($parsed.Tail)) — Ctrl+C to exit" -ForegroundColor DarkGray
+            Write-Host "Logs (all, tail=$($parsed.Tail)) - Ctrl+C to exit" -ForegroundColor DarkGray
         }
         Invoke-Compose -ComposeArgs $logCmd
     }

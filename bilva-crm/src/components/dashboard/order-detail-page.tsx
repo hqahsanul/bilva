@@ -282,6 +282,12 @@ export function OrderDetailPage({
               </span>
               <span>{order.payment.insurance}</span>
             </div>
+            {order.payment.discount ? (
+              <div className="flex items-center justify-between px-1.5 py-2.5 text-[13.5px] font-medium">
+                <span>Offer {order.payment.coupon || ""}</span>
+                <span>−{order.payment.discount}</span>
+              </div>
+            ) : null}
             <div className="my-1.5 flex items-center justify-between rounded-md bg-[#e8f2e3] px-3.5 py-3 text-[18px] font-extrabold">
               <span>Order total</span>
               <span>{order.payment.totalPaid}</span>

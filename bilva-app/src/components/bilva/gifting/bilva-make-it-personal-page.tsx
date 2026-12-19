@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   Flower2,
@@ -16,6 +17,7 @@ import {
   type PresentationOption,
 } from "@/data/bilva/make-it-personal";
 import type { RichPagePayload } from "@/lib/bilva-landing-chrome-server";
+import { writeGiftNote } from "@/lib/bilva-account-commerce";
 import styles from "./bilva-make-it-personal-page.module.css";
 
 export function BilvaMakeItPersonalPage({ rich }: { rich?: RichPagePayload | null } = {}) {
@@ -51,6 +53,7 @@ export function BilvaMakeItPersonalPage({ rich }: { rich?: RichPagePayload | nul
   const heroImageSrc = rich?.heroImageSrc?.trim() || staticHeroImageSrc;
   const heroImageAlt = rich?.heroImageAlt?.trim() || staticHeroImageAlt;
 
+  const router = useRouter();
   const headingId = useId();
   const messageInputId = useId();
 
@@ -249,14 +252,25 @@ export function BilvaMakeItPersonalPage({ rich }: { rich?: RichPagePayload | nul
 
               <button
                 type="button"
-                onClick={() => setStatusMessage(addedStatus)}
+                onClick={() => {
+                  writeGiftNote({
+                    presentation: activeOption.label,
+                    message: trimmedMessage,
+                    price: activeOption.price,
+                  });
+                  setStatusMessage(addedStatus);
+                  router.push("/bag");
+                }}
                 className={styles["addBtn"]}
               >
                 {addLabel}
               </button>
               <button
                 type="button"
-                onClick={() => setStatusMessage(skippedStatus)}
+                onClick={() => {
+                  writeGiftNote(null);
+                  setStatusMessage(skippedStatus);
+                }}
                 className={styles["skipBtn"]}
               >
                 {skipLabel}

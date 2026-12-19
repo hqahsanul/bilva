@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 200">
+<defs>
+<linearGradient id="h" x1=".7" y1=".1" x2=".25" y2=".9"><stop stop-color="#53632e"/><stop offset=".5" stop-color="#859150"/><stop offset="1" stop-color="#bdbe72"/></linearGradient>
+<path id="shape" d="M191 33C118-13 53 45 41 124C37 150 27 174 6 194Q40 165 66 159C149 141 228 99 191 33Z"/>
+<clipPath id="clip"><use href="#shape"/></clipPath>
+<pattern id="grain" width="8" height="10" patternUnits="userSpaceOnUse"><path fill="none" d="M-1 1L4 0L7 5L4 10L-1 8M7 5l2-3" stroke="#e1e5b7" stroke-width=".4"/></pattern>
+</defs>
+<use href="#shape" fill="url(#h)" stroke="#616834" stroke-width=".6"/>
+<g clip-path="url(#clip)">
+<path d="M191 33Q93 110 6 194H220V0Z" fill="#25340b" opacity=".25"/>
+<g fill="none" stroke="#d5d282" stroke-width=".9">
+<path transform="translate(55 150)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(64 142.35)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(73 134.7)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(82 127.05)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(91 119.4)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(100 111.75)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(109 104.1)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(118 96.44999999999999)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(127 88.8)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(136 81.14999999999999)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(145 73.5)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(154 65.85)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(163 58.19999999999999)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(172 50.55)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+<path transform="translate(181 42.89999999999999)" d="M0 0Q-4 -29 20 -99M0 0Q20 2 108 -24"/>
+</g><use href="#shape" fill="url(#grain)" opacity=".56"/>
+</g>
+<path d="M6 194C60 141 160 59 219 5" stroke="#b5ae56" fill="none" stroke-width="2"/>
+</svg>

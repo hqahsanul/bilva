@@ -11,6 +11,17 @@ export const NAV_ITEMS = [
   { label: "Metal Rates", href: "/metal-rates", icon: "bars" },
   { label: "Customers", href: "/customers", icon: "users" },
   { label: "Corporate Enquiries", href: "/enquiries", icon: "building", small: true },
+  { label: "Offers", href: "/offers", icon: "ticket" },
+  { label: "Invoices", href: "/invoices", icon: "file" },
+  { label: "Support", href: "/support", icon: "headset" },
+  { label: "Gold Vault", href: "/vault", icon: "coins" },
+  { label: "Loyalty", href: "/loyalty", icon: "gift" },
+  { label: "Campaigns", href: "/campaigns", icon: "megaphone" },
+  { label: "Quotes", href: "/quotes", icon: "clipboard" },
+  { label: "Production", href: "/production", icon: "factory" },
+  { label: "Approvals", href: "/approvals", icon: "check" },
+  { label: "Insights", href: "/insights", icon: "spark" },
+  { label: "Shipping", href: "/shipping", icon: "truck" },
   { label: "Settings", href: "/settings", icon: "settings" },
 ] as const;
 
